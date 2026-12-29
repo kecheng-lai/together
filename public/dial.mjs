@@ -1,34 +1,9 @@
-// 时间尺：纯渲染，无背景、无交互。调用方负责 DOM 尺寸与指针逻辑。
-// t / now 为毫秒时间戳；overshoot 0..1 为未来边界回弹；mode 为 'day' | 'year'。
-
-const DAY = 86_400_000;
-const YEAR = 365.25 * DAY;          // 与 time.mjs 的年档换算保持一致
-const TZ = 8 * 3_600_000;           // 北京时间 UTC+8
-const DAYS_PER_SCREEN = 25.5;
-const YEAR_PX = 240;
-const OVERSCROLL_PX = 16;           // 未来边界回弹时标尺的位移
-
-const IDLE_GAP_MS = 360;            // 超过此间隔视为新的定位或停顿
-const SEEK_JUMP_MS = 20 * DAY;      // 单次跨度超过此值按跳转处理（正常拖动仍连续平移）
-
-const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
-const finite = (v, fallback) => (Number.isFinite(v) ? v : fallback);
-
-// 每行 CSS 像素数：一屏约 25.5 天。
-export function daySpacing(width) {
-  return width / DAYS_PER_SCREEN;
-}
-
-const pad2 = n => (n < 10 ? '0' + n : '' + n);
-const localDay = ms => Math.floor((ms + TZ) / DAY);
-const dayStart = day => day * DAY - TZ;
-const localYear = ms => new Date(ms + TZ).getUTCFullYear();
-
-function dayLabel(ms) {
-  const d = new Date(ms + TZ);
-  return pad2(d.getUTCMonth() + 1) + '.' + pad2(d.getUTCDate());
-}
-
+// Continuous Beijing civil-time scale, aligned to absolute ticks in either direction.
+const DAY=86400000,YEAR=365.25*DAY,TZ=28800000
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x))
+const finite=(n,def)=>Number.isFinite(n)?n:def
+const pad2=n=>String(n).padStart(2,'0')
+const OVERSCROLL_PX=16
 // 银白 / 银灰，低对比度。
 const INK = {
   major: '#dce1e7',
@@ -50,12 +25,6 @@ const ALPHA = {
   triangle: 0.98,
 };
 
-function monotonicNow() {
-  return typeof performance !== 'undefined' && typeof performance.now === 'function'
-    ? performance.now()
-    : Date.now();
-}
-
 export function dial(canvas) {
   if (!canvas || typeof canvas.getContext !== 'function') {
     throw new TypeError('dial(canvas) requires a canvas');
@@ -63,20 +32,7 @@ export function dial(canvas) {
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('2D canvas context is unavailable');
 
-  // 日期尺的视图状态：anchorDay 决定 5 日主线的相位，centerMs 是画面中心对应的标尺时刻。
-  // 连续拖动时两者随指针平移；首帧、停顿或大跳转时把所选日对齐回正中央。
-  let anchorDay = 0;
-  let centerMs = 0;
-  let prevT = null;
-  let prevMono = 0;
-  let prevMode = null, sized = false;
-  
-
-  function alignDay(t) {
-    anchorDay = localDay(t);
-    centerMs = dayStart(anchorDay);
-  }
-
+  let sized=false
   function measure(dpr) {
     const rect = typeof canvas.getBoundingClientRect === 'function'
       ? canvas.getBoundingClientRect()
@@ -89,12 +45,11 @@ export function dial(canvas) {
     return null;
   }
 
-  return function draw(t, now, overshoot, mode) {
+  return function draw(t, now, overshoot, span) {
     const nowMs = finite(now, finite(t, Date.now()));
     const tMs = finite(t, nowMs);
     const over = clamp(finite(overshoot, 0), 0, 1);
-    const yearMode = mode === 'year';
-    const mono = monotonicNow();
+
 
     const dpr = Math.max(2, finite(globalThis.devicePixelRatio, 1) || 1);
     const size = measure(dpr);
@@ -142,78 +97,38 @@ export function dial(canvas) {
     const labelFont = '320 ' + labelSize.toFixed(2) + 'px Inter, "Helvetica Neue", Arial, sans-serif';
     const dim = ms => (ms > nowMs ? ALPHA.future : 1);
 
-    // ---------- 标尺层 ----------
-    if (yearMode) {
-      const spacing = YEAR_PX;
-      const halfWindow = (W / 2 + spacing + 12) / spacing * YEAR;
-      const firstYear = localYear(tMs - halfWindow) - 1;
-      const lastYear = localYear(tMs + halfWindow) + 1;
-
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.font = labelFont;
-      ctx.letterSpacing = '0.07em';
-
-      for (let y = firstYear; y <= lastYear; y++) {
-        for (let m = 0; m < 12; m++) {
-          const ms = Date.UTC(y, m, 1) - TZ;
-          const x = cx + (ms - tMs) / YEAR * spacing + shift;
-          if (x < -lineCss || x > W + lineCss) continue;
-          const future = dim(ms);
-          if (m === 0) {
-            tickAt(x, majorLen, INK.major, ALPHA.major * future);
-            ctx.globalAlpha = ALPHA.label * future;
-            ctx.fillStyle = INK.label;
-            ctx.fillText(String(y), snapped(x), labelY);
-          } else {
-            tickAt(x, H * 0.11, INK.half, ALPHA.month * future);
-          }
-        }
+    ctx.textAlign='center'
+    ctx.textBaseline='middle'
+    ctx.font=labelFont
+    const px=W/span
+    function tick(ms,major,label,mid=false){
+      const x=cx+(ms-tMs)*px+shift
+      if(x<0||x>W)return
+      tickAt(x,major?majorLen:mid?minorDayLen:minorHalfLen,major?INK.major:INK.half,(major?.94:.59)*dim(ms))
+      if(major){
+        ctx.globalAlpha=ALPHA.label*dim(ms)
+        ctx.fillStyle=INK.label
+        ctx.fillText(label,snapped(x),labelY)
       }
-    } else {
-      if (prevMode !== 'day' || prevT === null) {
-        alignDay(tMs);
-      } else if (tMs === prevT || (tMs === nowMs && !over)) {
-        alignDay(tMs);
-      } else {
-        const gap = mono - prevMono;
-        const jump = Math.abs(tMs - prevT);
-        if (gap > IDLE_GAP_MS || jump > SEEK_JUMP_MS) {
-          alignDay(tMs);
-        } else {
-          centerMs += tMs - prevT;
-          // 平移整个 5 日周期，不改变主线的绝对相位，只避免锚点数字无限增大。
-          const turns = Math.floor((centerMs - dayStart(anchorDay)) / (5 * DAY));
-          if (turns !== 0) anchorDay += turns * 5;
-        }
+    }
+    if(span>105*DAY){
+      const date=new Date(tMs+TZ-span*.6)
+      const year=date.getUTCFullYear()
+      const skip=[1,2,3,6,12].find(m=>m*28*DAY*px>=58)||12
+      for(let m=0;m<72;m++){
+        const ms=Date.UTC(year,m,1)-TZ
+        if(ms>tMs+span*.6)break
+        tick(ms,m%skip===0,m%12?pad2(m%12+1)+'月':String(year+Math.floor(m/12)))
       }
-
-      const spacing = daySpacing(W);
-      const half = spacing / 2;
-      const anchorStart = dayStart(anchorDay);
-      const k0 = Math.floor(((-lineCss - cx - shift) / half)) - 1;
-      const k1 = Math.ceil(((W + lineCss - cx - shift) / half)) + 1;
-
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.font = labelFont;
-      ctx.letterSpacing = '0.07em';
-
-      for (let k = k0; k <= k1; k++) {
-        const ms = anchorStart + k * (DAY / 2);
-        const x = cx + (ms - centerMs) / DAY * spacing + shift;
-        if (x < -lineCss || x > W + lineCss) continue;
-        const future = dim(ms);
-        if (k % 10 === 0) {
-          tickAt(x, majorLen, INK.major, ALPHA.major * future);
-          ctx.globalAlpha = ALPHA.label * future;
-          ctx.fillStyle = INK.label;
-          ctx.fillText(dayLabel(ms), snapped(x), labelY);
-        } else if (k % 2 === 0) {
-          tickAt(x, minorDayLen, INK.day, ALPHA.day * future);
-        } else {
-          tickAt(x, minorHalfLen, INK.half, ALPHA.half * future);
-        }
+    }else{
+      const step=[1,2,5,10,15,30,60,120,180,360,720,1440,2880,7200,14400,21600,43200]
+        .map(m=>m*60000).find(d=>d*px>=60)||30*DAY
+      const sub=step/6
+      const origin=Math.floor((tMs+TZ-span*.55)/sub)
+      for(let k=origin;k*sub<tMs+TZ+span*.55;k++){
+        const d=new Date(k*sub),time=pad2(d.getUTCHours())+':'+pad2(d.getUTCMinutes())
+        const date=pad2(d.getUTCMonth()+1)+'.'+pad2(d.getUTCDate())
+        tick(k*sub-TZ,k%6===0,step>=DAY||time==='00:00'?date:time,k%3===0)
       }
     }
 
@@ -268,8 +183,5 @@ export function dial(canvas) {
     ctx.fill();
 
     ctx.globalAlpha = 1;
-    prevT = tMs;
-    prevMono = mono;
-    prevMode = yearMode ? 'year' : 'day';
-  };
+  }
 }

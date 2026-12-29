@@ -39,7 +39,7 @@ export function lanterns(api,lens){
     if(lens.showing)return
     populate()
     document.body.style.touchAction='auto'
-    modal.showModal()
+    modal.style.top="";modal.showModal()
   }
   modal.onclose=()=>{document.body.style.touchAction='none'}
   $('dismiss').onclick=()=>modal.close()

@@ -145,3 +145,28 @@ article{font:15px/2 system-ui;white-space:pre-wrap;color:#c8cbd0;overflow-wrap:a
 #flight.celebrating :is(main,footer,#back,#city,#pin,#alert){opacity:0!important;transition:opacity 1.2s;animation:none!important}
 #flight:has(#echo.visible) #pin::before{opacity:.15;animation:none}
 @media(max-height:520px){#echo{bottom:25%;font-size:12px}.near #echo{bottom:21%}#lantern{padding:15px 22px}}
+#civil{font:300 .76em Inter,sans-serif;letter-spacing:.04em;margin-left:.72em;color:#d7c5af;font-variant-numeric:tabular-nums}
+#ruler,#scale,#space{touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none}
+body{height:var(--visible-height,100dvh);-webkit-text-size-adjust:100%}
+input,article{-webkit-user-select:text;user-select:text}
+#lantern{max-height:78vh;max-height:min(85dvh,calc(var(--visible-height,100vh) - 20px));overflow:auto}
+#locations{min-height:44px;overflow-y:auto;-webkit-overflow-scrolling:touch}
+@media(max-width:480px){
+  #light,#home,.near #home{font-size:12px;letter-spacing:.035em}
+  .bar label,.near .bar label{font-size:14px;letter-spacing:.02em}
+  #civil{margin-left:6px;font-size:12px}
+  #flight.near main{max-width:calc(100vw - 92px);gap:7px}
+  #flight.near #letter{font-size:13px;padding:5px}
+  .local main h1{display:none}
+  body[data-rehearsal=true]::after{left:auto;right:6px;top:3px;font-size:10px}
+}
+@media(max-width:355px){.bar label{flex-direction:column}#civil{margin:0}}
+dialog:not([open]){display:none}
+dialog.legacy{position:fixed;z-index:10;inset:0;margin:auto;height:fit-content;box-shadow:0 0 0 150vmax #01040ada}
+#lantern[style*="top:"]{position:fixed;bottom:auto;margin-block:0}
+@media(max-height:430px){#locations{max-height:86px}}
+/* Keep the selected city and submit action together above a soft keyboard. */
+:root[data-short] #lantern{padding:12px 18px}
+:root[data-short] #lantern h2{margin:6px 0;font-size:20px}
+:root[data-short] #locations{margin:6px 0;max-height:86px}
+:root[data-short] #lantern small,:root[data-short] #hint,:root[data-short] #join{margin-top:5px}

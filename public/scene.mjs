@@ -1,5 +1,6 @@
+import {worldAt} from './world.mjs'
 import {surface} from "./surface.mjs"
-import {sunlight,starBeams,solarWeather,solarClock} from './sunlight.mjs'
+import {sunlight,starBeams,solarWeather} from './sunlight.mjs'
 import {city,ease,framing,projectPoint,spin,wrap} from './camera.mjs'
 const tau=2*Math.PI,au=149597870.7
 const $=id=>document.getElementById(id)
@@ -30,7 +31,7 @@ export function scene(orbit,met,lens){
   const paint=surface($("trace"))
   const system=$('system'),pin=$('pin'),approach=$('approach')
   const sun=$('sun'),planet=$('planet'),starCanvas=$('star'),earth=$('earth')
-  const beams=starBeams(sun),weather=solarWeather()
+  const beams=starBeams(sun),weather=solarWeather(()=>.41857)
   const ref=orbit.at(Date.UTC(2026,11,29,12))
   const orientation=Math.atan2(ref.y,ref.x)+.555
   const ca=Math.cos(orientation),sa=Math.sin(orientation)
@@ -78,9 +79,13 @@ export function scene(orbit,met,lens){
   setup()
   addEventListener('resize',setup)
   document.fonts.ready.then(setup)
-  function staticSun(){drawStar=null;starCanvas.classList.add('flat');beams.draw(0,0)}
+  let recoverStar,recoverGlobe
+  function staticSun(){recoverStar=drawStar;drawStar=null;starCanvas.classList.add('flat');beams.draw(0,0)}
   function staticEarth(){
-    drawGlobe=null;earth.classList.add('flat')
+    recoverGlobe=drawGlobe;drawGlobe=null
+    lens.go(0)
+    $('trace').getContext('2d').clearRect(0,0,innerWidth,innerHeight)
+    earth.classList.add('flat')
     lens.limit=lens.available=0
     approach.disabled=true
     pin.hidden=true
@@ -88,13 +93,34 @@ export function scene(orbit,met,lens){
   import('./star.mjs').then(m=>m.star(starCanvas,staticSun)).then(fn=>{drawStar=fn}).catch(staticSun)
   import('./globe.mjs').then(m=>m.globe(earth,staticEarth)).then(fn=>{drawGlobe=fn}).catch(staticEarth)
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
-  const clock=solarClock(reduced)
+  // Three rebuilds its GL state on restore. Keep the original draw closures
+  // and let it upload CPU-backed textures again, including during rehearsal.
+  for(const canvas of [earth,starCanvas]){
+    canvas.addEventListener('webglcontextlost',event=>event.preventDefault())
+    canvas.addEventListener('webglcontextrestored',()=>{
+      canvas.classList.remove('flat')
+      if(canvas===earth){
+        lens.limit=2;lens.available=1;approach.disabled=false
+        drawGlobe=recoverGlobe
+      }else drawStar=recoverStar
+      setup()
+    })
+  }
+  let lastWorld,previousMs=0,calm=1
   let step=matchMedia('(pointer:coarse)').matches?1000/20:1000/24
   return (t,p,meeting,ms,dragging=false)=>{
     if(meeting!==met){met=meeting;orbitPath()}
     const [x,y]=project(p),dx=cx-x,dy=y-cy,d=Math.hypot(dx,dy)
-    const seconds=clock(t,ms,dragging)
-    const moving=previousT===undefined||Math.abs(t-previousT)>10000
+    const world=worldAt(t)
+    const dt=Math.min(250,Math.max(1,ms-previousMs))
+    const span=Math.abs(t-(lastWorld??t))
+    const target=dragging?0:1-ease((span/dt-1)/60)
+    calm+= (target-calm)*(target<calm?1:1-Math.exp(-dt/280))
+    lens.still=reduced?0:calm
+    lastWorld=t;previousMs=ms
+    const seconds=world.solar
+    const short=world.seconds
+    const moving=previousT===undefined||Math.abs(t-previousT)>10000||span>dt*2
     const changed=moving||revision!==lens.revision
     const {z}=lens,follow=ease(z),aim=ease((z-1)/.32)
     epoch??=t
@@ -124,8 +150,15 @@ export function scene(orbit,met,lens){
       if(ms-prev>85&&ms-prev<1000){if(++lag>15)step=83}else lag=Math.max(0,lag-1)
       if(drawStar)try{
         const event=weather(seconds)
-        drawStar(seconds,t,event)
-        beams.draw(seconds,event.flash)
+        // Preserve short-lived solar activity when the ruler is at rest.
+        const pulse=weather(short)
+        const k=lens.still
+        if(k>.5){
+          Object.assign(event,pulse)
+          event.flash*=2*k-1
+        }else event.flash*=1-2*k
+        drawStar(seconds,t,event,short,k)
+        beams.draw(seconds+.55*k*Math.sin(short*.63),event.flash)
       }catch{staticSun()}
       if(drawStar)prev=ms
     }

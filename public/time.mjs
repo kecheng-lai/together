@@ -69,7 +69,8 @@ export class Timeline {
 
   move(px, nowMs, monoMs, mode) {
     let msPerPx;
-    if (mode === 'day') msPerPx = DAY_MS / PX_PER_DAY;
+    if (Number.isFinite(mode) && mode > 0) msPerPx = mode;
+    else if (mode === 'day') msPerPx = DAY_MS / PX_PER_DAY;
     else if (mode === 'year') msPerPx = YEAR_MS / PX_PER_YEAR;
     else throw new RangeError(`unknown mode: ${mode}`);
     this._msPerPx = msPerPx;
@@ -99,7 +100,7 @@ export class Timeline {
     return this;
   }
 
-  tick(nowMs, monoMs) {
+  tick(nowMs, monoMs, play = false) {
     if (this.overshoot > 0) {
       if (this._overshootAt == null) this._overshootAt = monoMs;
       const k = clamp((monoMs - this._overshootAt) / OVERSHOOT_MS, 0, 1);
@@ -117,6 +118,8 @@ export class Timeline {
 
     const dt = this._lastMono == null ? 0 : monoMs - this._lastMono;
     this._lastMono = monoMs;
+    // Browsing resumes at 1× in the past. Never integrate a background pause.
+    if (play && dt > 0 && !this.overshoot) this._time += Math.min(dt, 1000);
     if (dt > 0 && this._vel !== 0) {
       const decay = Math.exp(-dt / FRICTION_MS);
       const dx = this._vel * FRICTION_MS * (1 - decay);
@@ -136,4 +139,8 @@ export class Timeline {
     this._time = clamp(this._time, this.min, top);
     return this;
   }
+}
+
+export function zoomSpan(span, ratio) {
+  return clamp(span / Math.max(.000001,ratio), 15*60000, YEAR_MS*3);
 }

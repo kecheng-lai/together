@@ -34,7 +34,7 @@ export function cameraControls(active,cancelTimeline){
   const $=id=>document.getElementById(id)
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
   const points=new Map()
-  let target=0,flight,last,velocity=0,reference,dragged=false,prevDistance=0
+  let target=0,flight,last,velocity=0,dragged=false,prevDistance=0
   let vx=0,vy=0
   const state={z:0,lon:116,lat:37,revision:0,limit:2,available:1}
   function go(to){
@@ -143,7 +143,6 @@ export function cameraControls(active,cancelTimeline){
       }
     }
     if(before===0&&state.z>0){
-      reference=t
       state.lon=116;state.lat=37
     }
     if(!points.size&&Math.abs(vx)+Math.abs(vy)>.01){
@@ -165,7 +164,7 @@ export function cameraControls(active,cancelTimeline){
       $('flight').style.setProperty('--veil',ease((z-1.22)/.49))
       $('about').disabled=z>.35
     }
-    state.longitude=wrap(state.lon-spin(t-(reference??t)))
+    state.longitude=wrap(state.lon)
   }
   return state
 }

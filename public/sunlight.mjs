@@ -134,7 +134,7 @@ export function solarWeather(random=Math.random){
 
 export function starBeams(sun){
   const arm=texture(640,80,spike)
-  const strips=[28,-28].map(angle=>{
+  const strips=[24,-32].map(angle=>{
     const canvas=document.createElement('canvas')
     canvas.width=1400;canvas.height=80
     canvas.setAttribute('aria-hidden','true')
@@ -155,9 +155,9 @@ export function starBeams(sun){
       for(let j=0;j<2;j++){
         const t=seconds+i*3+j*1.7
         const breath=Math.sin(t*.82)+.45*Math.sin(t*1.37)
-        const length=13+.24*breath+.42*flash
+        const length=9.7+1.7*j-1.1*i+.62*breath+.62*flash
         const width=1.056+.058*breath+.13*flash
-        c.globalAlpha=.60+.044*breath+.18*flash
+        c.globalAlpha=.37-.085*i+.055*j+.036*breath+.16*flash
         c.drawImage(arm,0,-width/2,length,width)
         // Sweep a soft highlight along the existing spectral profile.
         const phase=t*.105-Math.floor(t*.105)

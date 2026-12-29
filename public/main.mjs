@@ -1,8 +1,8 @@
 import {lanterns} from './lanterns.mjs'
 import {arrival} from './arrival.mjs'
 import {Orbit} from './orbit.mjs'
-import {Timeline} from './time.mjs'
-import {dial,daySpacing} from './dial.mjs'
+import {Timeline,zoomSpan} from './time.mjs'
+import {dial} from './dial.mjs'
 import {scene} from './scene.mjs'
 import {cameraControls} from './camera.mjs'
 
@@ -31,7 +31,7 @@ async function readLetter(){
     return api('letter',{session})
   }
 }
-let mode='day',drag=null,toastUntil=0,unlocked=false,lastUi=-1,lastT,tracked=false
+let span=3.5*day,mode='day',drag=null,toastUntil=0,unlocked=false,lastUi=-1,lastT,tracked=false
 const line=new Timeline(stamp('2000-01-01'))
 const blocked=()=>dialog.open||$('lantern').open||lens.showing
 const lens=cameraControls(()=>entered&&!blocked(),()=>{drag=null})
@@ -133,6 +133,8 @@ function seek(t){
 function changeMode(m){
   if(mode===m)return
   mode=m
+  span=m==='day'?3.5*day:365.25*day
+  lastFrame=-Infinity
   if(!line.live&&offset!==undefined)seek(line.read(now()))
   lastUi=-1
 }
@@ -155,46 +157,75 @@ $('picker').onchange=e=>{
 addEventListener('keydown',e=>{
   if(!entered||blocked()||e.target.matches('input'))return
   if(e.key==='i'||e.key==='I')information()
-  if(e.key==='ArrowLeft'||e.key==='ArrowRight')changeMode(e.shiftKey?'year':'day')
+  if(e.shiftKey&&(e.key==='ArrowLeft'||e.key==='ArrowRight'))changeMode('year')
   if(e.key==='ArrowLeft')step(-1)
   if(e.key==='ArrowRight')step(1)
   if(e.key==='Home')line.home()
 })
-function move(px){
-  if(offset===undefined)return
-  line.move(mode==='day'?px*24/daySpacing($('scale').clientWidth):px,now(),performance.now(),mode)
+const fingers=new Map()
+let pinch
+const resolution=()=>span/Math.max(1,$('scale').clientWidth)
+function magnify(ratio){
+  span=zoomSpan(span,ratio)
+  mode=span>105*day?'year':'day'
+  lastFrame=lastUi=-Infinity
+}
+function gap(){
+  const [a,b]=fingers.values()
+  return Math.max(6,Math.hypot(a.x-b.x,a.y-b.y))
 }
 addEventListener('wheel',e=>{
-  if(!entered||blocked()||e.target.matches('input'))return
+  if(!entered||blocked()||e.target.matches('input')||offset===undefined)return
   e.preventDefault()
   if(!e.target.closest('footer'))return lens.wheel(e)
-  if(e.shiftKey)changeMode('year')
   const px=(e.deltaY||e.deltaX)*[1,16,480][e.deltaMode]
-  if(px){
-    const amount=Math.sign(px)*Math.min(24,Math.abs(px)*.24)
-    if(offset===undefined)return
-    // Trackpads provide inertia. Avoid integrating it a second time.
-    const n=now()
-    line.seek(line.read(n)+amount*(mode==='day'?day/24:365.25*day/240),n)
-  }
+  if(e.ctrlKey||e.metaKey)return magnify(Math.exp(-.007*px))
+  if(e.shiftKey)changeMode('year')
+  if(px)seek(line.read(now())+Math.sign(px)*Math.min(60,Math.abs(px)*.38)*resolution())
 },{passive:false})
 addEventListener('pointerdown',e=>{
-  if(lens.pointer(e))return
-  if(!entered||blocked()||e.button!==0||e.target.closest('button,label,dialog')||offset===undefined)return
+  if(!entered||blocked()||e.button!==0||offset===undefined)return
+  if(e.target.closest('#ruler')||fingers.size){
+    if(fingers.size>=2)return
+    $('ruler').setPointerCapture?.(e.pointerId)
+    fingers.set(e.pointerId,{x:e.clientX,y:e.clientY})
+    if(fingers.size===2){
+      pinch=gap()
+      drag=null
+      if(!line.live)seek(line.read(now()))
+      return
+    }
+  }else if(lens.pointer(e)||e.target.closest('button,label,dialog'))return
   if(e.shiftKey)changeMode('year')
   drag={x:e.clientX,y:e.clientY,id:e.pointerId}
   if(!line.live)seek(line.read(now()))
 })
 addEventListener('pointermove',e=>{
-  if(drag?.id!==e.pointerId)return
+  const finger=fingers.get(e.pointerId)
+  if(finger){
+    finger.x=e.clientX;finger.y=e.clientY
+    if(fingers.size===2){
+      const d=gap()
+      magnify(d/pinch)
+      pinch=d
+      return
+    }
+  }
+  if(drag?.id!==e.pointerId||blocked())return
   const dx=drag.x-e.clientX,dy=drag.y-e.clientY
-  if(dx||dy)move(Math.abs(dx)>Math.abs(dy)?dx:dy)
+  const px=finger?dx:Math.abs(dx)>Math.abs(dy)?dx:dy
+  if(px)line.move(px,now(),performance.now(),resolution())
   drag.x=e.clientX;drag.y=e.clientY;drag.last=performance.now()
 })
-for(const key of ['pointerup','pointercancel','blur'])addEventListener(key,()=>{
-  if(drag&&performance.now()-drag.last>90&&!line.live)seek(line.read(now()))
+function endDrag(e){
+  if(e?.pointerId!==undefined)fingers.delete(e.pointerId)
+  else fingers.clear()
+  if(e?.pointerId!==undefined&&drag?.id!==e.pointerId)return
+  if(drag&&!line.live&&(e?.type!=='pointerup'||performance.now()-drag.last>90))seek(line.read(now()))
   drag=null
-})
+}
+for(const key of ['pointerup','pointercancel','blur'])addEventListener(key,endDrag)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)endDrag()})
 
 const ruler=dial($('scale'))
 let lastFrame=-100, lastDate=''
@@ -203,7 +234,7 @@ function frame(mono){
   if(mono>toastUntil)$('alert').style.opacity=0
   if(!entered||offset===undefined||document.hidden)return
   const n=now()
-  if(!drag||line.overshoot)line.tick(n,mono)
+  if(!drag||line.overshoot)line.tick(n,mono,!drag&&!fingers.size)
   if(line.overshoot>.01){
     if(mono>toastUntil-1250)toast('未来尚未发生')
     if(!tracked&&line.read(n)>=n-1000)tracked=true
@@ -212,6 +243,7 @@ function frame(mono){
   if(seconds===0&&!unlocked&&n-target<30000){
     drag=null
     line.home()
+    fingers.clear()
     lamps.celebrate(mono)
   }
   const t=line.read(n)
@@ -224,17 +256,19 @@ function frame(mono){
   if(draw)draw(t,orbit.at(t),met,mono,!!drag)
   const moving=Math.abs(t-lastT)>200
   if(moving||line.overshoot||mono-lastFrame>240){
-    ruler(t,n,line.overshoot,mode)
+    ruler(t,n,line.overshoot,span)
     lastFrame=mono
   }
   if(mono-lastUi<100&&!moving)return
   lastUi=mono;lastT=t
   const values=[Math.floor(seconds/86400),Math.floor(seconds/3600)%24,Math.floor(seconds/60)%60,seconds%60]
   digits.forEach((b,i)=>{const v=pad(values[i]);if(b.textContent!==v)b.textContent=v})
+  const clock=new Date(t+day/3).toISOString().slice(11,16)
+  if($('civil').textContent!==clock)$('civil').textContent=clock
   const key=date(t)
   if(key!==lastDate){
     $('daytext').textContent=key.replaceAll('-','.')
-    $('scale').setAttribute('aria-valuetext',key)
+    $('scale').setAttribute('aria-valuetext',key+' '+clock)
     $('scale').setAttribute('aria-valuenow',Math.floor((t-line.min)/day))
     $('scale').setAttribute('aria-valuemax',Math.floor((n-line.min)/day))
     $('picker').value=key
@@ -256,3 +290,27 @@ function frame(mono){
   }
 }
 requestAnimationFrame(frame)
+// Embedded browsers may resize only the visual viewport for the keyboard.
+// Leave the 3D surface alone during pinch gestures outside text inputs.
+function viewport(){
+  const v=window.visualViewport
+  const h=v&&v.scale===1?Math.min(innerHeight,v.height):innerHeight
+  document.documentElement.style.setProperty('--visible-height',h+'px')
+  document.documentElement.toggleAttribute('data-short',h<510)
+  if($('lantern').open){
+    $('lantern').style.top=(v?.offsetTop||0)+Math.max(8,(h-$('lantern').offsetHeight)/2)+'px'
+    if(document.activeElement?.matches('#lantern input'))document.activeElement.scrollIntoView({block:'nearest'})
+  }
+}
+window.visualViewport?.addEventListener('resize',viewport)
+addEventListener('resize',viewport)
+addEventListener('pageshow',()=>{viewport();if(entered)sync()})
+viewport()
+for(const box of document.querySelectorAll('dialog')){
+  if(typeof box.showModal!=='function'){
+    Object.defineProperty(box,'open',{get:()=>box.hasAttribute('open')})
+    box.showModal=()=>{box.setAttribute('open','');box.classList.add('legacy');viewport()}
+    box.close=()=>{if(box.open){box.removeAttribute('open');box.dispatchEvent(new Event('close'))}}
+    addEventListener('keydown',e=>{if(e.key==='Escape'&&box.open)box.close()})
+  }
+}

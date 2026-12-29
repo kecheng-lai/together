@@ -1,3 +1,4 @@
+import {worldAt,flights} from './world.mjs'
 import {ease,projectPoint,city,sunPosition} from './camera.mjs'
 
 // Manually traced on plain-night at 580 × 580 (VIIRS + © OSM contributors).
@@ -21,24 +22,51 @@ const roads=[
   }
   return points
 })
-function traffic(c,r,view,w,h,seconds,strength){
+function traffic(c,r,view,w,h,world,strength,still){
+  const {seconds,traffic}=world
+  c.lineCap='round'
   for(const [i,path] of roads.entries()){
     const pts=path.map(pt=>projectPoint(pt,view))
     const length=path.at(-1).s
-    for(let j=0;j<length/14;j++){
+    // A long exposure on fast seeks suppresses temporal aliasing.
+    if(still<1){
+      c.globalAlpha=(1-still)*strength*traffic*.4
+      c.strokeStyle='#ffd099';c.lineWidth=1.35
+      c.beginPath()
+      for(const p of pts)c.lineTo(w/2+r*p.x,h/2-r*p.y)
+      c.stroke()
+    }
+    if(still<.01)continue
+    for(let j=0;j<length/6;j++){
+      const density=ease((traffic-(j*.382+i*.21)%1+.095)/.19)
+      if(!density)continue
       const dir=j%2?1:-1
-      const d=(length*((i+j+1)*.618034)+dir*seconds*(.65+.22*(j%6)))%length
-      const s=(d+length)%length
+      const d=length*((i+j+1)*.618034)+dir*seconds*(1.4+.32*(j%6))
+      let s=(d%length+length)%length
       const k=path.findIndex(pt=>pt.s>s)
       if(k<1)continue
-      const f=(s-path[k-1].s)/(path[k].s-path[k-1].s)
+      // A signal near the next junction compresses and releases headways.
+      const segment=path[k].s-path[k-1].s
+      let f=(s-path[k-1].s)/segment
+      const red=ease(.5+.7*Math.sin(seconds*.46+i*3+k))
+      f+=dir*.83*red*f*(1-f)
       const a=pts[k-1],b=pts[k],dx=b.x-a.x,dy=b.y-a.y
-      const x=w/2+r*(a.x+dx*f),y=h/2-r*(a.y+dy*f)
-      const tail=dir*2.9/Math.hypot(dx,dy)
-      c.globalAlpha=strength*(.54+.39*Math.sin(j*73+i)**2)*ease(Math.min(length-s,s)/5)
-      c.strokeStyle=dir>0?'#fff3ce':'#e55031'
-      c.lineWidth=.94;c.beginPath();c.moveTo(x,y);c.lineTo(x-tail*dx,y+tail*dy);c.stroke()
+      const inv=dir/Math.max(1e-8,Math.hypot(dx,dy))
+      const x=w/2+r*(a.x+dx*f)+dy*inv*.93,y=h/2-r*(a.y+dy*f)+dx*inv*.93
+      const tail=inv*(3+2.5*traffic-red)
+      c.globalAlpha=strength*still*density*ease(Math.min(length-s,s)/5)
+      c.strokeStyle=dir>0?'#fff3cb':'#d8492b'
+      c.lineWidth=1.45;c.beginPath();c.moveTo(x,y);c.lineTo(x-tail*dx,y+tail*dy);c.stroke()
+      c.fillStyle=dir>0?'#fffee8':'#ff8d62';c.fillRect(x-.86,y-.86,1.72,1.72)
     }
+  }
+  const plane=flights(seconds)
+  if(plane){
+    const pos=projectPoint({lon:city.lon+plane.dx/96,lat:city.lat+plane.dy/111},view)
+    const x=w/2+r*pos.x,y=h/2-r*pos.y
+    c.globalAlpha=strength*still*ease(Math.min(plane.f,1-plane.f)*9)
+    c.fillStyle='#f66b43';c.fillRect(x-2,y,1.6,1.6)
+    c.fillStyle='#fffde4';c.beginPath();c.arc(x,y,.65+1.5*plane.pulse,0,Math.PI*2);c.fill()
   }
 }
 export function surface(canvas){
@@ -63,8 +91,7 @@ export function surface(canvas){
     c.save()
     if(cars){
       const night=ease((.12-projectPoint(city,sunPosition(t,p)).z)/.24)
-      const hour=(t/3600000+8)%24
-      traffic(c,r,view,w,h,ms/1000,night*ease((z-1.81)/.19)*(.4+.6*ease(Math.abs(hour-3)/4)))
+      traffic(c,r,view,w,h,worldAt(t),(.32+.68*night)*ease((z-1.81)/.19),lens.still??1)
     }
     c.beginPath();c.arc(px,py,r,0,Math.PI*2);c.clip()
     c.globalCompositeOperation='lighter'
