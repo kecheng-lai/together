@@ -96,11 +96,11 @@ function show(title,text,withDate=false){
 $('close').onclick=()=>dialog.close()
 dialog.onclose=()=>{seq++;document.body.style.touchAction='none'}
 function information(){
-  show('同行','我们已经很久没有见面了。\n不过，这一路我们倒是一公里也没少同行。\n\n向右拖动，回到过去。双击刻度可切换日与年，点日期可精确定位。跨年倒计时按北京时间独立运行。\n\n位置和里程来自 NASA / JPL DE440s，以太阳为原点，沿地心轨迹积分。轨道经过投影，天体按画面需要放大。初始镜头朝向东亚，自转按浏览时间变化，光照、云层与太阳活动均为艺术模拟。'+(met?'\n\n相识里程从相识日北京时间零点估算。':'')+'\n\n地表与夜灯来自 NASA Blue Marble、Black Marble，太阳纹理来自 NASA / SDO AIA 304 Å。云图来自 Solar System Scope，按 CC BY 4.0 缩放并转码。渲染基于 Three.js、Photosphere 与 glsl-studies。\n\n',!!met)
+  show('同行','我们已经很久没有见面了。\n不过，这一路我们倒是一公里也没少同行。\n\n向右拖动，回到过去。双击刻度可切换日与年，点日期可精确定位。跨年倒计时按北京时间独立运行。\n\n地球位置和里程来自 NASA / JPL DE440s，以太阳为原点，沿地心轨迹积分。轨道经过投影，天体按画面需要放大。地球自转由浏览时间决定。月球轨道与自转采用近似历算，地月间距压缩显示，月面纹理、云层与太阳活动为艺术模拟。太空视角下的月面亮暗随镜头变化，近景的地心月相显示从地球看到的受光比例。'+(met?'\n\n相识里程从相识日北京时间零点估算。':'')+'\n\n地表与夜灯来自 NASA Blue Marble、Black Marble，太阳纹理来自 NASA / SDO AIA 304 Å。云图来自 Solar System Scope，按 CC BY 4.0 缩放并转码。渲染基于 Three.js、Photosphere 与 glsl-studies。\n\n',!!met)
   const link=document.createElement('a')
   link.href='credits.txt';link.target='_blank';link.rel='noopener';link.textContent='素材来源与许可'
   dialog.querySelector('article').append(
-    '点击地球或在画面内滚轮、双指缩放。近景拖动旋转，点击暖白光点进入成都。Esc 返回上一级。底部时间尺始终可用。\n\n',
+    '点击地球或在画面内滚轮、双指缩放。近景拖动可环绕地球，点击暖白光点或「前往成都」进入城市。Esc 返回上一级。底部时间尺始终可用。\n\n',
     '成都影像采用 Copernicus Sentinel-2、Copernicus DEM 与 NASA VIIRS 夜光，路网 © OpenStreetMap contributors（ODbL）。灯光为艺术合成。\n\n',
     link)
 }

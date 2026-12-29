@@ -94,7 +94,7 @@ export function lanterns(api,lens){
   }
   function celebrate(ms){
     showAt=ms
-    startLat=lens.z===0?37:lens.lat
+    startLat=lens.lat
     lens.showing=true
     $('flight').classList.add('celebrating')
     $('flight').inert=true

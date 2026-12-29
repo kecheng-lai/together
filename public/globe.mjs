@@ -299,9 +299,8 @@ export async function globe(canvas,lost){
   const target=new T.WebGLRenderTarget(1,1,{depthBuffer:false})
   const resolve=new T.ShaderMaterial({vertexShader,uniforms:{image:{value:target.texture}},
     fragmentShader:'varying vec2 v; uniform sampler2D image; void main(){gl_FragColor=texture2D(image,v);}'})
-  const rad=Math.PI/180
   let oldW,oldH
-  function draw(t,x,y,p,seconds,{lens,view,width,height,diameter,ms}){
+  function draw(t,p,{lens,view,width,height,diameter,ms}){
     const {z}=lens
     detail(z,ms,lens)
     // Bound the framebuffer to the viewport, even at 100x magnification.
@@ -320,21 +319,17 @@ export async function globe(canvas,lost){
     if(far)target.setSize(2*side,2*side)
     u.side.value=far?2*side:w
     u.extent.value.set(2*width/diameter,2*height/diameter)
-    const lat=view.lat*rad,sp=Math.sin(lat),cp=Math.cos(lat),lon=view.lon*rad
-    const sl=Math.sin(lon),cl=Math.cos(lon)
-    frame.set(-sl,-sp*cl,cp*cl,cl,-sp*sl,cp*sl,0,cp,sp)
-    L.set(x,y,-.204124).normalize()
+    frame.fromArray(view.frame)
     const approach=ease((z-.12)/.85)
     const sunGeo=sunPosition(t,p)
-    const solar=projectPoint(sunGeo,view)
-    L.lerp(solar,approach).normalize()
+    L.copy(projectPoint(sunGeo,view))
     u.approach.value=approach
     u.descent.value=ease((z-1.01)/.48)
     const world=worldAt(t)
     const still=reduced?0:(lens.still??1)
     u.still.value=still
     u.localPhase.value=(world.seconds%90)/90
-    u.drift.value=world.cloud+still*3.4*Math.sin(world.seconds/13)
+    u.drift.value=world.cloud+3.4*Math.sin(world.seconds/13)
     u.hour.value=world.hour
     const event=lightning(world.seconds,sunGeo.lon)
     u.storm.value.set(event.x,event.y,event.z)

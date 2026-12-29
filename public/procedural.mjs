@@ -342,8 +342,8 @@ uniform mat3 uToBody;
 uniform float uLimbR;
 uniform vec3 uEruption; // 9-second phase (-1 at rest), position angle, exposure
 uniform vec4 uLoops; // two (angle, age) pairs
-float t,phase;
-vec2 orbit;
+float t=0.,phase=0.;
+vec2 orbit=vec2(1.,0.);
 float n(vec2 p){
     uvec2 i=uvec2(ivec2(floor(p)));
     uint h=i.x*1597334677u+i.y*3812015801u;
@@ -507,7 +507,7 @@ void main() {
 	float prom = site * exp(-h / height) * smoothstep(0.0, 0.6, flame) * 3.5;
 	// Coronal streamers: faint radial rays falling off with height
   float fan=snoise(vec3(a*34.,body.z*4.+h*.45-uTime*.22));
-	float rays = pow(0.5 + 0.5 * snoise(ad*7.), 3.0) * 0.6 + pow(0.5 + 0.5 * fan, 6.0) * 0.5;
+	float rays = pow(max(0.,0.5 + 0.5 * snoise(ad*7.)), 3.0) * 0.6 + pow(max(0.,0.5 + 0.5 * fan), 6.0) * 0.5;
 	float corona = rays * 0.8 / pow(1.0 + h * 1.6, 2.0);
 
 	float fade = 1.0 - smoothstep(float(${CORONA_EXTENT}) * 0.6, float(${CORONA_EXTENT}), r);
@@ -521,7 +521,7 @@ void main() {
 	vec3 radiation=tint*light+arcs+eruption(a,h);
   // The directional part of the old static gold bloom follows the field.
   radiation+=vec3(1.,.66,.34)*exp(-sq(r/2.04))*max(0.,.11+.13*fan+.09*front+.05*field);
-	gl_FragColor = vec4(radiation * fade * (1.+.15*uEruption.z), 1.);
+	gl_FragColor = vec4(radiation * (1.+.15*uEruption.z), fade);
 
 }
 `;

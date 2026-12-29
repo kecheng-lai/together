@@ -2,7 +2,7 @@ import {createProceduralSun} from './procedural.mjs'
 import {coronalLoops} from './sunlight.mjs'
 import {WebGLRenderer,OrthographicCamera,Scene,TextureLoader} from './three.module.min.js'
 export async function star(canvas,lost){
- const r=new WebGLRenderer({canvas,antialias:false})
+ const r=new WebGLRenderer({canvas,alpha:true,antialias:false})
  canvas.addEventListener('webglcontextlost',lost)
  let size=0
  const mobile=matchMedia('(pointer:coarse)').matches

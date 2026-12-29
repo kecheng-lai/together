@@ -8,21 +8,57 @@ export function ease(x){
 export const wrap=x=>x-360*Math.floor((x+180)/360)
 export const spin=t=>360.98564736629*t/day
 
-// J2000 ecliptic Sun direction -> equatorial -> Earth fixed.
+// Camera axes are expressed in equatorial coordinates. The far camera is
+// perpendicular to the orbit diagram, including its 19 degree screen roll.
+const ob=23.43928*rad
+export function sidereal(t){
+  return wrap(280.46061837+spin(t-Date.UTC(2000,0,1,12)))
+}
+export function equatorial({x,y,z}){
+  return {x,y:y*Math.cos(ob)-z*Math.sin(ob),z:y*Math.sin(ob)+z*Math.cos(ob)}
+}
+export function systemCamera(orientation){
+  const s=Math.sin(orientation),c=Math.cos(orientation)
+  const h=Math.sqrt(1-.4**2)
+  const front=equatorial({x:s*h,y:-c*h,z:.4})
+  const lat=Math.asin(front.z)
+  return {lon:Math.atan2(front.y,front.x)/rad,lat:lat/rad,
+    roll:19+Math.asin(s*Math.sin(ob)/Math.cos(lat))/rad}
+}
 export function sunPosition(t,p){
-  const ob=23.43928*rad, days=(t-Date.UTC(2000,0,1,12))/day
-  const x=-p.x,y=-p.y*Math.cos(ob)+p.z*Math.sin(ob)
-  const z=-p.y*Math.sin(ob)-p.z*Math.cos(ob)
-  return {lon:wrap(Math.atan2(y,x)/rad-280.46061837-spin(days*day)),
-          lat:Math.atan2(z,Math.hypot(x,y))/rad}
+  const {x,y,z}=equatorial(p)
+  return {lon:wrap(Math.atan2(-y,-x)/rad-sidereal(t)),lat:Math.atan2(-z,Math.hypot(x,y))/rad}
 }
 
+// Rows map a world vector into screen right, up and toward the observer.
+// The same rows are the columns of the shader's inverse (orthonormal) map.
+export function axes({lon,lat,roll=0}){
+  const s=Math.sin(lon*rad),c=Math.cos(lon*rad),a=Math.sin(lat*rad),b=Math.cos(lat*rad)
+  const u=Math.cos(roll*rad),v=Math.sin(roll*rad)
+  return [-u*s-v*a*c,u*c-v*a*s,v*b, v*s-u*a*c,-v*c-u*a*s,u*b, b*c,b*s,a]
+}
+export function projectVector({x,y,z},m){
+  return {x:m[0]*x+m[1]*y+m[2]*z,y:m[3]*x+m[4]*y+m[5]*z,z:m[6]*x+m[7]*y+m[8]*z}
+}
 export function projectPoint(point,view){
-  const d=(point.lon-view.lon)*rad,a=point.lat*rad,b=view.lat*rad
-  const x=Math.cos(a)*Math.sin(d), f=Math.cos(a)*Math.cos(d)
-  return {x,y:Math.sin(a)*Math.cos(b)-f*Math.sin(b),z:f*Math.cos(b)+Math.sin(a)*Math.sin(b)}
+  const a=point.lat*rad,d=point.lon*rad,r=Math.cos(a)
+  return projectVector({x:r*Math.cos(d),y:r*Math.sin(d),z:Math.sin(a)},view.frame??axes(view))
 }
 
+export function observer(t,base,lens){
+  // Zoom alone never changes the camera direction before the city flight.
+  const k=ease((lens.z-.62)/.32),aim=ease((lens.z-1)/.32)
+  const ra=base.lon+wrap(lens.lon-base.lon)*k
+  const lat=base.lat+(lens.lat-base.lat)*k
+  const angle=sidereal(t)
+  const lon=wrap(ra-angle)
+  const turn=lens.cityTurn??wrap(city.lon-lon)
+  const view={lon:wrap(lon+aim*turn),lat:lat+(city.lat-lat)*aim,
+    roll:base.roll*(1-aim)}
+  view.frame=axes(view)
+  view.inertial=axes({...view,lon:view.lon+angle})
+  return view
+}
 export function framing(w,h,z,diameter){
   const near=.79*Math.min(w,h), close=clamp(z-1)
   const globe=diameter*Math.pow(near/diameter,Math.min(1,z))
@@ -36,7 +72,7 @@ export function cameraControls(active,cancelTimeline){
   const points=new Map()
   let target=0,flight,last,velocity=0,dragged=false,prevDistance=0
   let vx=0,vy=0
-  const state={z:0,lon:116,lat:37,revision:0,limit:2,available:1}
+  const state={z:0,lon:0,lat:0,revision:0,limit:2,available:1}
   function go(to){
     to=Math.min(to,state.limit)
     target=to
@@ -47,6 +83,7 @@ export function cameraControls(active,cancelTimeline){
   function back(){go(state.z>1.001?1:0)}
   $('back').onclick=back
   $('approach').onclick=()=>{if(!dragged)go(1)}
+  $('locate').onclick=()=>go(2)
   $('pin').onclick=()=>{if(!dragged)go(2)}
   addEventListener('keydown',e=>{
     if(!active())return
@@ -75,7 +112,7 @@ export function cameraControls(active,cancelTimeline){
     return Math.hypot(a.x-b.x,a.y-b.y)
   }
   state.pointer=e=>{
-    if(!active()||e.button!==0||e.target.closest('footer,dialog,#back,#about,#letter'))return false
+    if(!active()||e.button!==0||e.target.closest('footer,dialog,#locate,#back,#about,#letter'))return false
     const orbit=state.z<.01&&!flight&&target===0
     points.set(e.pointerId,{x:e.clientX,y:e.clientY})
     if(points.size===1)dragged=false
@@ -101,9 +138,11 @@ export function cameraControls(active,cancelTimeline){
       const d=distance()
       if(d>5&&prevDistance>5)zoom(Math.log(d/prevDistance)*.94)
       prevDistance=d
-    }else if(state.z>.02&&state.z<1.32&&points.size===1){
+    }else if(state.z>=.94&&state.z<1.32&&points.size===1){
       const k=145/Math.min(innerWidth,innerHeight)
-      vx=-dx*k;vy=dy*k
+      const r=(state.roll??0)*rad
+      vx=(-dx*Math.cos(r)-dy*Math.sin(r))*k
+      vy=(dy*Math.cos(r)-dx*Math.sin(r))*k
       state.lon=wrap(state.lon+vx)
       state.lat=clamp(state.lat+vy,-89,89)
       state.revision++
@@ -142,8 +181,8 @@ export function cameraControls(active,cancelTimeline){
         flight.start=ms
       }
     }
-    if(before===0&&state.z>0){
-      state.lon=116;state.lat=37
+    if(before>0&&state.z===0&&state.base){
+      state.lon=state.base.lon;state.lat=state.base.lat;vx=vy=0
     }
     if(!points.size&&Math.abs(vx)+Math.abs(vy)>.01){
       const damp=Math.exp(-dt*10)
@@ -152,6 +191,13 @@ export function cameraControls(active,cancelTimeline){
       vx*=damp;vy*=damp
       state.revision++
     }
+    // Keep the same direction of travel at the ±180° seam, including
+    // a time seek while the camera is halfway around the Earth.
+    if(state.z>1&&state.z<1.32){
+      const targetTurn=wrap(city.lon+sidereal(t)-state.lon)
+      const old=state.cityTurn??targetTurn
+      state.cityTurn=old+wrap(targetTurn-old)
+    }else state.cityTurn=undefined
     if(before!==state.z){
       state.revision++
       const z=state.z
@@ -164,7 +210,6 @@ export function cameraControls(active,cancelTimeline){
       $('flight').style.setProperty('--veil',ease((z-1.22)/.49))
       $('about').disabled=z>.35
     }
-    state.longitude=wrap(state.lon)
   }
   return state
 }

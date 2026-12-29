@@ -170,3 +170,27 @@ dialog.legacy{position:fixed;z-index:10;inset:0;margin:auto;height:fit-content;b
 :root[data-short] #lantern h2{margin:6px 0;font-size:20px}
 :root[data-short] #locations{margin:6px 0;max-height:86px}
 :root[data-short] #lantern small,:root[data-short] #hint,:root[data-short] #join{margin-top:5px}
+/* Keep even opaque stills and WebView compositing layers off the square rim. */
+#star{
+  -webkit-mask-image:radial-gradient(circle closest-side,#000 68%,transparent 98%);
+  mask-image:radial-gradient(circle closest-side,#000 68%,transparent 98%);
+  clip-path:circle(49% at center)
+}
+#moon{position:absolute;pointer-events:none;transform:translate(-50%,-50%)}
+#moon.front{z-index:1}
+#space{isolation:isolate}
+#phase,#pin,#locate,#space::after{z-index:2}
+#locate{position:absolute;pointer-events:auto;right:max(14px,3vw);top:max(2vh,env(safe-area-inset-top));
+  min-height:44px;color:#ffdfac;font-size:14px;letter-spacing:.12em;text-shadow:0 1px 6px black}
+.celebrating #locate{display:none}
+@media(max-width:520px){#locate{top:8%;font-size:13px}}
+#phase{position:absolute;top:max(2vh,env(safe-area-inset-top));left:calc(max(12px,3vw) + 52px);
+  display:flex;gap:9px;align-items:center;min-height:44px;font:12px/1.5 var(--serif);letter-spacing:.08em;color:#a7b2c3;
+  text-shadow:0 1px 5px #000}
+#phase span{display:block;font-size:13px;color:#eee8de}
+#phase canvas{width:30px;height:30px}
+.celebrating #phase{visibility:hidden}
+@media(max-width:780px){
+  #phase,#locate{top:max(8%,calc(44px + env(safe-area-inset-top)))}
+  #phase{left:4%}
+}

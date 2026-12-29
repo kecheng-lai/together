@@ -1,10 +1,10 @@
 import {worldAt} from './world.mjs'
 import {surface} from "./surface.mjs"
 import {sunlight,starBeams,solarWeather} from './sunlight.mjs'
-import {city,ease,framing,projectPoint,spin,wrap} from './camera.mjs'
+import {city,ease,framing,projectPoint,axes,systemCamera,projectVector,equatorial,observer} from './camera.mjs'
+import {lunarScene} from './moon.mjs'
 const tau=2*Math.PI,au=149597870.7
 const $=id=>document.getElementById(id)
-const tilt=19*Math.PI/180,co=Math.cos(tilt),si=Math.sin(tilt)
 const sunDiameter=.10 // fraction of the composition, independent of planet size
 
 function plane(canvas){
@@ -34,13 +34,15 @@ export function scene(orbit,met,lens){
   const beams=starBeams(sun),weather=solarWeather(()=>.41857)
   const ref=orbit.at(Date.UTC(2026,11,29,12))
   const orientation=Math.atan2(ref.y,ref.x)+.555
-  const ca=Math.cos(orientation),sa=Math.sin(orientation)
-  let cx,cy,rx,ry,size,drawStar,drawGlobe,w,h,epoch,revision
+  const base=systemCamera(orientation),systemAxes=axes(base)
+  Object.assign(lens,{base,lon:base.lon,lat:base.lat,roll:base.roll})
+  const moon=lunarScene($('moon'),$('phase')),locate=$('locate')
+  let cx,cy,rx,size,drawStar,drawGlobe,w,h,revision
   let prev=0,previousT,prevEarth=0,lag=0
   // The camera is fixed in J2000. Only rotate and flatten the projection.
-  function project({x,y}){
-    const X=rx*(x*ca+y*sa)/au,Y=ry*(x*sa-y*ca)/au
-    return [cx+X*co-Y*si,cy+X*si+Y*co]
+  function project(p){
+    const q=projectVector(equatorial(p),systemAxes)
+    return [cx+rx*q.x/au,cy-rx*q.y/au]
   }
   function orbitPath(){
     const {c}=plane($('track'))
@@ -67,7 +69,7 @@ export function scene(orbit,met,lens){
     const portrait=w/h<.8
     size=Math.min(.965*w,.878*h)
     cx=.5*w;cy=portrait?h*.486:h*.518
-    rx=size*.46;ry=rx*.40
+    rx=size*.46
     sun.style.cssText='left:'+cx+'px;top:'+cy+'px;width:'+(size*sunDiameter*4)+'px'
     beams.resize(cx,cy,size*sunDiameter/2)
     planet.style.width=size*.145/.9+'px'
@@ -88,10 +90,15 @@ export function scene(orbit,met,lens){
     earth.classList.add('flat')
     lens.limit=lens.available=0
     approach.disabled=true
-    pin.hidden=true
+    pin.hidden=locate.hidden=true
   }
-  import('./star.mjs').then(m=>m.star(starCanvas,staticSun)).then(fn=>{drawStar=fn}).catch(staticSun)
-  import('./globe.mjs').then(m=>m.globe(earth,staticEarth)).then(fn=>{drawGlobe=fn}).catch(staticEarth)
+  if(starCanvas.getContext('webgl2',{alpha:true,antialias:false}))
+    import('./star.mjs').then(m=>m.star(starCanvas,staticSun)).then(fn=>{drawStar=fn}).catch(staticSun)
+  else staticSun()
+  const renderer=earth.getContext('webgl2',{alpha:true,antialias:false})
+    ?import('./globe.mjs').then(m=>m.globe(earth,staticEarth))
+    :import('./canvas-earth.mjs').then(m=>m.canvasEarth(earth))
+  renderer.then(fn=>{drawGlobe=fn;lens.revision++}).catch(staticEarth)
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
   // Three rebuilds its GL state on restore. Keep the original draw closures
   // and let it upload CPU-backed textures again, including during rehearsal.
@@ -101,7 +108,7 @@ export function scene(orbit,met,lens){
       canvas.classList.remove('flat')
       if(canvas===earth){
         lens.limit=2;lens.available=1;approach.disabled=false
-        drawGlobe=recoverGlobe
+        drawGlobe=recoverGlobe;earth.style.transform=''
       }else drawStar=recoverStar
       setup()
     })
@@ -110,7 +117,7 @@ export function scene(orbit,met,lens){
   let step=matchMedia('(pointer:coarse)').matches?1000/20:1000/24
   return (t,p,meeting,ms,dragging=false)=>{
     if(meeting!==met){met=meeting;orbitPath()}
-    const [x,y]=project(p),dx=cx-x,dy=y-cy,d=Math.hypot(dx,dy)
+    const [x,y]=project(p)
     const world=worldAt(t)
     const dt=Math.min(250,Math.max(1,ms-previousMs))
     const span=Math.abs(t-(lastWorld??t))
@@ -122,12 +129,9 @@ export function scene(orbit,met,lens){
     const short=world.seconds
     const moving=previousT===undefined||Math.abs(t-previousT)>10000||span>dt*2
     const changed=moving||revision!==lens.revision
-    const {z}=lens,follow=ease(z),aim=ease((z-1)/.32)
-    epoch??=t
-    const far=122-spin(t-epoch)
-    const near=far+wrap(lens.longitude-far)*follow
-    const view={lon:near+wrap(city.lon-near)*aim,lat:40+(lens.lat-40)*follow}
-    view.lat+=(city.lat-view.lat)*aim
+    const {z}=lens,follow=ease(z)
+    const view=observer(t,base,lens)
+    lens.roll=view.roll
     const diameter=framing(w,h,z,size*.145)
     const px=x+(w/2-x)*follow,py=y+(h/2-y)*follow
     const width=z>1?w:diameter/.9,height=z>1?h:width
@@ -138,15 +142,16 @@ export function scene(orbit,met,lens){
       if(!approach.hidden)Object.assign(approach.style,{left:px+'px',top:py+'px',width:diameter+'px'})
       const k=Math.min(diameter/(size*.145),7)
       system.style.transform=z?'matrix('+[k,0,0,k,px-k*x,py-k*y]+')':''
-      system.style.opacity=1-ease((z-.43)/.50)
+      system.style.opacity=1-ease((z-.32)/.30)
+      moon(t,p,view,px,py,diameter,z)
       const dot=projectPoint(city,view)
-      pin.hidden=z<.75||z>1.22||dot.z<.055||!drawGlobe
+      locate.hidden=z<.94||z>1.1||!drawGlobe||lens.limit<2
+      pin.hidden=z<.75||z>1.22||dot.z<.055||!drawGlobe||lens.limit<2
       if(!pin.hidden)Object.assign(pin.style,{left:px+dot.x*diameter/2+'px',top:py-dot.y*diameter/2+'px',
         opacity:ease((z-.75)/.2)*(1-ease((z-1)/.22))*ease((dot.z-.055)/.12)})
     }
-    if(earth.classList.contains('flat'))earth.style.transform='rotate('+(Math.atan2(-dy,dx)*180/Math.PI+147)+'deg)'
-    // A seek must update both bodies in this frame, even with motion reduced.
-    if(z<.94&&(!prev||changed||(!reduced&&ms-prev>=step-1))){
+    // A seek must update all bodies in this frame, even with motion reduced.
+    if(z<.62&&(!prev||changed||(!reduced&&ms-prev>=step-1))){
       if(ms-prev>85&&ms-prev<1000){if(++lag>15)step=83}else lag=Math.max(0,lag-1)
       if(drawStar)try{
         const event=weather(seconds)
@@ -163,9 +168,9 @@ export function scene(orbit,met,lens){
       if(drawStar)prev=ms
     }
     if(drawGlobe)paint({w,h,px,py,diameter,view,z,t,p,ms,lens,changed})
-    const cadence=z>1.7?135:Math.max(67,step)
+    const cadence=drawGlobe?.cpu?1000:z>1.7?135:Math.max(67,step)
     if(drawGlobe&&(!prevEarth||changed||drawGlobe.loading()||(!reduced&&ms-prevEarth>=cadence))){
-      try{drawGlobe(t,dx/d,dy/d,p,seconds,{lens,view,width,height,diameter,ms})}catch(error){console.error(error);staticEarth()}
+      try{drawGlobe(t,p,{lens,view,width,height,diameter,ms})}catch(error){console.error(error);staticEarth()}
       prevEarth=ms
     }
   }
