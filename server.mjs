@@ -8,6 +8,7 @@
  *   命令行入口始终使用 Date.now，且不提供任何环境变量或请求层面的调时能力。
  * - 不记录请求内容、会话、姓名或信件正文。
  */
+import {openLights} from './tools/lights.mjs'
 import { isIP } from 'node:net';
 import { normalizeName, loadIndex } from './tools/contacts.mjs';
 import http from 'node:http';
@@ -233,11 +234,13 @@ function readJsonField(req, key) {
         return;
       }
 
-      if (!isPlainObject(body) || Object.keys(body).length !== 1 || typeof body[key] !== 'string') {
+      const keys = Array.isArray(key) ? key : [key];
+      if (!isPlainObject(body) || Object.keys(body).length !== keys.length ||
+          keys.some(k => typeof body[k] !== 'string')) {
         reject(new HttpError(400, 'bad_request'));
         return;
       }
-      resolve(body[key]);
+      resolve(Array.isArray(key) ? body : body[key]);
     };
     const onAborted = () => fail(new HttpError(400, 'bad_request'));
 
@@ -331,6 +334,9 @@ export function createServer(options = {}) {
   }
 
   const publicLetterFile = path.join(privateDir, PUBLIC_LETTER_FILE);
+  let lamps;
+  const lampAttempts = windowLimiter(8, 60_000);
+  const lampReads = windowLimiter(180, 60_000);
   const sessions = new Map();
   const namedAttempts = windowLimiter(10, 60_000);
   const allAttempts = windowLimiter(120, 60_000);
@@ -387,6 +393,26 @@ export function createServer(options = {}) {
       }
       sendApiJson(res, 200, { now: getNow(), target: TARGET_MS, ...(options.rehearsal ? {rehearsal:true} : {}) });
       return;
+    }
+
+    if (pathname === '/api/lights') {
+      const read = req.method === 'GET';
+      if (!read && req.method !== 'POST')
+        return sendApiJson(res, 405, {error:'method_not_allowed'}, {Allow:'GET, POST'});
+      const wait = (read ? lampReads : lampAttempts)(clientAddress(req, options.trustProxy), Date.now());
+      if (wait) return sendApiJson(res, 429, {error:'slow_down'}, {'Retry-After':String(wait)});
+      lamps ??= openLights(options.rehearsal ? null : privateDir);
+      if (read) return sendApiJson(res, 200, lamps.feed());
+      let body;
+      try {
+        body = await readJsonField(req, ['city','key','wish']);
+      } catch (error) {
+        if (error instanceof HttpError) return sendApiJson(res,error.status,{error:error.code});
+        throw error;
+      }
+      const result = lamps.add(body, getNow());
+      if (!result) return sendApiJson(res,400,{error:'bad_request'});
+      return sendApiJson(res,200,result);
     }
 
     if (pathname !== '/api/identify' && pathname !== '/api/letter') {
@@ -572,6 +598,7 @@ export function createServer(options = {}) {
     });
   });
 
+  server.on('close', () => { lamps?.close(); lamps=undefined; });
   server.on('clientError', (_error, socket) => {
     if (socket.writable) {
       socket.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
