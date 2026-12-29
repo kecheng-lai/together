@@ -174,7 +174,7 @@ function isJsonContentType(header) {
   return true;
 }
 
-function readJsonField(req, key) {
+function readJsonField(req, key, defaults = {}) {
   return new Promise((resolve, reject) => {
     if (!isJsonContentType(req.headers['content-type'])) {
       req.resume();
@@ -235,6 +235,7 @@ function readJsonField(req, key) {
       }
 
       const keys = Array.isArray(key) ? key : [key];
+      if (isPlainObject(body)) body = {...defaults, ...body};
       if (!isPlainObject(body) || Object.keys(body).length !== keys.length ||
           keys.some(k => typeof body[k] !== 'string')) {
         reject(new HttpError(400, 'bad_request'));
@@ -405,7 +406,7 @@ export function createServer(options = {}) {
       if (read) return sendApiJson(res, 200, lamps.feed());
       let body;
       try {
-        body = await readJsonField(req, ['city','key','wish']);
+        body = await readJsonField(req, ['city','key','wish','activity'], {activity:''});
       } catch (error) {
         if (error instanceof HttpError) return sendApiJson(res,error.status,{error:error.code});
         throw error;
