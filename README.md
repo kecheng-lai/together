@@ -29,8 +29,15 @@
 ## 三条时间线
 
 - **服务器时间**由 `GET /api/time` 提供。客户端在 `sync()` 取往返耗时最短的样本，用单调时钟估算当前时刻。正式目标固定为北京时间 2027-01-01 00:00:00。服务端独立判断能否取信。调试时只使用彩排或测试时钟。
-- **浏览时间**由 `Timeline` 管理，影响天体位置、里程和昼夜。用户回到过去时，倒计时仍向前走。不要把时间尺上的日期用作真实点灯时间。
-- **动画时间**驱动光晕、云层、车流和演出。零点附近 `main.mjs` 收起回看、调用 `celebrate()` 并回到地球。演出结束恢复输入和拆信入口。检查 `#flight[inert]` 的可见性，片头和演出都使用 inert。
+- **浏览时间**由 `Timeline` 管理，驱动天体、里程和昼夜。`public/world.mjs` 从同一毫秒值派生云、雷暴、灯火、车流和航班的状态。保持事件可逆，禁止按帧抽签。用户回到过去时，倒计时仍向前走。不要把时间尺上的日期用作真实点灯时间。
+- **动画时间**控制镜头过渡、资源淡入、访客光晕和演出节奏。零点附近 `main.mjs` 收起回看、调用 `celebrate()` 并回到地球。演出结束恢复输入和拆信入口。检查 `#flight[inert]` 的可见性，片头和演出都使用 inert。
+
+## 时间尺和移动端验收
+
+- 默认一屏 3.5 天。双击切换到一年，双指在刻度上开合或按住 Ctrl / Command 滚轮连续调节，一屏最少 15 分钟、最多 3 年。松手惯性衰减后，历史日期继续以正常速度运行。
+- 回归 0f876e9 时，先在夜半球检查地球和零点演出。传入雷暴的是 `sunPosition` 的经度，投影后的 xyz 没有 lon。检查所有传入 GPU 的坐标有限，不能指望乘零消除 NaN。成都 03:30 检查黑色方块，延迟 plain-night.webp 检查首入是否保留盆地画面。
+- 逐项录屏。地球前进七天再倒回，成都从凌晨到次日凌晨并静置一分钟，远景回拨半年。观察云影、车流和光照的方向。单元测试只能证明同一时间的采样一致。
+- 微信优先在 Android 和 iOS 各从聊天链接冷启动一次。竖屏检查上下安全区、点灯输入法遮挡、单指拖动、双指缩放、返回聊天再进入、弱网首入成都、跨零点和拆信。记录机型、系统、微信版本、渲染器与卡顿位置。桌面 Chrome 改 UA 只能覆盖布局与输入模拟，不能标为微信实测。无 WebGL 2 时检查远景、点灯和拆信仍可用。
 
 ## 接口与数据边界
 
@@ -118,7 +125,7 @@ node tools/review.mjs reject 事件ID
 - 正式服务仅监听 127.0.0.1。公网需要自有 HTTPS 域名、正确接入及校时的服务器。以反向代理保留 Host，设置 PUBLIC_ORIGIN 为无尾斜杠的完整 HTTPS 源，例如 https://example.org 。不要直接暴露项目目录。关闭代理的请求体记录和 API 缓存。
 - 仅当同机代理可靠地用真实来源地址覆盖 X-Real-IP（不透传客户端值）时，才设置 TRUST_LOCAL_PROXY=1。默认忽略访客提供的转发头，按直连地址限流。每个来源滚动 60 秒最多 10 次非空名字尝试、120 次总尝试。姓名超限后仍可匿名，全部超限则稍后再试。共享网络可能共用限额。高流量或多实例需另配网关限流。
 - 入口仅返回等长随机会话标识，不返回匹配状态、联系人名或日期。服务端不接受联系人编号。拆信只查当前会话并检查服务端时间。单进程最多 2 万会话，有效期四天，重启后失效，当前标签页可凭原输入自动重试一次。适用于小规模单机部署。
-- 开场地平线为艺术化夜景。无 WebGL 2 时沿用二维轨迹和天体静帧，仅支持远景。public 目录约 20.3 MB。缩放时分级加载影像，桌面完整版约 13 MB，触屏、节流模式或纹理尺寸受限的设备采用约 3 MB 的精简版，两套只加载其中一套。需要支持 ES 模块和 dialog 的现代浏览器。尚未实测微信真机、国内公网速度或正式流量。
+- 开场地平线为艺术化夜景。无 WebGL 2 时沿用二维轨迹和天体静帧，仅支持远景。public 目录约 20.3 MB。缩放时分级加载影像，桌面完整版约 13 MB，触屏、节流模式或纹理尺寸受限的设备采用约 3 MB 的精简版，两套只加载其中一套。需要支持 ES 模块的现代浏览器。缺少原生 dialog 时使用简化弹窗。尚未实测微信真机、国内公网速度或正式流量。
 - 成都锚点为 WGS84 北纬 30.67°、东经 104.06°。近景使用 8192×4096 的地表影像，移动设备按需缩小。亚洲、盆地和平原分别使用宽 4200、960、136 公里的局部影像。最终画面长边约 116 公里。地表着色器按经纬度连续混合，镜头停在城市上空。近景和特写用 JPL 地心向量、黄赤交角及地球恒星时近似计算太阳照射方向。远景保留原有的投影光照。
 - 城市地表采用 2024 和 2025 年 3 月的 Sentinel-2 真彩色影像及 Copernicus DEM 坡度阴影，夜间亮度由 VIIRS 夜光、地表反射率和 © OpenStreetMap contributors 路网合成。时间尺控制光照，建筑、道路和云层不提供历史复原。来源、处理和再分发要求详见 [素材与许可](public/credits.txt)。
 - 运行 node --test 验证服务、限流、导入、轨道和时间模块。Edge 桌面及移动尺寸模拟另行验收。
@@ -128,7 +135,7 @@ node tools/review.mjs reject 事件ID
 - [JPL DE440s](https://ssd.jpl.nasa.gov/ftp/eph/planets/bsp/de440s.bsp) 和 [Skyfield](https://rhodesmill.org/skyfield/) 生成 public/orbit.bin。2000 至 2030 年每 6 小时取一次地心相对太阳中心的 J2000 黄道坐标和累计弧长。用连续 TDB 间隔对速率作梯形积分，浏览器使用三次插值。运动路径为近似的一圈轨迹投影，天体放大，光照、姿态、日冕和历史云层为示意。复算需要 Python、numpy、skyfield 和本地星历文件，执行 python tools/ephemeris.py /path/to/de440s.bsp。
 - [NASA Blue Marble Next Generation](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography/) 2004 年 12 月，NASA Earth Observatory。夜景使用 [NASA Black Marble 2016](https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/)，NASA Earth Observatory / Joshua Stevens，Suomi NPP VIIRS 数据。
 - 太阳以 [SDO/AIA 304 Å](https://sdo.gsfc.nasa.gov/data/) 2026-12-29 11:58 UT 快照为纹理基础。Courtesy of NASA/SDO and the AIA, EVE, and HMI science teams.
-- WebGL 模拟光球翻涌、日冕流动和日珥喷发。拖动时间尺时，每天对应 3 秒动画，可来回查看，停下后继续播放。喷发位置和时刻在每次打开页面时随机生成，属于视觉模拟。大型日珥间隔 15 至 45 秒，每次持续约 9 秒，避开前两次喷发方位。峰值时曝光短暂增强，镜头星芒保持 ±28°。系统启用减少动态效果时停止自主播放。
+- WebGL 模拟光球翻涌、日冕和日珥。宏观相位按每个浏览日 3 秒映射，短时活动也取自浏览时间。喷发按时间确定，快速拖动时减弱高频细节。
 - 远景地球以两倍宽高渲染后缩小，平滑轮廓和夜间灯光。大气亮面始终朝向太阳，蓝色边缘随地球自转和云层变化。
 - 云层来自 [Solar System Scope](https://www.solarsystemscope.com/textures/)，按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 缩放、灰度化、转 WebP 并进行实时光照。
 - [Three.js r180](https://github.com/mrdoob/three.js/tree/r180)、[Photosphere](https://github.com/thijs-hakkenberg/photosphere)、[glsl-studies](https://github.com/gokayfem/glsl-studies) 及着色器来源和字体许可见 [public/credits.txt](public/credits.txt)。请随分发保留署名和许可。
