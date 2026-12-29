@@ -1,0 +1,78 @@
+/* Keep the observatory laid out behind a dark curtain while its textures load. */
+#flight{position:absolute;inset:0}
+#flight[inert]{visibility:hidden;pointer-events:none}
+#flight.entering #space{animation:arrive 2s cubic-bezier(.19,.8,.22,1) both}
+#flight.entering :is(header,footer,main){animation:readout 1.3s .4s both}
+@keyframes arrive{from{transform:scale(1.45);opacity:0}to{transform:scale(1);opacity:1}}
+@keyframes readout{from{opacity:0}to{opacity:1}}
+#arrival{
+  position:absolute;inset:0;z-index:5;isolation:isolate;overflow:hidden;
+  color:#f2f1ea;text-align:center;background:#010206;touch-action:manipulation;
+  font-family:"Songti SC","STSong","Noto Serif SC",SimSun,serif;
+}
+#sky{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:1;transition:opacity 1.6s ease}
+#arrival[data-phase=credit] #sky{opacity:.06}
+.opening-logo{
+  display:flex;align-items:center;justify-content:center;gap:12px;
+  position:absolute;top:10%;width:100%;pointer-events:none;
+  font-size:19px;letter-spacing:.4em;color:#eee4d4;
+  animation:readout 1.8s both
+}
+.opening-logo svg{width:40px;height:34px;color:var(--gold);stroke-width:1.25}
+#credits{
+  position:absolute;inset:0;width:100%;height:100%;display:flex;flex-direction:column;
+  gap:23px;color:#f8f2e9;font-size:clamp(23px,2.4vw,38px);letter-spacing:.15em;
+  animation:credit 2.65s both
+}
+.times{color:var(--gold);font-size:.78em;margin:0 .3em}
+.present{font-size:14px;letter-spacing:.62em;color:#e7c598;padding-left:.62em}
+@keyframes credit{0%{opacity:0;filter:blur(5px)}32%,72%{opacity:1;filter:blur(0)}100%{opacity:0;letter-spacing:.26em}}
+.centerpiece{
+  position:absolute;top:45%;left:50%;transform:translate(-50%,-50%);
+  width:min(96%,680px);margin:0;display:flex;flex-direction:column;align-items:center;
+  font-size:clamp(16px,1.45vw,23px);
+}
+.centerpiece p,.centerpiece h2{margin:0;font-weight:400;line-height:1.8;
+  text-shadow:0 0 32px #88afe033;font-family:inherit;letter-spacing:.14em}
+.centerpiece p{color:#c7cbd3;animation:appear 1.25s both}
+.centerpiece h2{font-size:1.55em;margin:.32em 0 0;animation:appear 1.25s .27s both}
+@keyframes appear{from{opacity:0;transform:translateY(7px);filter:blur(3px)}to{opacity:1;transform:none;filter:none}}
+.entry{
+  width:min(78%,342px);margin-top:clamp(24px,6.4vh,70px);
+  display:flex;align-items:center;justify-content:center;position:relative;
+  border-bottom:1px solid #d6bc8e78;padding-bottom:5px;transition:border-color .25s;
+  animation:appear 1s .53s both
+}
+.entry:focus-within{border-color:var(--gold)}
+#visitor{
+  width:100%;color:#fff;padding:12px 48px;background:transparent;border:0;outline:none;
+  text-align:center;font:inherit;font-size:max(16px,1em);letter-spacing:.1em;
+  caret-color:var(--gold);user-select:text;
+}
+#visitor::placeholder{color:#949ba6;opacity:1;letter-spacing:.18em}
+.entry button{position:absolute;right:0;top:0;bottom:5px;width:46px;color:var(--gold)}
+.entry button svg{width:25px;height:25px;stroke-width:1.3;transition:transform .3s}
+.entry button:hover svg{transform:translateX(4px)}
+#anonymous{font:14px/44px system-ui;color:#a8aeba;letter-spacing:.14em;margin-top:15px;animation:appear 1s .68s both}
+#anonymous:hover,#anonymous:focus-visible{color:var(--gold)}
+#who[aria-busy=true] button{opacity:.7;cursor:wait}
+#notice{position:absolute;top:100%;width:93%;font:13px/1.6 system-ui;color:var(--gold)}
+#hello p{max-width:90%;overflow-wrap:anywhere;white-space:pre-wrap;color:#f2f1ea;font-size:1.3em}
+#hello h2{font-size:1.1em;color:var(--gold);animation-delay:.45s}
+#arrival.depart{pointer-events:none;animation:lift 1.2s cubic-bezier(.5,.1,.4,1) forwards}
+@keyframes lift{from{opacity:1}to{opacity:0;transform:scale(1.23)}}
+@media(max-width:620px){
+  .centerpiece{font-size:clamp(13px,3.85vw,18px);top:44%}
+  .centerpiece h2{font-size:1.39em;letter-spacing:.1em;margin-top:.55em}
+  .centerpiece p{letter-spacing:.08em}
+  .entry{margin-top:5vh}
+  #anonymous{font-size:13px}
+  #hello h2{font-size:1.16em}
+}
+@media(max-height:550px){
+  .opening-logo{display:none}.centerpiece{top:42%;font-size:15px}
+  .entry{margin-top:14px}#anonymous{margin-top:2px}
+}
+@media(prefers-reduced-motion:reduce){
+  #arrival *,#arrival.depart,#flight.entering *{animation:none!important;transition:none!important}
+}
