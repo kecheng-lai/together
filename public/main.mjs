@@ -1,10 +1,10 @@
 import {lanterns} from './lanterns.mjs'
-import {arrival} from './arrival.mjs'
+import {arrival} from './arrival.mjs?v=cd1'
 import {Orbit} from './orbit.mjs'
 import {Timeline,zoomSpan} from './time.mjs'
 import {dial} from './dial.mjs'
-import {scene} from './scene.mjs'
-import {cameraControls} from './camera.mjs'
+import {scene} from './scene.mjs?v=cd1'
+import {cameraControls} from './camera.mjs?v=cd1'
 
 const $=id=>document.getElementById(id),day=86400000
 const date=t=>new Date(t+8*3600000).toISOString().slice(0,10)

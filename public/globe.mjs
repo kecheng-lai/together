@@ -307,7 +307,7 @@ export async function globe(canvas,lost){
     const {z}=lens
     detail(z,ms,lens)
     if(z>.91&&!loadingCity){
-      loadingCity=import('./blocks.mjs').then(m=>m.cityBlocks(renderer,compact,load))
+      loadingCity=import('./blocks.mjs?v=cd1').then(m=>m.cityBlocks(renderer,compact,load))
         .then(city=>{
           blocks=city
           lens.roads=city.roads

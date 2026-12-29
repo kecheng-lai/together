@@ -1,6 +1,6 @@
 import {districtFrame} from './district.mjs'
 import {worldAt} from './world.mjs'
-import {surface} from "./surface.mjs"
+import {surface} from "./surface.mjs?v=cd1"
 import {sunlight,starBeams,solarWeather} from './sunlight.mjs'
 import {city,ease,framing,projectPoint,axes,systemCamera,projectVector,equatorial,observer} from './camera.mjs'
 import {lunarScene} from './moon.mjs'
@@ -97,7 +97,7 @@ export function scene(orbit,met,lens){
     import('./star.mjs').then(m=>m.star(starCanvas,staticSun)).then(fn=>{drawStar=fn}).catch(staticSun)
   else staticSun()
   const renderer=earth.getContext('webgl2',{alpha:true,antialias:false})
-    ?import('./globe.mjs').then(m=>m.globe(earth,staticEarth))
+    ?import('./globe.mjs?v=cd1').then(m=>m.globe(earth,staticEarth))
     :import('./canvas-earth.mjs').then(m=>m.canvasEarth(earth))
   renderer.then(fn=>{drawGlobe=fn;lens.revision++}).catch(staticEarth)
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
