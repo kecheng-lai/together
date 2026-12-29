@@ -13,9 +13,20 @@ export function openLights(dir){
       city TEXT NOT NULL, lon REAL NOT NULL, lat REAL NOT NULL, at INTEGER NOT NULL,
       wish TEXT NOT NULL, approved INTEGER NOT NULL DEFAULT 0);
     CREATE INDEX IF NOT EXISTS places ON lamps(city);`)
+  // Upgrade pre-activity databases in place. Existing wish approvals never grant
+  // permission to publish another field.
+  if(!db.prepare('PRAGMA table_info(lamps)').all().some(c=>c.name==='activity')){
+    db.exec(`BEGIN;
+      ALTER TABLE lamps ADD COLUMN activity TEXT NOT NULL DEFAULT '';
+      ALTER TABLE lamps ADD COLUMN reviewed INTEGER NOT NULL DEFAULT 0;
+      COMMIT;`)
+  }
+  db.exec('CREATE INDEX IF NOT EXISTS published ON lamps(seq) WHERE reviewed=1')
+  const stories=db.prepare(`SELECT id,city,activity,at FROM lamps
+    WHERE reviewed=1 AND activity<>'' ORDER BY seq DESC LIMIT 120`)
   const fields='id,city,lon,lat,CASE WHEN approved=1 THEN wish ELSE NULL END AS wish'
   const existing=db.prepare('SELECT '+fields+' FROM lamps WHERE nonce=?')
-  const insert=db.prepare('INSERT INTO lamps(id,nonce,city,lon,lat,at,wish) VALUES(?,?,?,?,?,?,?)')
+  const insert=db.prepare('INSERT INTO lamps(id,nonce,city,lon,lat,at,wish,activity) VALUES(?,?,?,?,?,?,?,?)')
   const recent=db.prepare('SELECT '+fields+' FROM lamps ORDER BY seq DESC LIMIT 20')
   const older=db.prepare('SELECT '+fields+' FROM lamps WHERE seq BETWEEN ? AND ?')
   const summary=db.prepare('SELECT city,lon,lat,count(*) AS count FROM lamps GROUP BY city,lon,lat')
@@ -32,16 +43,16 @@ export function openLights(dir){
         events.push(...older.all(start,Math.min(start+11,total-20)))
       }
       expires=performance.now()+3000
-      return snapshot={places,total,events}
+      return snapshot={places,total,events,stories:stories.all()}
     },
-    add({city,wish,key},at){
+    add({city,wish,key,activity=''},at){
       const place=cities.find(p=>p.city===city)
-      if(!place||!/^[0-9a-f]{32}$/.test(key)||[...wish].length>42||
-        /[\p{Cc}\p{Cs}\u202a-\u202e\u2066-\u2069<>]/u.test(wish))return null
+      if(!place||!/^[0-9a-f]{32}$/.test(key)||[...wish].length>42||[...activity].length>42||
+        /[\p{Cc}\p{Cs}\u202a-\u202e\u2066-\u2069<>]/u.test(wish+activity))return null
       const hash=createHash('sha256').update(key).digest('hex')
       const prior=existing.get(hash)
       if(prior)return {event:prior,repeated:true}
-      insert.run(randomUUID(),hash,city,place.lon,place.lat,at,wish.trim())
+      insert.run(randomUUID(),hash,city,place.lon,place.lat,at,wish.trim(),activity.trim())
       snapshot=null
       return {event:existing.get(hash),repeated:false}
     }
