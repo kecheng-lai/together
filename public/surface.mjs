@@ -107,7 +107,7 @@ export function surface(canvas){
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
   let active=false,last=-100
   return ({w,h,px,py,diameter,view,z,t,p,ms,lens,changed})=>{
-    const beams=lens.beams||[]
+    const beams=lens.moment?[lens.moment]:lens.beams||[]
     const cars=z>1.81&&!reduced
     if(!cars&&!beams.length&&!active)return
     if(!changed&&ms-last<40)return
@@ -148,10 +148,12 @@ export function surface(canvas){
       if(x< -65||y< -65||x>w+65||y>h+65)continue
       const age=(ms-beam.start)/1000
       if(age<0)continue
-      const power=beam.steady?ease(age/2):(.16*ease(age/.8)+.84*ease((age-.8)/1.2))*(1-ease((age-2)/3))
+      const isMoment=beam===lens.moment
+      const breath=beam.reduced?1:.86+.14*Math.cos(age*2.2)
+      const power=isMoment?breath*ease(age/1.25)*ease((beam.duration/1000-age)/1.5):beam.steady?ease(age/2):(.16*ease(age/.8)+.84*ease((age-.8)/1.2))*(1-ease((age-2)/3))
       if(!power)continue
-      const size=(.28+.72*ease(z))*(beam.steady?12:14+18*ease((age-1.8)/2.4)+12*ease(z-1))
-      c.globalAlpha=power*ease(dot.z/.15)*(.32+.68*ease(z))
+      const size=isMoment?(9+10*ease(z))*breath:(.28+.72*ease(z))*(beam.steady?12:14+18*ease((age-1.8)/2.4)+12*ease(z-1))
+      c.globalAlpha=power*ease(dot.z/.15)*(isMoment?.95:.32+.68*ease(z))
       const glow=c.createRadialGradient(x,y,0,x,y,size)
       glow.addColorStop(0,'#fff9d9');glow.addColorStop(.12,'#ffcc84bc');glow.addColorStop(.38,'#ff973d48');glow.addColorStop(1,'#ff801000')
       c.fillStyle=glow;c.fillRect(x-size,y-size,2*size,2*size)

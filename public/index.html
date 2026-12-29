@@ -4,20 +4,23 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="preload" href="inter.woff2" as="font" type="font/woff2" crossorigin>
 <title>同行 · 2027</title>
-<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="arrival.css?v=cd1"><link rel="icon" href="data:,">
-<script type="module" src="main.mjs?v=cd1"></script>
+<link rel="stylesheet" href="style.css?v=life1"><link rel="stylesheet" href="arrival.css?v=life1"><link rel="icon" href="data:,">
+<script type="module" src="main.mjs?v=life1"></script>
 </head>
 <body>
 <section id="arrival" aria-label="出发前" data-phase="credit">
   <canvas id="sky" aria-hidden="true"></canvas>
-  <button id="credits" type="button" aria-label="小Chat × 小Work，以及他们的人类伙伴，倾情巨献。点击跳过片头">
-    <span class="cast">
+  <button id="credits" type="button" aria-label="同行。轻触进入下一幕">
+    <span class="filmTitle">同行</span>
+    <span class="invitation" hidden>让我们和全世界的人一起跨年吧。</span>
+    <span class="cast" hidden>
       <img src="partners.webp" fetchpriority="high" width="1122" height="1402" alt="">
       <span>小Chat <span class="times">×</span> 小Work</span>
     </span>
     <span class="companion" hidden>以及他们的人类伙伴</span>
     <span class="present" hidden>倾情巨献</span>
   </button>
+  <button id="skipCredits" type="button">跳过片头</button>
   <form id="who" class="centerpiece" autocomplete="off" hidden>
     <p>在这颗星球上，生活着八十多亿人。</p>
     <h2>而此刻，屏幕前的你是谁？</h2>
@@ -54,6 +57,8 @@
   <div class="units"><span>天</span><span>时</span><span>分</span><span>秒</span></div>
   <div id="distance"><span id="route">地球还需航行</span> <strong id="km">—</strong> 公里</div>
 </main>
+<div id="moment" hidden><div><span></span><time></time><small></small></div><p></p></div>
+<button type="button" id="update" hidden>有新版，轻触刷新</button>
 <div id="echo" role="status"></div>
 <div id="salute"><div id="verse">刚才那一秒，<br>我们一起走了三十公里。</div><div id="greeting">新年快乐。</div></div>
 <div id="alert" role="status"></div>
@@ -76,8 +81,9 @@
   <form id="sendLight" autocomplete="off">
     <input id="searchCity" type="search" aria-label="搜索城市" placeholder="搜索城市" maxlength="24">
     <div id="locations" aria-label="城市列表"></div>
+    <input id="activity" aria-label="此刻，你在做什么？" placeholder="此刻，你在做什么？（选填，限 42 字）" maxlength="84">
     <input id="wish" aria-label="新年寄语" placeholder="新年寄语（选填，限 42 字）" maxlength="84">
-    <small>点灯公开城市，寄语审核后展示。请勿填写个人信息。</small>
+    <small>点灯公开城市。生活片段和寄语分别审核，片段会标注投稿日期和当地时间。请勿填写个人信息。</small>
     <div id="hint" role="status">请选择一座城市</div>
     <button id="join" disabled>我也在这里</button>
   </form>

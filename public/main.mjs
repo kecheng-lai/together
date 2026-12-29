@@ -1,9 +1,9 @@
-import {lanterns} from './lanterns.mjs'
-import {arrival} from './arrival.mjs?v=cd1'
+import {lanterns} from './lanterns.mjs?v=life1'
+import {arrival} from './arrival.mjs?v=life1'
 import {Orbit} from './orbit.mjs'
 import {Timeline,zoomSpan} from './time.mjs'
 import {dial} from './dial.mjs'
-import {scene} from './scene.mjs?v=cd1'
+import {scene} from './scene.mjs?v=life1'
 import {cameraControls} from './camera.mjs?v=cd1'
 
 const $=id=>document.getElementById(id),day=86400000
@@ -101,6 +101,7 @@ function information(){
   link.href='credits.txt';link.target='_blank';link.rel='noopener';link.textContent='素材来源与许可'
   dialog.querySelector('article').append(
     '点击地球或在画面内滚轮、双指缩放。近景拖动可环绕地球，点击暖白光点或「前往成都」进入城市。Esc 返回上一级。底部时间尺始终可用。\n\n',
+    '城市旁标有「此刻的想象」的文字是创作片段，不计入点灯。访客投稿经审核后展示，日期与时间为投稿时的城市当地时间。\n\n',
     '成都影像采用 Copernicus Sentinel-2、Copernicus DEM 与 NASA VIIRS 夜光，路网 © OpenStreetMap contributors（ODbL）。建筑轮廓与分类来自 SinoBF-1（李卓鸿等，CC BY-NC 4.0），楼高参考 CNBH-10m（Wanben Wu，CC BY 4.0）。建筑比例有所夸张，灯光和车流为模拟。\n\n',
     link)
 }
@@ -184,7 +185,7 @@ addEventListener('wheel',e=>{
   if(px)seek(line.read(now())+Math.sign(px)*Math.min(60,Math.abs(px)*.38)*resolution())
 },{passive:false})
 addEventListener('pointerdown',e=>{
-  if(!entered||blocked()||e.button!==0||offset===undefined)return
+  if(!entered||blocked()||e.button!==0||offset===undefined||e.target.closest("#update"))return
   if(e.target.closest('#ruler')||fingers.size){
     if(fingers.size>=2)return
     $('ruler').setPointerCapture?.(e.pointerId)
@@ -247,7 +248,9 @@ function frame(mono){
     lamps.celebrate(mono)
   }
   const t=line.read(n)
-  lamps.tick(mono)
+  lens.live=line.live
+  lens.busy=!!(drag||fingers.size||blocked()||line.overshoot||mono<toastUntil)
+  lamps.tick(mono,line.live&&update.hidden)
   lens.tick(mono,t)
   if(seconds===0&&!unlocked){
     unlocked=true;$('heading').textContent='2027 · 新年快乐'
@@ -314,3 +317,40 @@ for(const box of document.querySelectorAll('dialog')){
     addEventListener('keydown',e=>{if(e.key==='Escape'&&box.open)box.close()})
   }
 }
+
+// Only check a same-origin release marker. Do not reload a tab on its own.
+const update=$('update'),release=new URL(import.meta.url).searchParams.get('v')
+let checking=false,announced='',pending='',dismiss
+function quiet(){
+  return entered&&!document.hidden&&!blocked()&&!drag&&!fingers.size&&!lens.moment&&
+    !lens.busy&&!lens.beams.length&&!$('echo').classList.contains('visible')&&Math.abs(target-now())>60000&&
+    !$('wish').value&&!$('activity').value
+}
+async function checkRelease(){
+  if(checking||!entered||document.hidden||!release)return
+  checking=true
+  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),7000)
+  try{
+    const response=await fetch('index.html',{cache:'no-store',signal:controller.signal})
+    if(!response.ok)return
+    const version=(await response.text()).match(/src="main\.mjs\?v=([\w.-]+)"/)?.[1]
+    if(version)pending=version===release||version===announced?'':version
+  }catch{ /* offline: keep this version running */ }
+  finally{clearTimeout(timeout);checking=false}
+}
+// Queue a release detected during a scene, a form edit or the midnight show.
+setInterval(()=>{
+  if(!pending||!quiet())return
+  announced=pending
+  pending=''
+  update.style.bottom=(innerHeight-document.querySelector('footer').getBoundingClientRect().top+8)+'px'
+  update.hidden=false
+  clearTimeout(dismiss)
+  dismiss=setTimeout(()=>update.hidden=true,12000)
+},1000)
+update.onclick=()=>{if(quiet())location.reload()}
+addEventListener('pointerdown',event=>{if(event.target!==update)update.hidden=true})
+addEventListener('keydown',event=>{if(event.target!==update)update.hidden=true})
+setInterval(checkRelease,180000)
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkRelease()})
+addEventListener('online',checkRelease)

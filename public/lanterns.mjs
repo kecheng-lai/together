@@ -3,7 +3,7 @@ import {ease,wrap} from './camera.mjs'
 
 const $=id=>document.getElementById(id)
 export function lanterns(api,lens){
-  const modal=$('lantern'),query=$('searchCity'),list=$('locations'),wish=$('wish')
+  const modal=$('lantern'),query=$('searchCity'),list=$('locations'),wish=$('wish'),activity=$('activity')
   const note=$('echo'),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
   let total=0,places=[],events=[],next=Infinity,noteEnd=0,lastRead=0,serial=0
   let startLat=0,chosen='',busy=false,requestKey,showAt=null,rotation=0
@@ -54,6 +54,7 @@ export function lanterns(api,lens){
       const data=await api('lights')
       if(revision!==serial)return
       ;({events,places,total}=data)
+      lens.stories=data.stories??[]
       lastRead=performance.now()
       $('litCount').textContent=total+' 次点灯　·　'+places.length+' 座城市'
       if(lens.showing)collect(lastRead)
@@ -72,18 +73,19 @@ export function lanterns(api,lens){
     e.preventDefault()
     if(!chosen||busy)return
     if([...wish.value].length>42){$('hint').textContent='寄语最多 42 个字';return}
+    if([...activity.value].length>42){$('hint').textContent='生活片段最多 42 个字';return}
     busy=true
     $('join').disabled=true
     requestKey??=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('')
     try{
-      const {event}=await api('lights',{city:chosen,key:requestKey,wish:wish.value.trim()})
+      const {event}=await api('lights',{city:chosen,key:requestKey,wish:wish.value.trim(),activity:activity.value.trim()})
       requestKey=null
       modal.close()
-      wish.value=''
+      wish.value=activity.value=''
       if(!lens.showing)play(event,performance.now(),true)
       refresh()
     }catch(err){
-      $('hint').textContent=err.message==='429'?'请过一会儿再点灯':err.message==='400'?'请检查寄语中的特殊字符':'连接中断，请重试'
+      $('hint').textContent=err.message==='429'?'请过一会儿再点灯':err.message==='400'?'请检查所填文字中的特殊字符':'连接中断，请重试'
     }finally{busy=false;$('join').disabled=!chosen}
   }
   function start(){
@@ -106,7 +108,7 @@ export function lanterns(api,lens){
     collect(ms+2300)
     refresh()
   }
-  function tick(ms){
+  function tick(ms,live=true){
     if(lens.showing){
       const age=ms-showAt
       const angle=reduced?0:360*ease((age-4300)/16500)
@@ -127,7 +129,7 @@ export function lanterns(api,lens){
     }
     if(ms>noteEnd)note.classList.remove('visible')
     if(lens.beams.length&&ms-lens.beams[0].start>=5000)lens.beams=[]
-    if(ms<next||document.querySelector('dialog[open]'))return
+    if(!live||lens.moment||ms<next||document.querySelector('dialog[open]'))return
     for(const [id,time] of seen)if(ms-time>120000)seen.delete(id)
     const pool=events.filter(e=>!seen.has(e.id))
     const nearby=lens.z>1.7?pool.filter(e=>e.city==='成都'):[]

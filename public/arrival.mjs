@@ -85,28 +85,47 @@ function skyArtwork(){
 export function arrival(identify,onDepart){
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
   const overlay=$('arrival'), form=$('who'), input=$('visitor'), hello=$('hello')
-  let busy=false,timer
+  const credits=$('credits'),skip=$('skipCredits'),cards=[...credits.children]
+  const holds=[2350,3000,3300,2650,2450]
+  let busy=false,frame,index=0,elapsed=0,previous
   function ask(){
     if(overlay.dataset.phase!=='credit')return
-    clearTimeout(timer)
+    cancelAnimationFrame(frame)
+    document.removeEventListener('visibilitychange',pause)
     overlay.dataset.phase='ask'
-    $('credits').hidden=true
+    credits.hidden=skip.hidden=true
     form.hidden=false
   }
-  $('credits').onclick=ask
-  const cards=[...$('credits').children]
-  function play(i){
-    if(i===cards.length)return ask()
-    const hold=(reduced?[1800,1400,1100]:[3100,2050,1650])[i]
-    cards[i].style.setProperty('--hold',hold+'ms')
+  function show(i){
+    if(i>=cards.length)return ask()
+    index=i
+    elapsed=0
+    previous=undefined
     cards.forEach((card,j)=>card.hidden=i!==j)
-    timer=setTimeout(()=>play(i+1),hold)
+    credits.setAttribute('aria-label',cards[i].textContent.trim()+'。轻触进入下一幕')
+    cards[i].style.opacity=reduced?1:0
   }
-  const portrait=cards[0].querySelector('img')
+  function pause(){previous=undefined}
+  // Count visible frames only. A stalled renderer or a background WebView
+  // cannot advance a whole card while nobody can see it.
+  function play(ms){
+    if(!document.hidden){
+      elapsed+=Math.min(100,ms-(previous??ms))
+      previous=ms
+      const remaining=holds[index]-elapsed
+      if(remaining<=0)show(index+1)
+      else if(!reduced)cards[index].style.opacity=Math.min(1,elapsed/460,remaining/490)
+    }
+    if(overlay.dataset.phase==='credit')frame=requestAnimationFrame(play)
+  }
+  credits.onclick=()=>{if(elapsed>300)show(index+1)}
+  skip.onclick=ask
+  const portrait=credits.querySelector('img')
   portrait.onerror=()=>{portrait.hidden=true}
-  // Let the first card finish decoding, with a bounded wait on slow links.
-  Promise.race([portrait.decode?.()?.catch(()=>{portrait.hidden=true}),wait(1300)])
-    .then(()=>{if(overlay.dataset.phase==='credit')play(0)})
+  portrait.decode?.().catch(()=>{if(!portrait.naturalWidth)portrait.hidden=true})
+  document.addEventListener('visibilitychange',pause)
+  show(0)
+  frame=requestAnimationFrame(play)
   let cleanup
   try{cleanup=skyArtwork()}catch{ /* the form works without canvas */ }
 
@@ -141,7 +160,7 @@ export function arrival(identify,onDepart){
     flight.classList.add('entering')
     onDepart()
     await wait(reduced?0:2000)
-    clearTimeout(timer);cleanup?.();overlay.remove()
+    cleanup?.();overlay.remove()
     flight.classList.remove('entering')
   }
   form.onsubmit=e=>{e.preventDefault();begin(false)}

@@ -1,6 +1,7 @@
+import {life} from './life.mjs?v=life1'
 import {districtFrame} from './district.mjs'
 import {worldAt} from './world.mjs'
-import {surface} from "./surface.mjs?v=cd1"
+import {surface} from "./surface.mjs?v=life1"
 import {sunlight,starBeams,solarWeather} from './sunlight.mjs'
 import {city,ease,framing,projectPoint,axes,systemCamera,projectVector,equatorial,observer} from './camera.mjs'
 import {lunarScene} from './moon.mjs'
@@ -29,6 +30,7 @@ function stars(){
 }
 
 export function scene(orbit,met,lens){
+  const moments=life(lens)
   const paint=surface($("trace"))
   const system=$('system'),pin=$('pin'),approach=$('approach')
   const sun=$('sun'),planet=$('planet'),starCanvas=$('star'),earth=$('earth')
@@ -172,7 +174,11 @@ export function scene(orbit,met,lens){
       }catch{staticSun()}
       if(drawStar)prev=ms
     }
-    if(drawGlobe)paint({w,h,px,py,diameter,view,z,t,p,ms,lens,changed})
+    const frame={w,h,px,py,diameter,view,z,t,p,ms,lens,changed}
+    if(drawGlobe){
+      moments(frame)
+      paint(frame)
+    }else $('moment').hidden=true
     const cadence=drawGlobe?.cpu?1000:z>1.7?135:Math.max(67,step)
     if(drawGlobe&&(!prevEarth||changed||drawGlobe.loading()||(!reduced&&ms-prevEarth>=cadence))){
       try{drawGlobe(t,p,{lens,view,width,height,diameter,ms})}catch(error){console.error(error);staticEarth()}

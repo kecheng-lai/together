@@ -194,3 +194,21 @@ dialog.legacy{position:fixed;z-index:10;inset:0;margin:auto;height:fit-content;b
   #phase,#locate{top:max(8%,calc(44px + env(safe-area-inset-top)))}
   #phase{left:4%}
 }
+
+#moment{position:absolute;pointer-events:none;text-align:center;color:#efece7;
+  font:300 clamp(14px,1.85vh,18px)/1.75 var(--serif);letter-spacing:.055em;
+  text-shadow:0 1px 6px #000,0 0 16px #000;overflow-wrap:anywhere}
+#moment div{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:center;gap:2px 12px;
+  font-size:.89em;color:#f1cf9e}
+#moment time{font:300 .96em Inter,sans-serif;letter-spacing:.045em;font-variant-numeric:tabular-nums}
+#moment small{font-size:max(11px,.86em);color:#b2bccb;letter-spacing:.12em}
+#moment p{margin:.36em 0 0;text-wrap:balance}
+#flight.reading #pin::before{opacity:.25;animation:none}
+#update{position:absolute;bottom:max(4px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+  min-height:36px;padding:0 16px;color:#f0d6ab;background:#080e19ed;border-radius:20px;font:13px var(--serif)}
+#lantern input{user-select:text}
+@media(max-height:500px),(max-width:355px){
+  #moment{font-size:13px;line-height:1.42;letter-spacing:.025em}
+  #moment div{gap:1px 6px}
+  #moment p{margin-top:.2em}
+}
