@@ -299,10 +299,20 @@ export async function globe(canvas,lost){
   const target=new T.WebGLRenderTarget(1,1,{depthBuffer:false})
   const resolve=new T.ShaderMaterial({vertexShader,uniforms:{image:{value:target.texture}},
     fragmentShader:'varying vec2 v; uniform sampler2D image; void main(){gl_FragColor=texture2D(image,v);}'})
-  let oldW,oldH
+  let oldW,oldH,loadingCity,blocks
   function draw(t,p,{lens,view,width,height,diameter,ms}){
     const {z}=lens
     detail(z,ms,lens)
+    if(z>.91&&!loadingCity){
+      loadingCity=import('./blocks.mjs').then(m=>m.cityBlocks(renderer,compact,load))
+        .then(city=>{
+          blocks=city
+          lens.roads=city.roads
+          lens.blocksReady=performance.now()
+          refreshUntil=lens.blocksReady+1700
+          lens.revision++
+        }).catch(e=>console.warn('保留成都平原视角',e))
+    }
     // Bound the framebuffer to the viewport, even at 100x magnification.
     const pixels=width*devicePixelRatio
     const far=z<.07
@@ -336,7 +346,10 @@ export async function globe(canvas,lost){
     u.flash.value=event.flash*still
     quad.material=material
     if(!far){
-      renderer.render(scene,camera)
+      const f=lens.district
+      // At full descent the entire frustum is inside the local mosaic.
+      if(!blocks||!f||f.span>9700)renderer.render(scene,camera)
+      if(blocks&&f?.blend>0)blocks.draw(f,width,height,L,world)
       return
     }
     renderer.setRenderTarget(target)

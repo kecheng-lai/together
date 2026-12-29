@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover, viewport-fit=cover">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="preload" href="inter.woff2" as="font" type="font/woff2" crossorigin>
 <title>同行 · 2027</title>
 <link rel="stylesheet" href="style.css"><link rel="stylesheet" href="arrival.css"><link rel="icon" href="data:,">
@@ -10,12 +10,13 @@
 <body>
 <section id="arrival" aria-label="出发前" data-phase="credit">
   <canvas id="sky" aria-hidden="true"></canvas>
-  <div class="opening-logo" aria-hidden="true">
-    <svg viewBox="0 0 54 44"><circle cx="27" cy="22" r="13"/><ellipse cx="27" cy="22" rx="27" ry="6.6" transform="rotate(-30 27 22)"/><circle cx="45" cy="8" r="2.7" fill="currentColor"/></svg>
-    <span>同行</span>
-  </div>
-  <button id="credits" type="button" aria-label="小Chat × 小Work 倾情巨献，跳过片头">
-    <span>小Chat <span class="times">×</span> 小Work</span> <span class="present">倾情巨献</span>
+  <button id="credits" type="button" aria-label="小Chat × 小Work，以及他们的人类伙伴，倾情巨献。点击跳过片头">
+    <span class="cast">
+      <img src="partners.webp" fetchpriority="high" width="1122" height="1402" alt="">
+      <span>小Chat <span class="times">×</span> 小Work</span>
+    </span>
+    <span class="companion" hidden>以及他们的人类伙伴</span>
+    <span class="present" hidden>倾情巨献</span>
   </button>
   <form id="who" class="centerpiece" autocomplete="off" hidden>
     <p>在这颗星球上，生活着八十多亿人。</p>

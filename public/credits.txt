@@ -1,5 +1,25 @@
 同行 · 2027 / Image, code and font credits
 
+成都街区 / Chengdu city approach (non-commercial)
+Contains modified Copernicus Sentinel data (2024). Sentinel-2 L2A TCI native
+10 m, S2B 2024-03-29 48RVU / 48RVV, cropped and reprojected to ground.webp.
+SinoBF-1 © 2025 Zhuohong Li et al., Southwest_Sichuan_Chengdu_SinoBF-1.
+https://zenodo.org/records/17844789
+Footprints simplified, selected, extruded and classified. Derived buildings
+and district data for non-commercial use under CC BY-NC 4.0.
+https://creativecommons.org/licenses/by-nc/4.0/
+Heights from Wanben Wu, CNBH-10m (2020), X103Y31 and X105Y31 (v1).
+https://zenodo.org/records/7824061  https://creativecommons.org/licenses/by/4.0/
+Resampled and remapped for artistic relief. Roof heights, traffic and lights
+are illustrative. Data sources refer to different years.
+© OpenStreetMap contributors via Geofabrik Sichuan, 2026-12-28.
+https://download.geofabrik.de/asia/china/sichuan.html
+https://www.openstreetmap.org/copyright
+Road paths (chengdu/avenues.bin) are a filtered and simplified extract
+distributed under ODbL 1.0 https://opendatacommons.org/licenses/odbl/1-0/
+Road lighting in district.webp is a rendered overlay (Produced Work).
+The binary decoder is in district.mjs.
+
 地球近景与成都 / Earth and Chengdu
 成都夜景为基于真实路径和遥感观测的艺术合成。道路亮度并非逐灯实测。
 The compact directory contains smaller versions of the same WebP mosaics.
@@ -31,7 +51,7 @@ Road geometry © OpenStreetMap contributors, via Overpass API, 2026-12-29.
 https://www.openstreetmap.org/copyright
 Open Database License 1.0 https://opendatacommons.org/licenses/odbl/1-0/
 The rendered night image is a Produced Work. Credit OpenStreetMap when
-displaying or redistributing it. No vector database is distributed.
+displaying or redistributing it. This refers to the regional WebP mosaics only.
 Main ways (motorway, trunk, primary, secondary) in 30.04,103.30,31.30,104.82
 and local ways (tertiary, residential, unclassified) in 30.42,103.80,30.90,104.34
 were rasterized directly and combined with VIIRS and Sentinel-2 in image space.

@@ -69,6 +69,39 @@ function traffic(c,r,view,w,h,world,strength,still){
     c.fillStyle='#fffde4';c.beginPath();c.arc(x,y,.65+1.5*plane.pulse,0,Math.PI*2);c.fill()
   }
 }
+// Sample each real centreline by distance, so reversing the ruler also
+// reverses movement. Long seeks collapse the cars into the road lighting.
+function streetTraffic(c,roads,frame,world,alpha,w,h){
+  if(alpha<.01)return
+  c.lineCap='round'
+  const {traffic,seconds}=world
+  for(let i=0;i<roads.length;i++){
+    const {length,rank,pts}=roads[i]
+    const spacing=380-28*rank
+    const first=(i*.61803398875)%1
+    const dir=i%2?1:-1
+    if(first>traffic*.85+.08)continue
+    const shift=seconds*dir*(11+rank*1.3+first*5)
+    const offset=((shift%spacing)+spacing+first*spacing)%spacing
+    let j=1
+    for(let d=offset;d<length;d+=spacing){
+      while(j<pts.length-1&&pts[j].s<=d)j++
+      const a=pts[j-1],b=pts[j],segment=b.s-a.s
+      if(segment<1)continue
+      const dx=(b.x-a.x)/segment,dy=(b.y-a.y)/segment
+      const x=a.x+(d-a.s)*dx,y=a.y+(d-a.s)*dy
+      const [u,v]=frame.project(x,y)
+      if(u<0||v<0||u>w||v>h)continue
+      const tail=dir*(11+rank*2)
+      const [tx,ty]=frame.project(x-dx*tail,y-dy*tail)
+      c.globalAlpha=alpha*ease(Math.min(d,length-d)/42)
+      c.strokeStyle=dir>0?'#fff4d0':'#fc5231'
+      c.lineWidth=1.25
+      c.beginPath();c.moveTo(u,v);c.lineTo(tx,ty);c.stroke()
+      c.fillStyle=dir>0?'#fff':'#ffb88d';c.fillRect(u-.7,v-.7,1.4,1.4)
+    }
+  }
+}
 export function surface(canvas){
   const c=canvas.getContext('2d')
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -91,7 +124,10 @@ export function surface(canvas){
     c.save()
     if(cars){
       const night=ease((.12-projectPoint(city,sunPosition(t,p)).z)/.24)
-      traffic(c,r,view,w,h,worldAt(t),(.32+.68*night)*ease((z-1.81)/.19),lens.still??1)
+      const f=lens.district,world=worldAt(t),k=f?.blend??0
+      const strength=(.22+.78*night)*ease((z-1.81)/.16)
+      if(k<1)traffic(c,r,view,w,h,world,strength*(1-k),lens.still??1)
+      if(k>0)streetTraffic(c,lens.roads,f,world,strength*k*(lens.still??1),w,h)
     }
     c.beginPath();c.arc(px,py,r,0,Math.PI*2);c.clip()
     c.globalCompositeOperation='lighter'
@@ -100,12 +136,15 @@ export function surface(canvas){
       let place=beam
       if(z>1.45&&beam.city==='成都'&&beam.id){
         const seed=parseInt(beam.id.slice(0,6),16)
-        const radius=ease((z-1.45)/.45)*(1+seed%58/10)
+        const local=lens.district
+        const limit=local?Math.min(1,.35*Math.min(w,h)/local.scale/6800):1
+        const radius=ease((z-1.45)/.45)*(1+seed%58/10)*limit
         place={lon:beam.lon+Math.cos(seed)*radius/96,lat:beam.lat+Math.sin(seed)*radius/111}
       }
       const dot=projectPoint(place,view)
       if(dot.z<=0)continue
-      const x=px+dot.x*r,y=py-dot.y*r
+      const [x,y]=lens.district&&beam.city==='成都'
+        ?lens.district.project(dot.x*6371000,dot.y*6371000):[px+dot.x*r,py-dot.y*r]
       if(x< -65||y< -65||x>w+65||y>h+65)continue
       const age=(ms-beam.start)/1000
       if(age<0)continue

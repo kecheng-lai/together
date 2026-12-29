@@ -85,15 +85,28 @@ function skyArtwork(){
 export function arrival(identify,onDepart){
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
   const overlay=$('arrival'), form=$('who'), input=$('visitor'), hello=$('hello')
-  let busy=false
+  let busy=false,timer
   function ask(){
     if(overlay.dataset.phase!=='credit')return
+    clearTimeout(timer)
     overlay.dataset.phase='ask'
     $('credits').hidden=true
     form.hidden=false
   }
   $('credits').onclick=ask
-  const timer=setTimeout(ask,reduced?1000:2650)
+  const cards=[...$('credits').children]
+  function play(i){
+    if(i===cards.length)return ask()
+    const hold=(reduced?[1800,1400,1100]:[3100,2050,1650])[i]
+    cards[i].style.setProperty('--hold',hold+'ms')
+    cards.forEach((card,j)=>card.hidden=i!==j)
+    timer=setTimeout(()=>play(i+1),hold)
+  }
+  const portrait=cards[0].querySelector('img')
+  portrait.onerror=()=>{portrait.hidden=true}
+  // Let the first card finish decoding, with a bounded wait on slow links.
+  Promise.race([portrait.decode?.()?.catch(()=>{portrait.hidden=true}),wait(1300)])
+    .then(()=>{if(overlay.dataset.phase==='credit')play(0)})
   let cleanup
   try{cleanup=skyArtwork()}catch{ /* the form works without canvas */ }
 

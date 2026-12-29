@@ -1,3 +1,4 @@
+import {districtFrame} from './district.mjs'
 import {worldAt} from './world.mjs'
 import {surface} from "./surface.mjs"
 import {sunlight,starBeams,solarWeather} from './sunlight.mjs'
@@ -128,11 +129,15 @@ export function scene(orbit,met,lens){
     const seconds=world.solar
     const short=world.seconds
     const moving=previousT===undefined||Math.abs(t-previousT)>10000||span>dt*2
-    const changed=moving||revision!==lens.revision
+    const ready=lens.blocksReady?ease((ms-lens.blocksReady)/1550):0
+    const changed=moving||revision!==lens.revision||ready!==lens.districtReady
+    lens.districtReady=ready
     const {z}=lens,follow=ease(z)
     const view=observer(t,base,lens)
     lens.roll=view.roll
-    const diameter=framing(w,h,z,size*.145)
+    const baseDiameter=framing(w,h,z,size*.145)
+    lens.district=z>1.57&&ready?districtFrame(w,h,baseDiameter,z,ready):null
+    const diameter=lens.district?12742000*Math.max(w,h)/lens.district.span:baseDiameter
     const px=x+(w/2-x)*follow,py=y+(h/2-y)*follow
     const width=z>1?w:diameter/.9,height=z>1?h:width
     if(changed){

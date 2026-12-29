@@ -101,7 +101,7 @@ function information(){
   link.href='credits.txt';link.target='_blank';link.rel='noopener';link.textContent='素材来源与许可'
   dialog.querySelector('article').append(
     '点击地球或在画面内滚轮、双指缩放。近景拖动可环绕地球，点击暖白光点或「前往成都」进入城市。Esc 返回上一级。底部时间尺始终可用。\n\n',
-    '成都影像采用 Copernicus Sentinel-2、Copernicus DEM 与 NASA VIIRS 夜光，路网 © OpenStreetMap contributors（ODbL）。灯光为艺术合成。\n\n',
+    '成都影像采用 Copernicus Sentinel-2、Copernicus DEM 与 NASA VIIRS 夜光，路网 © OpenStreetMap contributors（ODbL）。建筑轮廓与分类来自 SinoBF-1（李卓鸿等，CC BY-NC 4.0），楼高参考 CNBH-10m（Wanben Wu，CC BY 4.0）。建筑比例有所夸张，灯光和车流为模拟。\n\n',
     link)
 }
 $('about').onclick=information

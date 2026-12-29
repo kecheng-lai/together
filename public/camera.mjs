@@ -76,7 +76,7 @@ export function cameraControls(active,cancelTimeline){
   function go(to){
     to=Math.min(to,state.limit)
     target=to
-    flight={from:state.z,to,start:performance.now(),duration:reduced?1:(to===2||state.z>1?3550:1950)*Math.sqrt(Math.abs(to-state.z)) + 1}
+    flight={from:state.z,to,start:performance.now(),duration:reduced?1:(to===2||state.z>1?5100:1950)*Math.sqrt(Math.abs(to-state.z)) + 1}
     vx=vy=velocity=0
   }
   state.go=to=>{points.clear();go(to)}
