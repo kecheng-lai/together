@@ -1,3 +1,4 @@
+import {surface} from "./surface.mjs"
 import {sunlight,starBeams,solarWeather,solarClock} from './sunlight.mjs'
 import {city,ease,framing,projectPoint,spin,wrap} from './camera.mjs'
 const tau=2*Math.PI,au=149597870.7
@@ -26,6 +27,7 @@ function stars(){
 }
 
 export function scene(orbit,met,lens){
+  const paint=surface($("trace"))
   const system=$('system'),pin=$('pin'),approach=$('approach')
   const sun=$('sun'),planet=$('planet'),starCanvas=$('star'),earth=$('earth')
   const beams=starBeams(sun),weather=solarWeather()
@@ -127,7 +129,8 @@ export function scene(orbit,met,lens){
       }catch{staticSun()}
       if(drawStar)prev=ms
     }
-    const cadence=z>1.7?250:Math.max(67,step)
+    if(drawGlobe)paint({w,h,px,py,diameter,view,z,t,p,ms,lens,changed})
+    const cadence=z>1.7?135:Math.max(67,step)
     if(drawGlobe&&(!prevEarth||changed||drawGlobe.loading()||(!reduced&&ms-prevEarth>=cadence))){
       try{drawGlobe(t,dx/d,dy/d,p,seconds,{lens,view,width,height,diameter,ms})}catch(error){console.error(error);staticEarth()}
       prevEarth=ms

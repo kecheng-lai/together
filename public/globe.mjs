@@ -11,7 +11,26 @@ uniform vec4 detail;
 uniform vec2 extent;
 uniform float approach,descent;
 uniform mat3 frame;
-uniform float drift,side;
+uniform float drift,side,hour,flash;
+uniform vec3 storm;
+// Value noise shared with our solar surface.
+float hash12(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+
+// Smooth periodic value noise over a 2-D domain. Feeding it (cos a, sin a) * f
+// makes the pattern seamless around the solar limb.
+float vnoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash12(i), hash12(i + vec2(1.0, 0.0)), f.x),
+             mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+
 uniform vec3 L;
 const float PI=3.14159265;
 vec2 uvMap(vec3 n) {
@@ -53,12 +72,20 @@ void main(){
   float mie=.91*pow(max(sunward,0.),14.);
   density*=mix(1.,.06+1.17*smoothstep(-.21,.42,sunward),approach);
   mie*=mix(1.,smoothstep(-.06,.7,sunward),approach);
-  vec2 wind=vec2(drift,.0007*sin(drift*460.));
+  // Latitude jets and low-level trade winds. Bounded shearing prevents
+  // stretching cloud bands into stripes after long idle sessions.
+  float sec=drift;
+  float wave=6.2831853*uv.x;
+  float jet=sin(10.*uv.y+1.8);
+  float curl=vnoise(vec2(g.x+g.z,g.y-g.z)*14.+vec2(sec*.022,0.))-.5;
+  vec2 wind=vec2(.00014*sec+.006*jet*sin(.048*sec)+.003*curl,
+                 .0017*sin(4.*wave+sec*.07)+.003*curl);
+  vec2 high=vec2(.00036*sec-.003*jet*sin(.06*sec),-.002*curl);
   // Follow the same rotating cloud deck just inside the tangent point.
   // Only the local scattering varies. The bright crescent faces the Sun.
   if(b>.84){
     vec2 horizon=uvMap(normalize(frame*vec3(limb,.12)));
-    float cloudBank=textureLod(cloud,horizon-wind,4.).r;
+    float cloudBank=textureLod(cloud,horizon-wind,5.4).r;
     float mist=smoothstep(.84,.99,b)*(smoothstep(.08,.68,cloudBank)-.38);
     density*=1.+.64*mist;
     thickness*=1.+.36*mist;
@@ -83,9 +110,12 @@ void main(){
   if(blend.z>0.)raw=mix(raw,textureGrad(plain,localUV,gx/136.,gy/136.).rgb,blend.z);
   float ocean=smoothstep(.014,.048,raw.b-max(raw.r,raw.g));
   ocean*=1.-blend.z;
-  float cover=smoothstep(.05,.82,textureGrad(cloud,uv-wind,dx*.8,dy*.8).r);
-  vec2 displaced=uvMap(normalize(g+.009*frame*L));
-  float shaded=smoothstep(.1,.78,textureGrad(cloud,displaced-wind,dx,dy).r);
+  float low=textureGrad(cloud,uv-wind,dx*.85,dy*.85).r;
+  float veil=textureGrad(cloud,uv-high,dx,dy).r;
+  float cover=smoothstep(.055,.88,low*.79+veil*.42+curl*.13);
+  vec2 displaced=uvMap(normalize(g+.006*frame*L));
+  float shaded=smoothstep(.08,.83,textureGrad(cloud,displaced-wind,dx,dy).r);
+  float relief=clamp(cover-shaded,-.5,.5);
   cover*=1.-.94*descent;
   shaded*=1.-.97*descent;
   float shadow=1.-.52*shaded*smoothstep(0.,.25,ndl);
@@ -119,7 +149,22 @@ void main(){
   if(blend.x>0.)litMap=textureGrad(asiaNight,.5+km/4200.,gx/4200.,gy/4200.).rgb;
   if(blend.y>0.)litMap=mix(litMap,textureGrad(basinNight,.5+km/960.,gx/960.,gy/960.).rgb,blend.y);
   if(blend.z>0.)litMap=mix(litMap,textureGrad(plainNight,localUV,gx/136.,gy/136.).rgb,blend.z);
-  night=mix(night,pow(litMap,vec3(2.2))*vec3(1.36,1.09,.96),blend.x);
+  night=mix(night,pow(litMap,vec3(2.2))*vec3(1.08,.91,.84),blend.x);
+  float fog=0.;
+  if(blend.z>0.){
+    vec2 block=floor(km*2.6);
+    float seed=hash12(block);
+    float zone=vnoise(km*.24);
+    float quiet=1.-smoothstep(1.1,4.8,abs(hour-3.+zone-.5));
+    float level=.60+.085*sin(sec*(.13+zone*.28)+35.*zone)-.33*quiet;
+    float switchOn=smoothstep(.12,.42,sin(54.*seed+sec*(.21+seed*.13)));
+    level+=step(.935,seed)*(.58*switchOn-.35);
+    vec2 airUV=km*vec2(.079,.14)-vec2(.036,-.012)*sec;
+    fog=blend.z*smoothstep(.26,.86,.7*vnoise(airUV)+.3*vnoise(airUV*2.7+.02*sec));
+    vec3 glow=textureLod(plainNight,localUV,5.).rgb;
+    night*=mix(1.,level,blend.z)*(1.-.27*fog);
+    night+=fog*(.19*glow*glow+vec3(.003,.005,.009));
+  }
   float t=smoothstep(-.095,.20,ndl);
   vec3 color=mix(night,daylight,smoothstep(-.11,.16,ndl));
   float dawn=smoothstep(-.14,.12,ndl);
@@ -131,7 +176,23 @@ void main(){
             vec3(.014,.016,.036)*dusk,approach);
   vec3 ivory=mix(vec3(1.,.60,.36),vec3(1.),smoothstep(-.03,.3,ndl));
   vec3 cloudLight=mix(vec3(.002,.004,.009),ivory*sun*max(ndl,0.),t);
-  color=mix(color,cloudLight,cover*mix(.40,.91,t)*(1.-.5*descent));
+
+  cloudLight*=1.+.65*relief;
+  color=mix(color,cloudLight,cover*mix(.4,.91,t)*(1.-.5*descent));
+  color+=vec3(1.,.42,.13)*dusk*cover*(.105+.48*max(relief,0.));
+  color+=fog*dawn*vec3(.05,.053,.056);
+  if(ndl<0. && approach>0. && descent<1.){
+    float dark=smoothstep(.02,.28,-ndl)*approach*(1.-descent);
+    vec3 delta=g-storm;
+    color+=dark*flash*vec3(.33,.48,.85)*exp(-dot(delta,delta)*590.)*smoothstep(.28,.72,cover);
+    if(abs(g.z)>.82){
+      float band=abs(g.z)-.92+.018*sin(5.*wave+.11*sec)+.018*curl;
+      float curtain=vnoise(g.xy*83.+vec2(.19*sec,0.));
+      float arcMask=smoothstep(.39,.77,vnoise(g.xy*5.+vec2(.025*sec,0.)));
+      curtain*=arcMask*(.25+.75*smoothstep(-.3,.6,sin(.047*sec+g.y*4.)));
+      color+=dark*vec3(.004,.055,.039)*exp(-band*band*3200.)*curtain*(.55+curl);
+    }
+  }
   float rim=1.-z;
   float haze=exp(-(1.-b)/(1.4*thickness))+.18*pow(rim,2.4);
   color+=blue*density*haze*(1.+.42*approach);
@@ -161,7 +222,9 @@ export async function globe(canvas,lost){
   }
   const [land,lights,cloud]=await Promise.all(['day.webp','night.jpg','clouds.webp'].map(name=>load(name)))
   const frame=new T.Matrix3(),L=new T.Vector3()
-  const u={land,lights,cloud,drift:{value:0},frame:{value:frame},L:{value:L},side:{value:0},
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+  let nextStorm=performance.now()+6000,burst=-Infinity
+  const u={hour:{value:0},storm:{value:new T.Vector3()},flash:{value:0},land,lights,cloud,drift:{value:0},frame:{value:frame},L:{value:L},side:{value:0},
     approach:{value:0},descent:{value:0},extent:{value:new T.Vector2()},detail:{value:new T.Vector4(0,0,0,0)}}
   const layers=[
     {at:.02,start:.17,end:.96,files:{globeMap:'globe'}},
@@ -234,7 +297,22 @@ export async function globe(canvas,lost){
     L.lerp(solar,approach).normalize()
     u.approach.value=approach
     u.descent.value=ease((z-1.01)/.48)
-    u.drift.value=seconds*.00027
+    u.drift.value=seconds
+    u.hour.value=(t/3600000+8)%24
+    if(!reduced&&ms>nextStorm&&z>.68&&z<1.32){
+      nextStorm=ms+9000+Math.random()*23000
+      burst=ms
+      // Bias toward the visible nightside. The shader suppresses clear sky.
+      let a,b
+      for(let j=0;j<12;j++){
+        a=(solar.lon+110+Math.random()*140)*rad
+        b=(Math.random()-.5)*1.45
+        if(projectPoint({lon:a/rad,lat:b/rad},view).z>.22)break
+      }
+      u.storm.value.set(Math.cos(a)*Math.cos(b),Math.sin(a)*Math.cos(b),Math.sin(b))
+    }
+    const age=ms-burst
+    u.flash.value=Math.exp(-age/148)+.65*Math.exp(-Math.abs(age-285)/89)
     quad.material=material
     if(!far){
       renderer.render(scene,camera)

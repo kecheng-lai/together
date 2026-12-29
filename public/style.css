@@ -120,3 +120,28 @@ article{font:15px/2 system-ui;white-space:pre-wrap;color:#c8cbd0;overflow-wrap:a
 .local #alert{top:79%}
 @media(max-width:520px){.near :is(h1,#count){font-size:12px}.near #back{top:1.8%;left:5px}}
 @media(prefers-reduced-motion:reduce){#pin::before{animation:none}}
+#trace{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#light{position:absolute;left:1.5%;min-height:40px;font:300 clamp(13px,calc(var(--w)*.026),19px) var(--serif);letter-spacing:.09em;color:#f3dbb9}
+#light::before{content:"";width:4px;height:4px;border-radius:50%;background:#fff4d3;box-shadow:0 0 8px 2px #ffbc6d99;margin-right:9px}
+#lantern{width:min(90vw,404px);max-height:85dvh;padding:28px;overscroll-behavior:contain;touch-action:pan-y}
+#dismiss{position:absolute;right:10px;top:8px;font-size:23px;width:40px;height:40px}
+#lantern h2{margin:18px 0 10px}
+#lantern input{width:100%;background:transparent;color:#f7f1e8;font:16px/2.7 var(--serif);border:0;border-bottom:1px solid #ffffff36;border-radius:0;outline-offset:3px}
+#locations{display:grid;grid-template-columns:repeat(3,1fr);max-height:min(18dvh,135px);overflow:auto;touch-action:pan-y;margin:12px 0;scrollbar-width:thin;font-size:14px}
+#locations button{min-height:42px;color:#c4c8cd}
+#locations button[aria-pressed=true],#locations button:hover{color:#ffdfb6;background:#dfb47714}
+#lantern small,#hint{display:block;font:13px/1.65 var(--serif);color:#b5bbc3;margin-top:10px}
+#hint{color:#eccca0}
+#join{margin-top:12px;padding:12px;width:100%;letter-spacing:.18em;color:#ffe3bb;border:1px solid #e7bb7d69;border-radius:3px}
+#join:disabled{opacity:.45}
+#echo,#salute{text-align:center;position:absolute;left:50%;transform:translateX(-50%);width:min(90vw,490px);pointer-events:none;font:300 15px/1.8 var(--serif);letter-spacing:.1em;color:#fff1d6;text-shadow:0 1px 5px black,0 0 15px black}
+#echo{bottom:23%;overflow-wrap:anywhere}
+.near #echo{bottom:14%}
+#echo,#salute>div{opacity:0;transition:opacity 1s}
+#echo.visible,#salute>.visible{opacity:1}
+#salute{bottom:11%;font-size:clamp(17px,3vh,29px)}
+#greeting{margin-top:1em;letter-spacing:.35em}
+#flight.celebrating[inert]{visibility:visible;pointer-events:none}
+#flight.celebrating :is(main,footer,#back,#city,#pin,#alert){opacity:0!important;transition:opacity 1.2s;animation:none!important}
+#flight:has(#echo.visible) #pin::before{opacity:.15;animation:none}
+@media(max-height:520px){#echo{bottom:25%;font-size:12px}.near #echo{bottom:21%}#lantern{padding:15px 22px}}

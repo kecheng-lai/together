@@ -1,3 +1,4 @@
+import {lanterns} from './lanterns.mjs'
 import {arrival} from './arrival.mjs'
 import {Orbit} from './orbit.mjs'
 import {Timeline} from './time.mjs'
@@ -32,7 +33,9 @@ async function readLetter(){
 }
 let mode='day',drag=null,toastUntil=0,unlocked=false,lastUi=-1,lastT,tracked=false
 const line=new Timeline(stamp('2000-01-01'))
-const lens=cameraControls(()=>entered&&!dialog.open,()=>{drag=null})
+const blocked=()=>dialog.open||$('lantern').open||lens.showing
+const lens=cameraControls(()=>entered&&!blocked(),()=>{drag=null})
+const lamps=lanterns(api,lens)
 const now=()=>performance.now()+offset
 function toast(s){
   $('alert').textContent=s;$('alert').style.opacity=1;toastUntil=performance.now()+1600
@@ -67,6 +70,7 @@ async function sync(){
 }
 arrival(identify,()=>{
   entered=true
+  lamps.start()
   sync()
   setInterval(sync,60000)
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()})
@@ -149,7 +153,7 @@ $('picker').onchange=e=>{
   if(e.target.value){seek(stamp(e.target.value));e.target.blur()}
 }
 addEventListener('keydown',e=>{
-  if(!entered||dialog.open||e.target.matches('input'))return
+  if(!entered||blocked()||e.target.matches('input'))return
   if(e.key==='i'||e.key==='I')information()
   if(e.key==='ArrowLeft'||e.key==='ArrowRight')changeMode(e.shiftKey?'year':'day')
   if(e.key==='ArrowLeft')step(-1)
@@ -161,7 +165,7 @@ function move(px){
   line.move(mode==='day'?px*24/daySpacing($('scale').clientWidth):px,now(),performance.now(),mode)
 }
 addEventListener('wheel',e=>{
-  if(!entered||dialog.open||e.target.matches('input'))return
+  if(!entered||blocked()||e.target.matches('input'))return
   e.preventDefault()
   if(!e.target.closest('footer'))return lens.wheel(e)
   if(e.shiftKey)changeMode('year')
@@ -176,7 +180,7 @@ addEventListener('wheel',e=>{
 },{passive:false})
 addEventListener('pointerdown',e=>{
   if(lens.pointer(e))return
-  if(!entered||dialog.open||e.button!==0||e.target.closest('button,label,dialog')||offset===undefined)return
+  if(!entered||blocked()||e.button!==0||e.target.closest('button,label,dialog')||offset===undefined)return
   if(e.shiftKey)changeMode('year')
   drag={x:e.clientX,y:e.clientY,id:e.pointerId}
   if(!line.live)seek(line.read(now()))
@@ -204,7 +208,14 @@ function frame(mono){
     if(mono>toastUntil-1250)toast('未来尚未发生')
     if(!tracked&&line.read(n)>=n-1000)tracked=true
   }else if(tracked){if(line.read(n)>=n-1500)line.home();tracked=false}
-  const t=line.read(n),seconds=Math.max(0,Math.ceil((target-n)/1000))
+  const seconds=Math.max(0,Math.ceil((target-n)/1000))
+  if(seconds===0&&!unlocked&&n-target<30000){
+    drag=null
+    line.home()
+    lamps.celebrate(mono)
+  }
+  const t=line.read(n)
+  lamps.tick(mono)
   lens.tick(mono,t)
   if(seconds===0&&!unlocked){
     unlocked=true;$('heading').textContent='2027 · 新年快乐'

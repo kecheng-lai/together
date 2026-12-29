@@ -43,6 +43,7 @@ export function cameraControls(active,cancelTimeline){
     flight={from:state.z,to,start:performance.now(),duration:reduced?1:(to===2||state.z>1?3550:1950)*Math.sqrt(Math.abs(to-state.z)) + 1}
     vx=vy=velocity=0
   }
+  state.go=to=>{points.clear();go(to)}
   function back(){go(state.z>1.001?1:0)}
   $('back').onclick=back
   $('approach').onclick=()=>{if(!dragged)go(1)}
