@@ -162,7 +162,8 @@ export async function cityBlocks(renderer,compact,load){
   add(geom,roofVertex,roofFragment,1)
   renderer.initTexture(ground.value)
   renderer.initTexture(district.value)
-  await renderer.compileAsync(scene,camera)
+  if(renderer.extensions.has('KHR_parallel_shader_compile'))await renderer.compileAsync(scene,camera)
+  else renderer.compile(scene,camera)
   return {roads,draw(frame,width,height,sun,world){
     const {sin,cos,scale,focus,blend}=frame
     uniforms.amount.value=blend

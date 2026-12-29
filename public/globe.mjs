@@ -10,7 +10,7 @@ uniform sampler2D land,lights,cloud;
 uniform sampler2D globeMap,asia,asiaNight,basin,basinNight,plain,plainNight;
 uniform vec4 detail;
 uniform vec2 extent;
-uniform float approach,descent;
+uniform float approach,descent,streetExposure;
 uniform mat3 frame;
 uniform float drift,side,hour,flash,localPhase,still;
 uniform vec3 storm;
@@ -183,6 +183,9 @@ void main(){
     vec3 glow=textureLod(plainNight,localUV,4.).rgb;
     night*=mix(1.,level,blend.z)*(1.-.23*fog);
     night+=fog*(.17*glow*glow+vec3(.003,.005,.009));
+    // Let the camera adjust to individual streetlights before the
+    // high-resolution city takes over from the bright VIIRS mosaic.
+    night=mix(night,night*vec3(.112,.147,.26)+vec3(.001,.003,.009),streetExposure);
     // Cloud shadows displaced towards the sun, with a longer offset near dusk.
     float occlusion=vnoise(airUV+lightDir*.25/max(.25,ndl));
     daylight*=1.-.28*blend.z*smoothstep(.38,.88,occlusion);
@@ -252,7 +255,7 @@ export async function globe(canvas,lost){
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
 
   const u={localPhase:{value:0},still:{value:1},hour:{value:0},storm:{value:new T.Vector3()},flash:{value:0},land,lights,cloud,drift:{value:0},frame:{value:frame},L:{value:L},side:{value:0},
-    approach:{value:0},descent:{value:0},extent:{value:new T.Vector2()},detail:{value:new T.Vector4(0,0,0,0)}}
+    streetExposure:{value:0},approach:{value:0},descent:{value:0},extent:{value:new T.Vector2()},detail:{value:new T.Vector4(0,0,0,0)}}
   const layers=[
     {at:.02,start:.17,end:.96,files:{globeMap:'globe'}},
     {at:.32,start:.85,end:1.27,files:{asia:'asia',asiaNight:'asia-night'}},
@@ -335,6 +338,7 @@ export async function globe(canvas,lost){
     L.copy(projectPoint(sunGeo,view))
     u.approach.value=approach
     u.descent.value=ease((z-1.01)/.48)
+    u.streetExposure.value=lens.district?ease((94000-lens.district.span)/76000):0
     const world=worldAt(t)
     const still=reduced?0:(lens.still??1)
     u.still.value=still
