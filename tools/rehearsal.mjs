@@ -12,6 +12,6 @@ server.prependListener('request',req=>{
   if(req.method==='GET' && req.url.split('?')[0]==='/')start=undefined
 })
 server.listen(8792,'127.0.0.1',()=>{
-  console.log('本机彩排，首次输入姓名或匿名出发 15 秒后解锁样信。')
+  console.log('本机彩排，首次输入姓名或匿名出发 15 秒后开始演出，演出结束后可拆样信。')
   console.log('http://127.0.0.1:8792/')
 })
