@@ -174,17 +174,32 @@ test('服务端目标时间固定，默认只监听 127.0.0.1:8791，PORT 可配
   }
 });
 
-test('公共信温柔简短、署名科成，并包含约定句子', async () => {
-  const content = await fs.readFile(path.join(PROJECT_ROOT, 'private', 'public.txt'), 'utf8');
-  assert.match(content, /一公里也没少同行/);
-  assert.match(content, /科成\s*$/);
+test('彩排公共信包含邀请，正式信件与名单整体排除在版本库之外', async () => {
+  const content = await fs.readFile(path.join(PROJECT_ROOT, 'examples', 'public.txt'), 'utf8');
+  assert.match(content, /聊聊天/);
+  assert.match(content, /科成/);
   const chars = [...content.replace(/\s/g, '')];
   assert.ok(chars.length >= 30, '公共信不应过短');
   assert.ok(chars.length <= 300, '公共信应简短');
 
   const ignore = await fs.readFile(path.join(PROJECT_ROOT, '.gitignore'), 'utf8');
-  assert.match(ignore, /^\/private\/\*$/m);
-  assert.match(ignore, /^!\/private\/public\.txt$/m);
+  assert.match(ignore, /^\/private\/$/m);
+  assert.doesNotMatch(ignore, /^!\/?private\//m);
+});
+
+test('本地正式公共信保留约定句子和署名', async t => {
+  let content;
+  try { content = await fs.readFile(path.join(PROJECT_ROOT, 'private', 'public.txt'), 'utf8'); }
+  catch (err) {
+    if (err.code === 'ENOENT') return t.skip('仓库不包含正式信件');
+    throw err;
+  }
+  const sample = await fs.readFile(path.join(PROJECT_ROOT, 'examples', 'public.txt'), 'utf8');
+  if (content === sample) return t.skip('本机尚在使用示例公共信');
+  assert.match(content, /一公里也没少同行/);
+  assert.match(content, /科成\s*$/);
+  const size = [...content.replace(/\s/g, '')].length;
+  assert.ok(size >= 30 && size <= 300);
 });
 
 test('GET /api/time 只读服务端时钟并返回毫秒；接口 no-store', async (t) => {
