@@ -3,6 +3,7 @@ import {Orbit} from './orbit.mjs'
 import {Timeline} from './time.mjs'
 import {dial,daySpacing} from './dial.mjs'
 import {scene} from './scene.mjs'
+import {cameraControls} from './camera.mjs'
 
 const $=id=>document.getElementById(id),day=86400000
 const date=t=>new Date(t+8*3600000).toISOString().slice(0,10)
@@ -31,6 +32,7 @@ async function readLetter(){
 }
 let mode='day',drag=null,toastUntil=0,unlocked=false,lastUi=-1,lastT,tracked=false
 const line=new Timeline(stamp('2000-01-01'))
+const lens=cameraControls(()=>entered&&!dialog.open,()=>{drag=null})
 const now=()=>performance.now()+offset
 function toast(s){
   $('alert').textContent=s;$('alert').style.opacity=1;toastUntil=performance.now()+1600
@@ -77,7 +79,7 @@ async function init(){
     if(!res.ok)throw Error()
     orbit=new Orbit(await res.arrayBuffer())
   }catch{toast('星历加载失败，请刷新重试');return}
-  draw=scene(orbit,met)
+  draw=scene(orbit,met,lens)
   lastUi=-1
 }
 init()
@@ -93,7 +95,10 @@ function information(){
   show('同行','我们已经很久没有见面了。\n不过，这一路我们倒是一公里也没少同行。\n\n向右拖动，回到过去。双击刻度可切换日与年，点日期可精确定位。跨年倒计时按北京时间独立运行。\n\n位置和里程来自 NASA / JPL DE440s，以太阳为原点，沿地心轨迹积分。轨道经过投影，天体按画面需要放大。初始镜头朝向东亚，自转按浏览时间变化，光照、云层与太阳活动均为艺术模拟。'+(met?'\n\n相识里程从相识日北京时间零点估算。':'')+'\n\n地表与夜灯来自 NASA Blue Marble、Black Marble，太阳纹理来自 NASA / SDO AIA 304 Å。云图来自 Solar System Scope，按 CC BY 4.0 缩放并转码。渲染基于 Three.js、Photosphere 与 glsl-studies。\n\n',!!met)
   const link=document.createElement('a')
   link.href='credits.txt';link.target='_blank';link.rel='noopener';link.textContent='素材来源与许可'
-  dialog.querySelector('article').append(link)
+  dialog.querySelector('article').append(
+    '点击地球或在画面内滚轮、双指缩放。近景拖动旋转，点击暖白光点进入成都。Esc 返回上一级。底部时间尺始终可用。\n\n',
+    '成都影像采用 Copernicus Sentinel-2、Copernicus DEM 与 NASA VIIRS 夜光，路网 © OpenStreetMap contributors（ODbL）。灯光为艺术合成。\n\n',
+    link)
 }
 $('about').onclick=information
 $('meet').onclick=()=>{if(offset!==undefined)line.seek(met,now());dialog.close()}
@@ -140,7 +145,9 @@ function step(n){
   }
 }
 $('home').onclick=()=>{line.home();toastUntil=0}
-$('picker').onchange=e=>{if(e.target.value)seek(stamp(e.target.value))}
+$('picker').onchange=e=>{
+  if(e.target.value){seek(stamp(e.target.value));e.target.blur()}
+}
 addEventListener('keydown',e=>{
   if(!entered||dialog.open||e.target.matches('input'))return
   if(e.key==='i'||e.key==='I')information()
@@ -154,8 +161,9 @@ function move(px){
   line.move(mode==='day'?px*24/daySpacing($('scale').clientWidth):px,now(),performance.now(),mode)
 }
 addEventListener('wheel',e=>{
-  if(!entered||dialog.open||e.ctrlKey||e.target.matches('input'))return
+  if(!entered||dialog.open||e.target.matches('input'))return
   e.preventDefault()
+  if(!e.target.closest('footer'))return lens.wheel(e)
   if(e.shiftKey)changeMode('year')
   const px=(e.deltaY||e.deltaX)*[1,16,480][e.deltaMode]
   if(px){
@@ -167,6 +175,7 @@ addEventListener('wheel',e=>{
   }
 },{passive:false})
 addEventListener('pointerdown',e=>{
+  if(lens.pointer(e))return
   if(!entered||dialog.open||e.button!==0||e.target.closest('button,label,dialog')||offset===undefined)return
   if(e.shiftKey)changeMode('year')
   drag={x:e.clientX,y:e.clientY,id:e.pointerId}
@@ -196,6 +205,7 @@ function frame(mono){
     if(!tracked&&line.read(n)>=n-1000)tracked=true
   }else if(tracked){if(line.read(n)>=n-1500)line.home();tracked=false}
   const t=line.read(n),seconds=Math.max(0,Math.ceil((target-n)/1000))
+  lens.tick(mono,t)
   if(seconds===0&&!unlocked){
     unlocked=true;$('heading').textContent='2027 · 新年快乐'
     $('letter').hidden=false

@@ -1,0 +1,170 @@
+export const city={lon:104.06,lat:30.67}
+const rad=Math.PI/180, day=86400000
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x))
+export function ease(x){
+  x=clamp(x)
+  return x*x*(3-2*x)
+}
+export const wrap=x=>x-360*Math.floor((x+180)/360)
+export const spin=t=>360.98564736629*t/day
+
+// J2000 ecliptic Sun direction -> equatorial -> Earth fixed.
+export function sunPosition(t,p){
+  const ob=23.43928*rad, days=(t-Date.UTC(2000,0,1,12))/day
+  const x=-p.x,y=-p.y*Math.cos(ob)+p.z*Math.sin(ob)
+  const z=-p.y*Math.sin(ob)-p.z*Math.cos(ob)
+  return {lon:wrap(Math.atan2(y,x)/rad-280.46061837-spin(days*day)),
+          lat:Math.atan2(z,Math.hypot(x,y))/rad}
+}
+
+export function projectPoint(point,view){
+  const d=(point.lon-view.lon)*rad,a=point.lat*rad,b=view.lat*rad
+  const x=Math.cos(a)*Math.sin(d), f=Math.cos(a)*Math.cos(d)
+  return {x,y:Math.sin(a)*Math.cos(b)-f*Math.sin(b),z:f*Math.cos(b)+Math.sin(a)*Math.sin(b)}
+}
+
+export function framing(w,h,z,diameter){
+  const near=.79*Math.min(w,h), close=clamp(z-1)
+  const globe=diameter*Math.pow(near/diameter,Math.min(1,z))
+  const final=12742*Math.max(w,h)/116
+  return globe*Math.pow(final/near,close*ease(close/.32))
+}
+
+export function cameraControls(active,cancelTimeline){
+  const $=id=>document.getElementById(id)
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+  const points=new Map()
+  let target=0,flight,last,velocity=0,reference,dragged=false,prevDistance=0
+  let vx=0,vy=0
+  const state={z:0,lon:116,lat:37,revision:0,limit:2,available:1}
+  function go(to){
+    to=Math.min(to,state.limit)
+    target=to
+    flight={from:state.z,to,start:performance.now(),duration:reduced?1:(to===2||state.z>1?3550:1950)*Math.sqrt(Math.abs(to-state.z)) + 1}
+    vx=vy=velocity=0
+  }
+  function back(){go(state.z>1.001?1:0)}
+  $('back').onclick=back
+  $('approach').onclick=()=>{if(!dragged)go(1)}
+  $('pin').onclick=()=>{if(!dragged)go(2)}
+  addEventListener('keydown',e=>{
+    if(!active())return
+    if(e.key==='Escape'){back();return}
+    if(e.target.matches('input'))return
+    if(e.key==='+'||e.key==='=')go(state.z<.99?1:2)
+    if(e.key==='-')back()
+  })
+  function interrupt(){
+    flight=null
+    target=state.z
+    velocity=vx=vy=0
+  }
+  function zoom(delta){
+    if(flight)interrupt()
+    let next=clamp(target+delta,0,state.limit)
+    if((next-1)*(target-1)<0)next=1
+    target=next
+  }
+  state.wheel=e=>{
+    const pixels=e.deltaY*[1,16,480][e.deltaMode]
+    zoom(clamp(-pixels/(e.ctrlKey?155:750),-.2,.2))
+  }
+  function distance(){
+    const [a,b]=points.values()
+    return Math.hypot(a.x-b.x,a.y-b.y)
+  }
+  state.pointer=e=>{
+    if(!active()||e.button!==0||e.target.closest('footer,dialog,#back,#about,#letter'))return false
+    const orbit=state.z<.01&&!flight&&target===0
+    points.set(e.pointerId,{x:e.clientX,y:e.clientY})
+    if(points.size===1)dragged=false
+    if(points.size===2){
+      cancelTimeline()
+      interrupt()
+      dragged=true
+      prevDistance=distance()
+      return true
+    }
+    if(orbit)return !!e.target.closest('#approach')
+    if(e.pointerType==='touch'&&e.target.closest('#pin'))$('pin').classList.add('touch')
+    interrupt()
+    return true
+  }
+  addEventListener('pointermove',e=>{
+    const pt=points.get(e.pointerId)
+    if(!pt||!active())return
+    const dx=e.clientX-pt.x,dy=e.clientY-pt.y
+    pt.x=e.clientX;pt.y=e.clientY
+    if(Math.abs(dx)+Math.abs(dy)>2)dragged=true
+    if(points.size===2){
+      const d=distance()
+      if(d>5&&prevDistance>5)zoom(Math.log(d/prevDistance)*.94)
+      prevDistance=d
+    }else if(state.z>.02&&state.z<1.32&&points.size===1){
+      const k=145/Math.min(innerWidth,innerHeight)
+      vx=-dx*k;vy=dy*k
+      state.lon=wrap(state.lon+vx)
+      state.lat=clamp(state.lat+vy,-89,89)
+      state.revision++
+    }
+  })
+  function end(e){
+    points.delete(e.pointerId)
+    if(!points.size)$('pin').classList.remove('touch')
+  }
+  addEventListener('pointerup',end)
+  addEventListener('pointercancel',end)
+  addEventListener('blur',()=>{points.clear();vx=vy=0})
+  state.tick=(ms,t)=>{
+    const dt=clamp((ms-(last??ms-16))/1000,0,.08)
+    last=ms
+    const before=state.z
+    if(flight){
+      const f=clamp((ms-flight.start)/flight.duration)
+      state.z=flight.from+(flight.to-flight.from)*ease(f)
+      if(f===1){state.z=target;flight=null}
+    }else{
+      const k=reduced?80:15
+      const gap=state.z-target,v=velocity+k*gap
+      state.z=target+(gap+v*dt)*Math.exp(-k*dt)
+      velocity=(velocity-k*v*dt)*Math.exp(-k*dt)
+      if(Math.abs(state.z-target)<.00025){state.z=target;velocity=0}
+    }
+    if(target>state.limit){target=state.limit;flight=null;velocity=0}
+    if(state.z>state.available){
+      state.z=state.available
+      velocity=0
+      if(flight){
+        const remaining=flight.to-state.z
+        flight.from=state.z
+        flight.duration=reduced?1:Math.abs(remaining)*3500
+        flight.start=ms
+      }
+    }
+    if(before===0&&state.z>0){
+      reference=t
+      state.lon=116;state.lat=37
+    }
+    if(!points.size&&Math.abs(vx)+Math.abs(vy)>.01){
+      const damp=Math.exp(-dt*10)
+      state.lon=wrap(state.lon+vx*5*(1-damp))
+      state.lat=clamp(state.lat+vy*5*(1-damp),-89,89)
+      vx*=damp;vy*=damp
+      state.revision++
+    }
+    if(before!==state.z){
+      state.revision++
+      const z=state.z
+      $('approach').hidden=z>.02
+      $('back').hidden=z<.02
+      $('city').hidden=z<1.72
+      $('city').style.opacity=ease((z-1.72)/.25)
+      $('flight').classList.toggle('near',z>.42)
+      $('flight').classList.toggle('local',z>1.32)
+      $('flight').style.setProperty('--veil',ease((z-1.22)/.49))
+      $('about').disabled=z>.35
+    }
+    state.longitude=wrap(state.lon-spin(t-(reference??t)))
+  }
+  return state
+}

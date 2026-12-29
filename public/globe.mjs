@@ -2,9 +2,14 @@
 // NASA Blue/Black Marble and independent Solar System Scope cloud texture.
 // Day/night blending and view-angle haze follow the Three.js Earth example.
 import * as T from './three.module.min.js'
+import {city,ease,sunPosition,projectPoint} from './camera.mjs'
 const fragment=`
 varying vec2 v;
 uniform sampler2D land,lights,cloud;
+uniform sampler2D globeMap,asia,asiaNight,basin,basinNight,plain,plainNight;
+uniform vec4 detail;
+uniform vec2 extent;
+uniform float approach,descent;
 uniform mat3 frame;
 uniform float drift,side;
 uniform vec3 L;
@@ -16,9 +21,9 @@ vec3 encode(vec3 c){
   return pow(max(vec3(0.),1.-exp(-c*1.12)),vec3(.45455));
 }
 void main(){
-  vec2 q=(v-.5)/.45;
+  vec2 q=(v-.5)*extent;
   float b=length(q);
-  float edge=max(fwidth(b),1./(.45*side));
+  float edge=max(fwidth(b),extent.x/side);
   float z=sqrt(max(0.,1.-b*b));
   vec3 N=vec3(q,z);
   vec3 g=normalize(frame*N);
@@ -30,16 +35,24 @@ void main(){
   dy.x-=round(dy.x);
   if(b>1.11)discard;
   float ndl=dot(N,L),aa=1.-smoothstep(1.-edge,1.+edge,b);
+  // Local mosaics have the same WGS84 anchor. Keep their UVs fixed on
+  // the globe and fade out each tile before the sampler reaches its rim.
+  vec2 km=(uv-vec2(${city.lon/360+.5},${city.lat/180+.5}))*vec2(34470.,20016.);
+  float span=2.*max(abs(km.x),abs(km.y));
+  vec3 blend=detail.yzw*(1.-smoothstep(vec3(3300.,740.,115.),vec3(4140.,950.,135.),vec3(span)));
+  vec2 gx=dx*vec2(34470.,20016.),gy=dy*vec2(34470.,20016.);
   // Approximate the longer light path through air at grazing angles.
   // A faint night limb keeps the silhouette readable against deep space.
   vec2 limb=q/max(b,.001);
   float sunward=dot(limb,L.xy);
   float twilight=smoothstep(-.36,.48,sunward);
   float lit=smoothstep(-.06,.98,sunward);
-  float thickness=.006+.013*min(1.,260./side);
+  float thickness=.006+.013*min(1.,260./side)+.003*approach;
   vec3 blue=vec3(.10,.57,1.58);
   float density=.012+.36*twilight+.73*lit;
   float mie=.91*pow(max(sunward,0.),14.);
+  density*=mix(1.,.06+1.17*smoothstep(-.21,.42,sunward),approach);
+  mie*=mix(1.,smoothstep(-.06,.7,sunward),approach);
   vec2 wind=vec2(drift,.0007*sin(drift*460.));
   // Follow the same rotating cloud deck just inside the tangent point.
   // Only the local scattering varies. The bright crescent faces the Sun.
@@ -63,10 +76,18 @@ void main(){
     if(aa<=0.){gl_FragColor=air;return;}
   }
   vec3 raw=textureGrad(land,uv,dx*.85,dy*.85).rgb;
+  if(detail.x>0.)raw=mix(raw,textureGrad(globeMap,uv,dx,dy).rgb,detail.x);
+  if(blend.x>0.)raw=mix(raw,textureGrad(asia,.5+km/4200.,gx/4200.,gy/4200.).rgb,blend.x);
+  if(blend.y>0.)raw=mix(raw,textureGrad(basin,.5+km/960.,gx/960.,gy/960.).rgb,blend.y);
+  vec2 localUV=.5+km/136.;
+  if(blend.z>0.)raw=mix(raw,textureGrad(plain,localUV,gx/136.,gy/136.).rgb,blend.z);
   float ocean=smoothstep(.014,.048,raw.b-max(raw.r,raw.g));
+  ocean*=1.-blend.z;
   float cover=smoothstep(.05,.82,textureGrad(cloud,uv-wind,dx*.8,dy*.8).r);
   vec2 displaced=uvMap(normalize(g+.009*frame*L));
   float shaded=smoothstep(.1,.78,textureGrad(cloud,displaced-wind,dx,dy).r);
+  cover*=1.-.94*descent;
+  shaded*=1.-.97*descent;
   float shadow=1.-.52*shaded*smoothstep(0.,.25,ndl);
   vec3 dayLin=pow(raw,vec3(2.2));
   vec3 sun=vec3(1.,.935,.81)*2.45;
@@ -74,7 +95,7 @@ void main(){
   vec3 hv=normalize(L+vec3(0.,0.,1.));
   float nh=max(dot(N,hv),0.);
   float glint=ocean*smoothstep(0.,.15,ndl)*(2.25*pow(nh,260.)+.17*pow(nh,26.)+.034*pow(nh,6.));
-  vec3 daylight=sun*shadow*(diffuse+glint);
+  vec3 daylight=sun*shadow*(diffuse+glint*mix(1.,.68,approach));
 
   // Sample a city core and its wider pool of light at the projected scale.
   vec3 n=textureGrad(lights,uv,dx*.74,dy*.74).rgb;
@@ -93,14 +114,27 @@ void main(){
   vec3 town=mix(vec3(1.,.246,.025),vec3(1.,.4,.057),smoothstep(.44,1.,energy));
   vec3 ground=mix(dayLin*vec3(.006,.016,.037),vec3(.0004,.00135,.0038),ocean);
   vec3 night=ground+town*energy*(2.7+3.2*overview);
+  // VIIRS regional radiance, with road and settlement detail at city scale.
+  vec3 litMap=vec3(0.);
+  if(blend.x>0.)litMap=textureGrad(asiaNight,.5+km/4200.,gx/4200.,gy/4200.).rgb;
+  if(blend.y>0.)litMap=mix(litMap,textureGrad(basinNight,.5+km/960.,gx/960.,gy/960.).rgb,blend.y);
+  if(blend.z>0.)litMap=mix(litMap,textureGrad(plainNight,localUV,gx/136.,gy/136.).rgb,blend.z);
+  night=mix(night,pow(litMap,vec3(2.2))*vec3(1.36,1.09,.96),blend.x);
   float t=smoothstep(-.095,.20,ndl);
   vec3 color=mix(night,daylight,smoothstep(-.11,.16,ndl));
+  float dawn=smoothstep(-.14,.12,ndl);
+  float dusk=exp(-pow(abs(ndl+.012)*8.,2.));
+  vec3 sunlit=daylight+dayLin*vec3(.18,.24,.36)*(.28+.72*descent);
+  sunlit+=vec3(.006,.013,.027)*(.12+.88*descent);
+  sunlit+=dayLin*vec3(1.85,.56,.078)*dusk;
+  color=mix(color,night*(1.-smoothstep(-.09,.12,ndl))+sunlit*dawn+
+            vec3(.014,.016,.036)*dusk,approach);
   vec3 ivory=mix(vec3(1.,.60,.36),vec3(1.),smoothstep(-.03,.3,ndl));
   vec3 cloudLight=mix(vec3(.002,.004,.009),ivory*sun*max(ndl,0.),t);
-  color=mix(color,cloudLight,cover*mix(.40,.91,t));
+  color=mix(color,cloudLight,cover*mix(.40,.91,t)*(1.-.5*descent));
   float rim=1.-z;
   float haze=exp(-(1.-b)/(1.4*thickness))+.18*pow(rim,2.4);
-  color+=blue*density*haze;
+  color+=blue*density*haze*(1.+.42*approach);
   color+=vec3(1.,.84,.65)*mie*pow(rim,3.);
   gl_FragColor=mix(air,vec4(encode(color),1.),aa);
 }`
@@ -112,20 +146,55 @@ export async function globe(canvas,lost){
   camera.position.z=1
   const loader=new T.TextureLoader()
   const mobile=matchMedia('(pointer:coarse)').matches
-  async function load(name){
+  const compact=mobile||renderer.capabilities.maxTextureSize<8192||navigator.connection?.saveData
+  async function load(name,limit=mobile?2048:8192,repeat=true){
     const tex=await loader.loadAsync(name)
-    tex.wrapS=T.RepeatWrapping
-    if(mobile&&tex.image.width>2048){
+    if(repeat)tex.wrapS=T.RepeatWrapping
+    limit=Math.min(renderer.capabilities.maxTextureSize,limit)
+    if(tex.image.width>limit){
       const scaled=document.createElement('canvas')
-      scaled.width=2048;scaled.height=1024
-      scaled.getContext('2d').drawImage(tex.image,0,0,2048,1024)
+      scaled.width=limit;scaled.height=Math.round(limit*tex.image.height/tex.image.width)
+      scaled.getContext('2d').drawImage(tex.image,0,0,scaled.width,scaled.height)
       tex.image=scaled
     }
     return {value:tex}
   }
-  const [land,lights,cloud]=await Promise.all(['day.webp','night.jpg','clouds.webp'].map(load))
+  const [land,lights,cloud]=await Promise.all(['day.webp','night.jpg','clouds.webp'].map(name=>load(name)))
   const frame=new T.Matrix3(),L=new T.Vector3()
-  const u={land,lights,cloud,drift:{value:0},frame:{value:frame},L:{value:L},side:{value:0}}
+  const u={land,lights,cloud,drift:{value:0},frame:{value:frame},L:{value:L},side:{value:0},
+    approach:{value:0},descent:{value:0},extent:{value:new T.Vector2()},detail:{value:new T.Vector4(0,0,0,0)}}
+  const layers=[
+    {at:.02,start:.17,end:.96,files:{globeMap:'globe'}},
+    {at:.32,start:.85,end:1.27,files:{asia:'asia',asiaNight:'asia-night'}},
+    {at:.83,start:1.29,end:1.62,files:{basin:'basin',basinNight:'basin-night'}},
+    {at:1.01,start:1.54,end:1.91,files:{plain:'plain',plainNight:'plain-night'}}
+  ]
+  for(const layer of layers)for(const key in layer.files)u[key]={value:land.value}
+  let refreshUntil=0
+  function detail(z,ms,lens){
+    lens.available=2
+    layers.forEach((layer,i)=>{
+      if(z>=layer.at&&!layer.pending){
+        layer.pending=Promise.all(Object.entries(layer.files).map(async ([key,file])=>{
+          const base=compact?'chengdu/compact/':'chengdu/'
+          const tex=await load(base+file+'.webp',compact?4096:8192,i===0)
+          u[key].value=tex.value
+        })).then(()=>{
+          layer.ready=performance.now()
+          refreshUntil=layer.ready+550
+        }).catch(error=>{
+          console.error('地理影像加载失败',error)
+          layer.failed=true
+          refreshUntil=performance.now()+550
+          if(i===3)lens.limit=1.55
+        })
+      }
+      if(i>0&&!layer.ready&&!layer.failed)lens.available=Math.min(lens.available,i===1?1:layer.start+.07)
+      if(layer.failed&&i===3)lens.available=Math.min(lens.available,lens.limit)
+      const fade=layer.ready?ease((ms-layer.ready)/430):0
+      u.detail.value.setComponent(i,fade*ease((z-layer.start)/(layer.end-layer.start)))
+    })
+  }
   const vertexShader='varying vec2 v; void main(){v=uv; gl_Position=vec4(position.xy,0.,1.);}'
   const material=new T.ShaderMaterial({uniforms:u,vertexShader,fragmentShader:fragment})
   const quad=new T.Mesh(new T.PlaneGeometry(2,2),material)
@@ -135,29 +204,48 @@ export async function globe(canvas,lost){
   const target=new T.WebGLRenderTarget(1,1,{depthBuffer:false})
   const resolve=new T.ShaderMaterial({vertexShader,uniforms:{image:{value:target.texture}},
     fragmentShader:'varying vec2 v; uniform sampler2D image; void main(){gl_FragColor=texture2D(image,v);}'})
-  // Earth-fixed east/north/view basis. The initial camera favours East Asia.
-  let initial
-  const rad=Math.PI/180,lat=40*rad,sp=Math.sin(lat),cp=Math.cos(lat)
-  return (t,x,y,p,seconds)=>{
-    // Leave headroom for the browser's fractional positioning of the globe.
-    const pixels=canvas.clientWidth*devicePixelRatio
+  const rad=Math.PI/180
+  let oldW,oldH
+  function draw(t,x,y,p,seconds,{lens,view,width,height,diameter,ms}){
+    const {z}=lens
+    detail(z,ms,lens)
+    // Bound the framebuffer to the viewport, even at 100x magnification.
+    const pixels=width*devicePixelRatio
+    const far=z<.07
+    const limit=mobile?1280:2048
+    const scale=Math.min(devicePixelRatio,limit/Math.max(width,height))
     const side=Math.round(Math.min(mobile?384:800,Math.max(pixels,Math.min(384,pixels*1.45))))
-    if(u.side.value!==2*side){
-      renderer.setSize(side,side,false)
-      target.setSize(2*side,2*side)
-      u.side.value=2*side
+    const closeSize=Math.round(Math.min(limit,.95*Math.min(innerWidth,innerHeight)*devicePixelRatio))
+    const w=far?side:z<=1?closeSize:Math.round(width*scale)
+    const h=z<=1?w:Math.round(height*scale)
+    if(w!==oldW||h!==oldH){
+      renderer.setSize(w,h,false)
+      oldW=w;oldH=h
     }
-    initial??=t
-    const lon=(122-360.98564736629*(t-initial)/86400000)*rad
+    if(far)target.setSize(2*side,2*side)
+    u.side.value=far?2*side:w
+    u.extent.value.set(2*width/diameter,2*height/diameter)
+    const lat=view.lat*rad,sp=Math.sin(lat),cp=Math.cos(lat),lon=view.lon*rad
     const sl=Math.sin(lon),cl=Math.cos(lon)
     frame.set(-sl,-sp*cl,cp*cl,cl,-sp*sl,cp*sl,0,cp,sp)
     L.set(x,y,-.204124).normalize()
+    const approach=ease((z-.12)/.85)
+    const solar=projectPoint(sunPosition(t,p),view)
+    L.lerp(solar,approach).normalize()
+    u.approach.value=approach
+    u.descent.value=ease((z-1.01)/.48)
     u.drift.value=seconds*.00027
     quad.material=material
+    if(!far){
+      renderer.render(scene,camera)
+      return
+    }
     renderer.setRenderTarget(target)
     renderer.render(scene,camera)
     quad.material=resolve
     renderer.setRenderTarget(null)
     renderer.render(scene,camera)
   }
+  draw.loading=()=>performance.now()<refreshUntil
+  return draw
 }

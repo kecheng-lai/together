@@ -1,5 +1,43 @@
 同行 · 2027 / Image, code and font credits
 
+地球近景与成都 / Earth and Chengdu
+成都夜景为基于真实路径和遥感观测的艺术合成。道路亮度并非逐灯实测。
+The compact directory contains smaller versions of the same WebP mosaics.
+
+NASA EOSDIS GIBS, Blue Marble Shaded Relief (NASA Earth Observatory),
+VIIRS City Lights 2012 (NASA Earth Observatory / NOAA NGDC, Suomi NPP).
+EPSG:4326, 500m matrix, levels 4, 5, 7. Mosaicked, resampled, color graded.
+https://gibs.earthdata.nasa.gov/wmts/epsg4326/best/1.0.0/WMTSCapabilities.xml
+NASA imagery use guidelines (retain credits, no endorsement)
+https://www.nasa.gov/nasa-brand-center/images-and-media/
+
+Contains modified Copernicus Sentinel data (2024, 2025).
+Sentinel-2 L2A TCI, COG overviews, 40 m samples. Tiles 48RUU, 48RUV,
+48RVU, 48RVV, S2B 2024-03-29 and S2C 2025-03-26, via Element 84 Earth Search.
+Reprojected from UTM 48N, mosaicked, graded and shaded.
+https://registry.opendata.aws/sentinel-2-l2a-cogs/
+Copernicus free and open access. Keep the modified data notice on redistribution.
+https://dataspace.copernicus.eu/terms-and-conditions
+
+Copernicus DEM GLO-30 (N30/N31 E103/E104), resampled for shaded relief.
+Produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus
+Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European
+Union and ESA; all rights reserved.
+https://copernicus-dem-30m.s3.amazonaws.com/readme.html
+Retain the above credit under the Copernicus DEM licence.
+https://spacedata.copernicus.eu/collections/copernicus-digital-elevation-model
+
+Road geometry © OpenStreetMap contributors, via Overpass API, 2026-12-29.
+https://www.openstreetmap.org/copyright
+Open Database License 1.0 https://opendatacommons.org/licenses/odbl/1-0/
+The rendered night image is a Produced Work. Credit OpenStreetMap when
+displaying or redistributing it. No vector database is distributed.
+Main ways (motorway, trunk, primary, secondary) in 30.04,103.30,31.30,104.82
+and local ways (tertiary, residential, unclassified) in 30.42,103.80,30.90,104.34
+were rasterized directly and combined with VIIRS and Sentinel-2 in image space.
+
+远景 / Overview
+
 NASA Earth Observatory / Blue Marble Next Generation, Dec 2004 (resized and encoded)
 https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography/
 Black Marble 2016, NASA Earth Observatory / Joshua Stevens, Suomi NPP VIIRS

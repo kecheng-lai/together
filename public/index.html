@@ -33,10 +33,15 @@
 </section>
 <div id="flight" inert aria-hidden="true">
 <div id="space">
-  <canvas id="stars"></canvas><canvas id="track"></canvas>
+  <canvas id="stars"></canvas><div id="system"><canvas id="track"></canvas>
   <div id="sun"><canvas id="star" aria-label="太阳"></canvas><button id="about" aria-label="关于同行、操作与素材出处"></button></div>
+  </div>
   <div id="planet"><canvas id="earth" aria-label="地球"></canvas></div>
+  <button id="approach" aria-label="靠近地球"></button>
+  <button id="pin" hidden aria-label="成都"><span>成都</span></button>
 </div>
+<div id="city" hidden>中国 · 成都<small>30.67° N　104.06° E</small></div>
+<button id="back" hidden aria-label="返回上一级视角"><svg viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button>
 <main>
   <h1 id="heading">距离 <span>2027</span> 年还有</h1>
   <button id="letter" hidden><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="1.5"/><path d="m3 6 9 7 9-7"/></svg>拆开新年信笺</button>

@@ -92,3 +92,31 @@ article{font:15px/2 system-ui;white-space:pre-wrap;color:#c8cbd0;overflow-wrap:a
 }
 
 @media(min-aspect-ratio:4/5) and (min-height:601px){#alert{top:76.6%}}
+
+#system{position:absolute;inset:0;transform-origin:0 0}
+#approach,#pin{position:absolute;aspect-ratio:1;transform:translate(-50%,-50%);pointer-events:auto;border-radius:50%}
+#pin{width:44px;touch-action:none}
+#pin::before{content:"";width:5px;height:5px;border-radius:50%;background:#fff5dc;box-shadow:0 0 3px 1px #ffdfac,0 0 11px 4px #ffb458a8,0 0 22px 7px #ffb95c52;animation:pulse 3.7s ease-in-out infinite alternate}
+@keyframes pulse{from{opacity:.63;transform:scale(.82)}to{opacity:1;transform:scale(1.12)}}
+#pin span{position:absolute;bottom:85%;white-space:nowrap;font:15px var(--serif);letter-spacing:.18em;color:#fff6e1;text-shadow:0 1px 5px black,0 0 10px #000;opacity:0;transition:opacity .25s}
+#pin:is(:hover,:focus-visible,:active,.touch) span{opacity:1}
+#back{position:absolute;left:max(12px,3vw);top:max(2vh,env(safe-area-inset-top));width:44px;height:44px;opacity:.8;filter:drop-shadow(0 1px 4px #000)}
+#city{pointer-events:none;position:absolute;top:10%;width:100%;text-align:center;color:#fff4df;font:300 clamp(19px,2.8vh,31px) var(--serif);letter-spacing:.32em;text-shadow:0 2px 9px #000}
+#city small{display:block;font:300 clamp(10px,1.35vh,14px) Inter;margin-top:10px;letter-spacing:.16em}
+#flight.near{cursor:grab}
+#flight.near:active{cursor:grabbing}
+#flight.near main{top:3.4%;flex-direction:row;justify-content:center;gap:1em;text-shadow:0 1px 8px #000;--digits:clamp(14px,2.5vh,23px)}
+.near #count,.near #letter{margin:0}
+.near h1{font-size:clamp(11px,1.42vh,15px)}
+.near :is(#distance,.units){display:none}
+#flight.near footer{bottom:max(.6%,env(safe-area-inset-bottom));width:min(94vw,690px);text-shadow:0 1px 6px #000}
+.near #ruler{height:clamp(37px,5.5vh,67px)}
+.near label{font-size:clamp(15px,2vh,21px);min-height:28px}
+.near #home{font-size:14px}
+#space::after{content:"";position:absolute;inset:0;opacity:var(--veil,0);background:linear-gradient(#02060dd9,transparent 28%,transparent 68%,#02060dea),radial-gradient(ellipse at center,transparent 42%,#01050c73)}
+.local main h1,.local main #count{visibility:hidden}
+.local main:has(#letter:not([hidden])){justify-content:flex-end;padding-right:1em}
+.local #letter{font-size:13px}
+.local #alert{top:79%}
+@media(max-width:520px){.near :is(h1,#count){font-size:12px}.near #back{top:1.8%;left:5px}}
+@media(prefers-reduced-motion:reduce){#pin::before{animation:none}}

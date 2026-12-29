@@ -1,4 +1,5 @@
 import {sunlight,starBeams,solarWeather,solarClock} from './sunlight.mjs'
+import {city,ease,framing,projectPoint,spin,wrap} from './camera.mjs'
 const tau=2*Math.PI,au=149597870.7
 const $=id=>document.getElementById(id)
 const tilt=19*Math.PI/180,co=Math.cos(tilt),si=Math.sin(tilt)
@@ -24,13 +25,14 @@ function stars(){
   }
 }
 
-export function scene(orbit,met){
+export function scene(orbit,met,lens){
+  const system=$('system'),pin=$('pin'),approach=$('approach')
   const sun=$('sun'),planet=$('planet'),starCanvas=$('star'),earth=$('earth')
   const beams=starBeams(sun),weather=solarWeather()
   const ref=orbit.at(Date.UTC(2026,11,29,12))
-  const view=Math.atan2(ref.y,ref.x)+.555
-  const ca=Math.cos(view),sa=Math.sin(view)
-  let cx,cy,rx,ry,size,drawStar,drawGlobe
+  const orientation=Math.atan2(ref.y,ref.x)+.555
+  const ca=Math.cos(orientation),sa=Math.sin(orientation)
+  let cx,cy,rx,ry,size,drawStar,drawGlobe,w,h,epoch,revision
   let prev=0,previousT,prevEarth=0,lag=0
   // The camera is fixed in J2000. Only rotate and flatten the projection.
   function project({x,y}){
@@ -58,7 +60,7 @@ export function scene(orbit,met){
   }
   function setup(){
     stars()
-    const w=$('space').clientWidth,h=$('space').clientHeight
+    w=$('space').clientWidth;h=$('space').clientHeight
     const portrait=w/h<.8
     size=Math.min(.965*w,.878*h)
     cx=.5*w;cy=portrait?h*.486:h*.518
@@ -75,7 +77,12 @@ export function scene(orbit,met){
   addEventListener('resize',setup)
   document.fonts.ready.then(setup)
   function staticSun(){drawStar=null;starCanvas.classList.add('flat');beams.draw(0,0)}
-  function staticEarth(){drawGlobe=null;earth.classList.add('flat')}
+  function staticEarth(){
+    drawGlobe=null;earth.classList.add('flat')
+    lens.limit=lens.available=0
+    approach.disabled=true
+    pin.hidden=true
+  }
   import('./star.mjs').then(m=>m.star(starCanvas,staticSun)).then(fn=>{drawStar=fn}).catch(staticSun)
   import('./globe.mjs').then(m=>m.globe(earth,staticEarth)).then(fn=>{drawGlobe=fn}).catch(staticEarth)
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -86,13 +93,32 @@ export function scene(orbit,met){
     const [x,y]=project(p),dx=cx-x,dy=y-cy,d=Math.hypot(dx,dy)
     const seconds=clock(t,ms,dragging)
     const moving=previousT===undefined||Math.abs(t-previousT)>10000
-    if(moving){
+    const changed=moving||revision!==lens.revision
+    const {z}=lens,follow=ease(z),aim=ease((z-1)/.32)
+    epoch??=t
+    const far=122-spin(t-epoch)
+    const near=far+wrap(lens.longitude-far)*follow
+    const view={lon:near+wrap(city.lon-near)*aim,lat:40+(lens.lat-40)*follow}
+    view.lat+=(city.lat-view.lat)*aim
+    const diameter=framing(w,h,z,size*.145)
+    const px=x+(w/2-x)*follow,py=y+(h/2-y)*follow
+    const width=z>1?w:diameter/.9,height=z>1?h:width
+    if(changed){
+      revision=lens.revision
       previousT=t
-      planet.style.left=x.toFixed(3)+'px';planet.style.top=y.toFixed(3)+'px'
+      Object.assign(planet.style,{left:px+'px',top:py+'px',width:width+'px',height:height+'px'})
+      if(!approach.hidden)Object.assign(approach.style,{left:px+'px',top:py+'px',width:diameter+'px'})
+      const k=Math.min(diameter/(size*.145),7)
+      system.style.transform=z?'matrix('+[k,0,0,k,px-k*x,py-k*y]+')':''
+      system.style.opacity=1-ease((z-.43)/.50)
+      const dot=projectPoint(city,view)
+      pin.hidden=z<.75||z>1.22||dot.z<.055||!drawGlobe
+      if(!pin.hidden)Object.assign(pin.style,{left:px+dot.x*diameter/2+'px',top:py-dot.y*diameter/2+'px',
+        opacity:ease((z-.75)/.2)*(1-ease((z-1)/.22))*ease((dot.z-.055)/.12)})
     }
     if(earth.classList.contains('flat'))earth.style.transform='rotate('+(Math.atan2(-dy,dx)*180/Math.PI+147)+'deg)'
     // A seek must update both bodies in this frame, even with motion reduced.
-    if(!prev||moving||(!reduced&&ms-prev>=step-1)){
+    if(z<.94&&(!prev||changed||(!reduced&&ms-prev>=step-1))){
       if(ms-prev>85&&ms-prev<1000){if(++lag>15)step=83}else lag=Math.max(0,lag-1)
       if(drawStar)try{
         const event=weather(seconds)
@@ -101,8 +127,9 @@ export function scene(orbit,met){
       }catch{staticSun()}
       if(drawStar)prev=ms
     }
-    if(drawGlobe&&(!prevEarth||moving||(!reduced&&ms-prevEarth>=Math.max(67,step)))){
-      try{drawGlobe(t,dx/d,dy/d,p,seconds)}catch{staticEarth()}
+    const cadence=z>1.7?250:Math.max(67,step)
+    if(drawGlobe&&(!prevEarth||changed||drawGlobe.loading()||(!reduced&&ms-prevEarth>=cadence))){
+      try{drawGlobe(t,dx/d,dy/d,p,seconds,{lens,view,width,height,diameter,ms})}catch(error){console.error(error);staticEarth()}
       prevEarth=ms
     }
   }
