@@ -46,27 +46,34 @@ test('成都立体建筑和车流数据可解析，三角形索引和分类有�
   assert.equal(roads.length,1261)
   assert.ok(roads.every(r=>r.length>0&&r.rank>=4&&r.pts.at(-1).s===r.length))
 })
-test('片头顺序、点击跳过和减少动态效果',async t=>{
-  t.mock.timers.enable({apis:['setTimeout']})
-  const cards=Array.from({length:3},()=>({style:{setProperty(){}},querySelector:()=>({decode:async()=>{}})}))
-  const els={arrival:{dataset:{}},credits:{children:cards},who:{},anonymous:{}}
-  globalThis.document={getElementById:id=>els[id]}
-  t.after(()=>{delete globalThis.document;delete globalThis.matchMedia})
+test('片头五幕按可见帧推进，轻触只翻一幕，独立跳过，后台和长帧不跳页',t=>{
+  const cards=Array.from({length:5},(_,i)=>({style:{},textContent:String(i)}))
+  const els={arrival:{dataset:{}},credits:{children:cards,setAttribute(){},querySelector:()=>({})},
+    skipCredits:{},who:{},anonymous:{}}
+  let frame,ms=0,pause
+  globalThis.document={getElementById:id=>els[id],addEventListener:(_,fn)=>pause=fn,removeEventListener(){}}
+  globalThis.requestAnimationFrame=fn=>frame=fn
+  globalThis.cancelAnimationFrame=()=>frame=null
+  t.after(()=>{for(const key of ['document','matchMedia','requestAnimationFrame','cancelAnimationFrame'])delete globalThis[key]})
+  function advance(n){for(let j=0;j<n&&frame;j++)frame(ms+=100)}
   for(const reduced of [false,true]){
     globalThis.matchMedia=()=>({matches:reduced})
-    for(let skip=0;skip<=3;skip++){
-      els.arrival.dataset.phase='credit';els.credits.hidden=false;els.who.hidden=true
+    for(const mode of ['auto','tap','skip']){
+      els.arrival.dataset.phase='credit';els.credits.hidden=els.skipCredits.hidden=false;els.who.hidden=true
       arrival(()=>{},()=>{})
-      await new Promise(resolve=>setImmediate(resolve))
-      const times=reduced?[1800,1400,1100]:[3100,2050,1650]
-      for(let i=0;i<3;i++){
-        assert.deepEqual(cards.map(c=>!c.hidden),[0,1,2].map(j=>i===j))
-        if(i===skip){els.credits.onclick();break}
-        t.mock.timers.tick(times[i])
+      for(let i=0;i<5;i++){
+        advance(8)
+        assert.equal(cards[i].style.opacity,1)
+        document.hidden=true;pause();advance(80)
+        document.hidden=false;pause();frame(ms+=10000);frame(ms+=8000)
+        assert.deepEqual(cards.map(c=>!c.hidden),cards.map((_,j)=>i===j))
+        if(mode==='skip'&&i===2){els.skipCredits.onclick();break}
+        if(mode==='tap')els.credits.onclick()
+        else for(let j=0;j<40&&frame&&!cards[i].hidden;j++)advance(1)
       }
-      assert.ok(els.credits.hidden&&!els.who.hidden)
-      t.mock.timers.tick(10000)
+      assert.ok(els.credits.hidden&&els.skipCredits.hidden&&!els.who.hidden)
       assert.equal(els.arrival.dataset.phase,'ask')
+      assert.equal(frame,null)
     }
   }
 })
