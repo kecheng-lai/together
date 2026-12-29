@@ -2,8 +2,8 @@
  * Default procedural photosphere.
  *
  * Physics it approximates (all per-fragment, so detail resolves on zoom):
- * - Granulation: evolving 3-D Worley cells at true scale (~1,400 km spacing,
- *   ~500 cells per solar radius) with dark intergranular lanes; contrast fades
+ * - Granulation: evolving 3-D Worley cells enlarged for the current viewport
+ *   with dark intergranular lanes. Contrast fades
  *   out once a granule is smaller than a pixel instead of aliasing.
  * - Meso/supergranulation: low-amplitude simplex modulation so the unresolved
  *   disc keeps some texture.
@@ -13,13 +13,15 @@
  *   which also reddens the limb.
  * - Rotation in the Carrington frame; spots drift differentially (cycle.ts).
  *
- * Granule evolution runs on wall-clock time (illustrative; real lifetimes are
- * ~10 min). Everything else follows simulated time.
+ * Surface convection, corona and eruptions share the seekable solar clock.
+ * The magnetic field rotates with the photosphere at the selected date.
  */
 
 import {
 	AdditiveBlending,
 	Color,
+	Matrix3,
+	Matrix4,
 	PlaneGeometry,
 	Vector3,
 	Group,
@@ -137,7 +139,6 @@ float vnoise(vec2 p) {
 // Photosphere: the real SDO/AIA 304 image mapped onto the visible hemisphere.
 // Source disc: centre (0.5, 0.5), radius 0.405; everything sampled here stays
 // well inside that radius, so the caption at the bottom is never read.
-// Rotation keeps a near-white hot core and a pale-gold, near-white limb.
 // ---------------------------------------------------------------------------
 float sdoSample(float ang, float k, float t, float px) {
   vec2 q = vec2(cos(ang), sin(ang)) * k;
@@ -227,7 +228,12 @@ void main() {
 	vec3 n = normalize(vBody);
 
 	// ── Granulation ─────────────────────────────────────────────
-	vec3 gp = n * uGranFreq;
+	// Tangential flow twists neighbouring cells in opposite directions.
+	vec3 turbulence = vec3(snoise(n*3.7 + uTime*.29),
+	                       snoise(n*3.7 - uTime*.36 + 17.),
+	                       snoise(n*4.8 + uTime*.23 + 34.));
+	vec3 plasma = normalize(n + .078 * cross(n, turbulence));
+	vec3 gp = plasma * uGranFreq;
 	float footprint = length(fwidth(gp));
 	float resolved = 1.0 - smoothstep(0.25, 0.9, footprint);
 	float gran = 0.95;
@@ -235,7 +241,7 @@ void main() {
 	if (resolved > 0.0) {
 		// Domain warp makes granules irregular rather than Voronoi-polygonal
 		vec3 warp = vec3(snoise(gp * 0.35), snoise(gp * 0.35 + 17.0), snoise(gp * 0.35 + 31.0)) * 0.35;
-		vec3 w = worley(gp + warp, uTime);
+		vec3 w = worley(gp + warp, uTime * 1.75);
 		// Narrow dark intergranular lanes; bright, domed granule centres with
 		// cell-to-cell brightness spread (~±8%)
 		float lanes = smoothstep(0.0, 0.14, w.y - w.x);
@@ -244,12 +250,17 @@ void main() {
 		gran = mix(0.95, cell, resolved);
 		lane = (1.0 - lanes) * resolved;
 	}
-	// Meso- and supergranulation: always resolved, low contrast
-	float meso = snoise(n * 60.0 + vec3(0.0, uTime * 0.01, 0.0)) * 0.025;
-	float sup = snoise(n * 11.0) * 0.02;
+	// Coarser rising plasma remains legible even on a 40 CSS pixel disc.
+	vec3 drift = vec3(0.21, -0.15, 0.08) * uTime;
+	float sup = snoise(plasma * 5.0 + drift);
+	float meso = snoise(plasma * 12.0 + sup * .78 - drift);
+	// Expanding hot cells cool back into the darker lanes.
+	float pulse = snoise(plasma * 7. + vec3(.32,-.7,.58)*uTime);
+	float rising = smoothstep(.12,.75,pulse + .28*meso);
 	vec3 viewN=normalize(vNormalView);
   float signal=sdoSample(atan(viewN.y,viewN.x),min(.999,length(viewN.xy)),uTime*4.0,0.);
-  float I=gran+meso+sup+.28*(signal-.36);
+	float I = mix(.93, gran, .46) + .155 * meso + .115 * sup + .34 * (signal - .36);
+	I += .19*rising + .058*pulse - .035;
 	// Chromospheric fibril network (the "furry" Hα texture): ridged, warped noise
 	vec3 fw = vec3(snoise(n * 7.0), snoise(n * 7.0 + 5.0), snoise(n * 7.0 + 9.0)) * 0.6;
 	float fib = pow(1.0 - abs(snoise(n * 95.0 + fw * 3.0)), 5.0);
@@ -258,7 +269,7 @@ void main() {
 
 	// ── Sunspots and faculae ────────────────────────────────────
 	// Intergranular lanes are cooler (~300 K) downflows: redder as well as darker
-	vec3 tint = mix(vec3(1.0), uLaneTint, lane);
+	vec3 tint = mix(vec3(1.0), uLaneTint, .42 * lane);
 	float facula = 0.0;
 	for (int i = 0; i < MAX_SPOTS; i++) {
 		if (i >= uSpotCount) break;
@@ -294,9 +305,14 @@ void main() {
 	// bright chromospheric rim seen in Hα images
 	float x = I * (0.8 + 0.2 * mu) + 0.55 * pow(1.0 - mu, 5.0);
 	vec3 halpha = ramp(x * uExposure);
-	// Seen from afar the Sun is white: the false colour gives way to white light
-	vec3 display=mix(white,halpha,uHalpha);
- display=mix(display,vec3(1.,.991,.979),.96*smoothstep(.45,.985,mu));
+	// Keep a luminous champagne rim and retain granulation in the highlights.
+	vec3 display = mix(white, halpha, uHalpha);
+	display = mix(display, vec3(1., .90, .64), .20);
+	// The hottest patches roll into ivory, with a gentler glow at disc centre.
+	float hot = smoothstep(.90, 1.2, I);
+	display = mix(display, vec3(1., .995, .94), .42 * hot + .48 * pow(mu, 3.));
+	float rim = 1.0 - smoothstep(.09, .41, mu);
+	display = mix(display, vec3(1., .98, .84), .97 * rim);
 
 	gl_FragColor = vec4(pow(display, vec3(2.2)), 1.0);
 	#include <colorspace_fragment>
@@ -322,7 +338,10 @@ const CORONA_FRAG = /* glsl */ `
 #include <logdepthbuf_pars_fragment>
 uniform float uTime;
 uniform float uDay;
+uniform mat3 uToBody;
 uniform float uLimbR;
+uniform vec3 uEruption; // 9-second phase (-1 at rest), position angle, exposure
+uniform vec4 uLoops; // two (angle, age) pairs
 float t,phase;
 vec2 orbit;
 float n(vec2 p){
@@ -385,10 +404,51 @@ vec2 distant(vec2 p){
 }
 
 uniform float uActivity;
-uniform float uHalpha;
-uniform float uFar;
 varying vec2 vP;
 ${NOISE}
+
+// A bundle of arches in local tangent/height coordinates. The feet stay
+// anchored while the crown opens, sheds a plume and drains down the legs.
+vec3 eruption(vec2 a, float h) {
+  float age=uEruption.x;
+  if(age<0. || h>1.95) return vec3(0.);
+  vec2 axis=vec2(cos(uEruption.y),sin(uEruption.y));
+  if(dot(a,axis)<.76) return vec3(0.);
+  float rise=smoothstep(.0,.53,age);
+  float split=smoothstep(.43,.70,age);
+  float drain=smoothstep(.58,.96,age);
+  float height=(.08+.69*rise)*(1.-.89*drain);
+  float x=dot(a,vec2(axis.y,-axis.x));
+  float u=(x-.21*h-.058*h*sin(5.*h-age*6.))/(.23+.095*rise);
+  float v=h/height;
+  float spread=smoothstep(0.,.17,age)*(1.-smoothstep(.69,1.,age));
+  float arc=0.,aura=0.;
+  for(int j=0;j<4;j++){
+    float i=float(j);
+    vec2 p=vec2(u*(1.+i*.095)+.026*i, v*(1.+i*.135));
+    float s=atan(p.y+.0001,p.x);
+    float path=length(p)-1.+.07*sin(4.*s+age*8.+i)+.023*sin(11.*s-age*13.);
+    float along=s*4.+i*7.-age*15.;
+    path+=.048*fb(vec2(along,path*6.));
+    float cut=smoothstep(.0,.21,abs(u+.09*i-.12)+.21-.84*smoothstep(.41+.035*i,.71,age));
+    float threads=.56+.44*n(vec2(along*1.9,path*68.));
+    float strand=exp(-sq(path/.041))*threads*threads;
+    float rain=.52+.48*n(vec2(12.*u,16.*h+age*48.));
+    arc+=cut*strand*mix(1.,rain,.4+.6*drain);
+    aura+=cut*exp(-sq(path/.13))*threads;
+  }
+  float loop=spread*(.84*arc+.18*aura);
+  // Detached crown expands and fades as the two lower legs retract.
+  float front=.69+1.98*(age-.46);
+  float curl=h-front+.31*u*u+.063*fb(vec2(4.*u,h*7.-age*12.));
+  float cloud=exp(-sq(curl/(.10+.28*split))-sq(u/.88));
+  float gas=.54+.39*fb(vec2(u*4.,curl*12.));
+  float plume=cloud*max(gas,0.)*split*(1.-smoothstep(.63,.99,age))*(1.-smoothstep(1.58,1.95,h));
+  float foot=exp(-sq((abs(u)-1.)/.25)-h*8.)*spread;
+  return vec3(1.,.52,.16)*(loop+.78*plume+.56*foot)
+       + vec3(1.,.88,.60)*uEruption.z*(.34*loop+.19*plume);
+}
+
 void main() {
 	#include <logdepthbuf_fragment>
 	float r = length(vP);
@@ -396,22 +456,34 @@ void main() {
 	if (h < -0.01) discard;
 	h = max(h, 0.0);
 	vec2 a = vP / r;
-	vec3 ad = vec3(a, 0.0);
-  float warp=0.038*snoise(vec3(a*4.0,h*.8-uTime*.036))+.012*snoise(vec3(a*16.,h*1.5-uTime*.065));
-  ad.xy+=vec2(-a.y,a.x)*warp*(.12+h*.64);
-  float stream=smoothstep(.05,.85,.45+.35*snoise(vec3(ad.xy*4.,2.47))+.27*snoise(vec3(ad.xy*12.,2.9)));
-  float filament= .55+.28*snoise(vec3(ad.xy*46.,h*2.8-uTime*.12))+.26*snoise(vec3(ad.xy*93.,h*5.-uTime*.06));
+  // Sample the same tilted, rotating sphere as the photosphere. Compress
+  // depth for the finest strands to keep rapid seeks from strobing.
+  vec3 body = uToBody * vec3(a,0.);
+  if(r>=float(${CORONA_EXTENT})) discard;
+  // Advect strands out along curved field lines. Neighbouring streams
+  // have independent launch speeds, with cooler material falling inward.
+  float field=snoise(body*3.1+vec3(0.,0.,uTime*.106));
+  float speed=.43+.15*field;
+  float bend=.11*field+.054*snoise(body*6.+vec3(0.,0.,h*1.35-uTime*.32));
+  vec2 dir=normalize(a+vec2(-a.y,a.x)*bend*h);
+  vec3 ad=uToBody*vec3(dir,0.);
+  float stream=smoothstep(-.52,.61,snoise(ad*5.+vec3(0.,0.,h*1.9-uTime*.62)));
+  float front=snoise(vec3(dir*14.,h*1.55/speed-uTime*1.32+field*1.7+ad.z*3.));
+  float fine=snoise(vec3(dir*47.,h*4.8-uTime*1.82+field+ad.z*5.));
+  float back=snoise(vec3(dir*29.,h*5.+uTime*1.46+ad.z*4.));
+  float filament=clamp(.53+.36*fine+.28*front+.12*back,0.,1.3);
   float loops=0.;
   if(h<.54){
     for(int j=0;j<2;j++){
       float i=float(j);
-      phase=fract(uTime*(.052+.013*i)+.7*i);
+      vec2 site=j==0?uLoops.xy:uLoops.zw;
+      phase=site.y;
       t=6.283185*phase;
       orbit=vec2(cos(t),sin(t));
-      float angle=.945+2.66*i+.033*sin(uTime*.09);
-      vec2 v=vec2(cos(angle),sin(angle));
+      vec2 v=vec2(cos(site.x),sin(site.x));
       if(dot(v,a)>.91){
-        float lift=.52+.17*sin(uTime*(.17+.05*i)+1.7*i)+.04*sin(uTime*.3);
+        float growth=smoothstep(0.,.39,phase)*(1.-smoothstep(.68,1.,phase));
+        float lift=.22+growth*(.41+.08*sin(t*1.5+i));
         vec2 pos=vec2(dot(vP,vec2(v.y,-v.x))/.50,(h+.025)/lift);
         vec2 rear=distant(pos*vec2(1.09,1.33)+vec2(.046,0));
         vec2 mid=arch(pos,0.,-.6);
@@ -424,32 +496,32 @@ void main() {
   }
 
 
-	// Warm halo hugging the limb
-	float halo = exp(-h / 0.105) * 0.88 + exp(-h / 0.6) * 0.42 + 0.1 / pow(1.0 + h * 2.5, 2.0);
+	// Warm light falls off quickly outside the white rim.
+	float halo = .68 * exp(-h / .078) + .28 * exp(-h / .47);
 	// Spicule fringe: a thin, jagged bright edge
-	float fringe = (1.0 - smoothstep(0.0, 0.025, h)) * (0.55 + 0.45 * snoise(vec3(ad.xy * 140.0, uTime * 0.4)));
+	float fringe = (1.0 - smoothstep(0.0, 0.025, h)) * (0.55 + 0.45 * snoise(vec3(dir * 140.0, uTime * 0.4 + ad.z*6.)));
 	// Prominences: a few sites around the limb, more and taller near solar maximum
-	float site = smoothstep(0.5 - 0.2 * uActivity, 0.85, snoise(vec3(ad.xy * 2.2, uDay * 0.03)));
-	float flame = snoise(vec3(ad.xy * 9.0, h * 6.0 - uTime * 0.05)) * 0.65 + snoise(vec3(ad.xy * 28.0, h * 16.0 + uTime * 0.08)) * 0.35;
+  float site = smoothstep(0.5 - 0.2 * uActivity, 0.85, snoise(ad*2.2+vec3(0.,0.,uDay * 0.03 + uTime * .12)));
+	float flame = snoise(ad*9.+vec3(0.,0.,h * 6.0 - uTime * 0.05)) * 0.65 + snoise(vec3(dir * 28.0, h * 16.0 + uTime * 0.08+ad.z*4.)) * 0.35;
 	float height = 0.06 + 0.1 * uActivity;
 	float prom = site * exp(-h / height) * smoothstep(0.0, 0.6, flame) * 3.5;
 	// Coronal streamers: faint radial rays falling off with height
-	float rays = pow(0.5 + 0.5 * snoise(vec3(ad.xy * 7.0, 1.7)), 3.0) * 0.6 + pow(0.5 + 0.5 * snoise(vec3(ad.xy * 34.0, 4.1)), 6.0) * 0.5;
+  float fan=snoise(vec3(a*34.,body.z*4.+h*.45-uTime*.22));
+	float rays = pow(0.5 + 0.5 * snoise(ad*7.), 3.0) * 0.6 + pow(0.5 + 0.5 * fan, 6.0) * 0.5;
 	float corona = rays * 0.8 / pow(1.0 + h * 1.6, 2.0);
 
 	float fade = 1.0 - smoothstep(float(${CORONA_EXTENT}) * 0.6, float(${CORONA_EXTENT}), r);
-	float ha = uHalpha * (1.0 - uFar);
-	vec3 orange = mix(vec3(1.0, 0.85, 0.65), vec3(1.0, 0.45, 0.1), ha);
-	vec3 col = orange * halo + vec3(1.0, 0.42, 0.1) * prom * ha + vec3(1.0, 0.7, 0.35) * fringe * 1.2 * ha
-		+ mix(vec3(0.85, 0.85, 0.9), vec3(0.95, 0.65, 0.4), ha) * corona;
-	vec3 tint=vec3(1.,.837,.69);
-  float light=(.72*halo+.61*corona+.02*fringe+.062*prom)*(.45+.87*filament)*(.46+stream*.60);
-  float wind=abs(dot(normalize(ad.xy),vec2(.847,.532)));
-  float belt=abs(dot(normalize(ad.xy),vec2(.884,-.467)));
-  light*=.66+.55*pow(max(belt,wind),12.);
-  light+=filament*(.1+.44*stream)*exp(-h*1.16)*(.23+.94*pow(wind,36.)+.38*pow(belt,45.));
-  light+=.22*exp(-h*9.)+.06*exp(-h*1.6);
-  gl_FragColor=vec4((tint*light+vec3(1.3,.86,.49)*loops)*fade,1.);
+	vec3 tint = mix(vec3(1., .92, .72), vec3(1., .61, .29), smoothstep(0., .38, h));
+	float light = halo * (.72 + .36 * filament) + .17 * fringe;
+	float jet = pow(max(0.,.53+.55*front),2.) * (.22+stream);
+	float rain = smoothstep(.24,.85,back)*(1.-stream)*exp(-h*2.);
+	light += (.25 * corona + .14 * exp(-h)) * (.32 + stream) * filament;
+	light += .49*exp(-h*1.34)*jet*(.32+filament) + .16*rain;
+	vec3 arcs = vec3(1., .61, .24) * (.72 * loops + .14 * prom);
+	vec3 radiation=tint*light+arcs+eruption(a,h);
+  // The directional part of the old static gold bloom follows the field.
+  radiation+=vec3(1.,.66,.34)*exp(-sq(r/2.04))*max(0.,.11+.13*fan+.09*front+.05*field);
+	gl_FragColor = vec4(radiation * fade * (1.+.15*uEruption.z), 1.);
 
 }
 `;
@@ -496,13 +568,14 @@ export const createProceduralSun                    = ({ radius, style = 'halpha
 	root.add(tilt);
 
 	const coronaUniforms = {
+		uToBody: { value: new Matrix3() },
+		uEruption: { value: new Vector3(-1,0,0) },
+		uLoops: { value: new Vector4(0,0,0,0) },
 		uRadius: { value: radius },
 		uTime: { value: 0 },
 		uDay: { value: 0 },
 		uLimbR: { value: 1 },
-		uActivity: { value: 0.5 },
-		uHalpha: uniforms.uHalpha,
-		uFar: uniforms.uFar
+		uActivity: { value: 0.5 }
 	};
 	const coronaMat = new ShaderMaterial({
 		uniforms: coronaUniforms,
@@ -519,15 +592,22 @@ export const createProceduralSun                    = ({ radius, style = 'halpha
 	root.add(corona);
 	const camPos = new Vector3();
 	const sunPos = new Vector3();
+	const rotation = new Matrix4();
 
 	let lastSpotYear = Number.NaN;
-	const update = ({ year, elapsed, camera, far = 0 }          ) => {
+	const update = ({ year, elapsed, camera, event, loops, far = 0 }) => {
 		uniforms.uFar.value = far;
 		mesh.rotation.y = spinAngle(CARRINGTON_PERIOD_HOURS, year);
-		uniforms.uTime.value = elapsed * 0.25;
+		uniforms.uTime.value = elapsed * 0.58;
+		coronaUniforms.uEruption.value.set(event?.phase??-1,event?.angle??0,event?.flash??0);
+		if(loops)coronaUniforms.uLoops.value.set(loops[0].angle,loops[0].phase,loops[1].angle,loops[1].phase);
 
 		// Face the camera; the host only translates the Sun, so world rotation is the camera's
 		corona.quaternion.copy(camera.quaternion);
+		mesh.updateWorldMatrix(true,false);
+		corona.updateWorldMatrix(true,false);
+		rotation.copy(mesh.matrixWorld).invert().multiply(corona.matrixWorld);
+		coronaUniforms.uToBody.value.setFromMatrix4(rotation);
 		camera.getWorldPosition(camPos);
 		root.getWorldPosition(sunPos);
 		const D = Math.max(camPos.distanceTo(sunPos), radius * 1.0001);

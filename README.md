@@ -55,6 +55,8 @@
 
 - [JPL DE440s](https://ssd.jpl.nasa.gov/ftp/eph/planets/bsp/de440s.bsp) 和 [Skyfield](https://rhodesmill.org/skyfield/) 生成 public/orbit.bin。2000 至 2030 年每 6 小时取一次地心相对太阳中心的 J2000 黄道坐标和累计弧长。用连续 TDB 间隔对速率作梯形积分，浏览器使用三次插值。运动路径为近似的一圈轨迹投影，天体放大，光照、姿态、日冕和历史云层为示意。复算需要 Python、numpy、skyfield 和本地星历文件，执行 python tools/ephemeris.py /path/to/de440s.bsp。
 - [NASA Blue Marble Next Generation](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography/) 2004 年 12 月，NASA Earth Observatory。夜景使用 [NASA Black Marble 2016](https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/)，NASA Earth Observatory / Joshua Stevens，Suomi NPP VIIRS 数据。
-- 太阳为 [SDO/AIA 304 Å](https://sdo.gsfc.nasa.gov/data/) 2026-12-29 11:58 UT 快照，经浏览器调色。Courtesy of NASA/SDO and the AIA, EVE, and HMI science teams.
+- 太阳以 [SDO/AIA 304 Å](https://sdo.gsfc.nasa.gov/data/) 2026-12-29 11:58 UT 快照为纹理基础。Courtesy of NASA/SDO and the AIA, EVE, and HMI science teams.
+- WebGL 模拟光球翻涌、日冕流动和日珥喷发。拖动时间尺时，每天对应 3 秒动画，可来回查看，停下后继续播放。喷发位置和时刻在每次打开页面时随机生成，属于视觉模拟。大型日珥间隔 15 至 45 秒，每次持续约 9 秒，避开前两次喷发方位。峰值时曝光短暂增强，镜头星芒保持 ±28°。系统启用减少动态效果时停止自主播放。
+- 地球以两倍宽高渲染后缩小，平滑轮廓和夜间灯光。大气亮面始终朝向太阳，蓝色边缘随地球自转和云层变化。
 - 云层来自 [Solar System Scope](https://www.solarsystemscope.com/textures/)，按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 缩放、灰度化、转 WebP 并进行实时光照。
 - [Three.js r180](https://github.com/mrdoob/three.js/tree/r180)、[Photosphere](https://github.com/thijs-hakkenberg/photosphere)、[glsl-studies](https://github.com/gokayfem/glsl-studies) 及着色器来源和字体许可见 [public/credits.txt](public/credits.txt)。请随分发保留署名和许可。

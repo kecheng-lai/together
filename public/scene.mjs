@@ -1,6 +1,8 @@
+import {sunlight,starBeams,solarWeather,solarClock} from './sunlight.mjs'
 const tau=2*Math.PI,au=149597870.7
 const $=id=>document.getElementById(id)
 const tilt=19*Math.PI/180,co=Math.cos(tilt),si=Math.sin(tilt)
+const sunDiameter=.10 // fraction of the composition, independent of planet size
 
 function plane(canvas){
   const dpr=Math.min(devicePixelRatio,2.5)
@@ -24,10 +26,12 @@ function stars(){
 
 export function scene(orbit,met){
   const sun=$('sun'),planet=$('planet'),starCanvas=$('star'),earth=$('earth')
+  const beams=starBeams(sun),weather=solarWeather()
   const ref=orbit.at(Date.UTC(2026,11,29,12))
   const view=Math.atan2(ref.y,ref.x)+.555
   const ca=Math.cos(view),sa=Math.sin(view)
-  let cx,cy,rx,ry,drawStar,drawGlobe
+  let cx,cy,rx,ry,size,drawStar,drawGlobe
+  let prev=0,previousT,prevEarth=0,lag=0
   // The camera is fixed in J2000. Only rotate and flatten the projection.
   function project({x,y}){
     const X=rx*(x*ca+y*sa)/au,Y=ry*(x*sa-y*ca)/au
@@ -46,6 +50,7 @@ export function scene(orbit,met){
       c.lineTo(...project(p))
     }
     c.closePath();c.stroke()
+    sunlight(c,cx,cy,size*sunDiameter/2)
     if(met){
       const [x,y]=project(orbit.at(met))
       c.fillStyle='#ffdfac';c.beginPath();c.arc(x,y,2.5,0,tau);c.fill()
@@ -55,39 +60,50 @@ export function scene(orbit,met){
     stars()
     const w=$('space').clientWidth,h=$('space').clientHeight
     const portrait=w/h<.8
-    const size=Math.min(.965*w,.878*h)
+    size=Math.min(.965*w,.878*h)
     cx=.5*w;cy=portrait?h*.486:h*.518
     rx=size*.46;ry=rx*.40
-    sun.style.cssText='left:'+cx+'px;top:'+cy+'px;width:'+(size*.165*4)+'px'
+    sun.style.cssText='left:'+cx+'px;top:'+cy+'px;width:'+(size*sunDiameter*4)+'px'
+    beams.resize(cx,cy,size*sunDiameter/2)
     planet.style.width=size*.145/.9+'px'
+    // A paused date still needs a new projection and fresh canvas sizes.
+    previousT=undefined
+    prev=prevEarth=0
     orbitPath()
   }
   setup()
   addEventListener('resize',setup)
   document.fonts.ready.then(setup)
-  function staticSun(){drawStar=null;starCanvas.classList.add('flat')}
+  function staticSun(){drawStar=null;starCanvas.classList.add('flat');beams.draw(0,0)}
   function staticEarth(){drawGlobe=null;earth.classList.add('flat')}
   import('./star.mjs').then(m=>m.star(starCanvas,staticSun)).then(fn=>{drawStar=fn}).catch(staticSun)
   import('./globe.mjs').then(m=>m.globe(earth,staticEarth)).then(fn=>{drawGlobe=fn}).catch(staticEarth)
-  let prev=0,previousT,prevEarth=0,lag=0
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+  const clock=solarClock(reduced)
   let step=matchMedia('(pointer:coarse)').matches?1000/20:1000/24
-  return (t,p,meeting,ms)=>{
+  return (t,p,meeting,ms,dragging=false)=>{
     if(meeting!==met){met=meeting;orbitPath()}
     const [x,y]=project(p),dx=cx-x,dy=y-cy,d=Math.hypot(dx,dy)
-    if(!previousT||Math.abs(previousT-t)>30||!planet.style.left){
+    const seconds=clock(t,ms,dragging)
+    const moving=previousT===undefined||Math.abs(t-previousT)>10000
+    if(moving){
+      previousT=t
       planet.style.left=x.toFixed(3)+'px';planet.style.top=y.toFixed(3)+'px'
     }
     if(earth.classList.contains('flat'))earth.style.transform='rotate('+(Math.atan2(-dy,dx)*180/Math.PI+147)+'deg)'
-    const moving=Math.abs(t-previousT)>10000
-    if(!prev||(!reduced&&ms-prev>=step-1)){
+    // A seek must update both bodies in this frame, even with motion reduced.
+    if(!prev||moving||(!reduced&&ms-prev>=step-1)){
       if(ms-prev>85&&ms-prev<1000){if(++lag>15)step=83}else lag=Math.max(0,lag-1)
-      if(drawStar)try{drawStar(ms/1000,t)}catch{staticSun()}
+      if(drawStar)try{
+        const event=weather(seconds)
+        drawStar(seconds,t,event)
+        beams.draw(seconds,event.flash)
+      }catch{staticSun()}
       if(drawStar)prev=ms
     }
     if(drawGlobe&&(!prevEarth||moving||(!reduced&&ms-prevEarth>=Math.max(67,step)))){
-      try{drawGlobe(t,dx/d,dy/d,p,ms/1000)}catch{staticEarth()}
-      prevEarth=ms;previousT=t
+      try{drawGlobe(t,dx/d,dy/d,p,seconds)}catch{staticEarth()}
+      prevEarth=ms
     }
   }
 }

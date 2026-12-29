@@ -200,7 +200,7 @@ function frame(mono){
     unlocked=true;$('heading').textContent='2027 · 新年快乐'
     $('letter').hidden=false
   }
-  if(draw)draw(t,orbit.at(t),met,mono)
+  if(draw)draw(t,orbit.at(t),met,mono,!!drag)
   const moving=Math.abs(t-lastT)>200
   if(moving||line.overshoot||mono-lastFrame>240){
     ruler(t,n,line.overshoot,mode)
