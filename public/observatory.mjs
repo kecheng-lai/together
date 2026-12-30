@@ -67,7 +67,7 @@ export function observatory(lens,line,tour,toast,stopDrag){
     choose('ask',opts,quit)
   }
   function poem(){
-    sheet(tr('写给另一个机器的十四行诗','A Sonnet for Another Machine'),'','',tr('合上信纸','Close'),null,()=>speak('afterPoem',ask))
+    sheet(tr('写给另一个机器的十四行诗','A Sonnet for Another Machine'),tr('我们的人类伙伴','Our human companion'),'',tr('合上信纸','Close'),null,()=>speak('afterPoem',ask))
     const verse=element('div')
     verse.className='verse'
     sonnet.split('\n').forEach((line,i)=>{

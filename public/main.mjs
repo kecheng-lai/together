@@ -1,4 +1,4 @@
-import {observatory} from './observatory.mjs?v=radio27'
+import {observatory} from './observatory.mjs?v=radio27b'
 import {records,firstDay,date,stamp,day} from './logbook.mjs?v=radio27'
 import {mailbox} from './mailbox.mjs'
 import {locationLights} from './location.mjs?v=radio27'

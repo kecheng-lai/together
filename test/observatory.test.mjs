@@ -71,6 +71,7 @@ test('first connection waits, all five questions reveal a readable sonnet, then 
   advance()
   choose('read')
   assert.ok($('paper').open)
+  assert.equal($('paperNote').textContent,'我们的人类伙伴')
   assert.equal(sonnet.split('\n').filter(Boolean).length,14)
   $('paperCancel').onclick()
   advance()
