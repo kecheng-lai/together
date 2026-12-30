@@ -6,7 +6,7 @@ async function start(){
  await Promise.all(motionAssets.map(async key=>{
   const img=new Image();
   img.decoding='async';
-  img.src='motion-v4/'+key+'.webp';
+  img.src=key.includes('-')?'motion-v5/heads/'+key+'.png':'motion-v4/'+key+'.webp';
   await img.decode();
   images[key]=img
  }));
@@ -16,6 +16,8 @@ async function start(){
   return result
  }
  await boot({wall:images.wall},[layers('chat'),layers('work')]);
+ // MoonActor has cached the cropped plates. Only the wall is still needed.
+ for(const key of motionAssets)if(key!=='wall')delete images[key];
  $('load').hidden=true;
  const tabs=[...document.querySelectorAll('[data-at]')];
  let t=0,playing=false,last=null,rate=1,dragId=null,gesture='';

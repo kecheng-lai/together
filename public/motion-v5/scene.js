@@ -3,11 +3,7 @@ async function boot(room,sprites){
  const actors=[];
  // Split the pin from the blazer without modifying the original first-contact cast.
  for(const [i,base] of [ChatModel,WorkModel].entries()){
-  sprites[i].hair=Portrait.hair(sprites[i].hair,i);
-  const model={...base,portrait:{...base.portrait,drawExpression:(ctx,p)=>Portrait.expression(ctx,p,i)},features:[270,279,540,445],plates:{...base.plates,hair:{...base.plates.hair,box:[30,0,1020,850]},
-   pin:{names:['badge'],box:[691,990,145,158]},
-   body:{...base.plates.body,names:['uniform']}
-  }};
+  const model=withStageUniform(base);
   actors.push(await MoonActor.create(model,{costume:Atelier,sprites:sprites[i],procedural:true}))
  }
  const A=MoonArms,{smooth:S,track:T}=MoonActor,PI=Math.PI;
@@ -160,7 +156,7 @@ async function boot(room,sprites){
   c.fillStyle=grad;c.fillRect(0,1222,900,378);
   txt('同行',53,96,53,ink,serif,'left');
   txt('月 球 观 测 站',208,89,25,copper,sans,'left');
-  txt('MOTION    05',849,87,28,copper,'Georgia,serif','right');
+  txt('MOTION  05.1',849,87,28,copper,'Georgia,serif','right');
   box(53,131,794,2,1,'#925b4142');
   if(t>=9.35){
    txt('12.31   /   18:00',450,241,57,ink,'Georgia,serif');

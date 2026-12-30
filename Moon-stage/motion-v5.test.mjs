@@ -16,8 +16,28 @@ test('v5 uses shared v4 assets, no inline code on production or external request
  for(const [,path] of scripts)new vm.Script(await read(path),{filename:path});
  const standalone=await offline();
  assert.doesNotMatch(standalone,/<script src|src=['"]motion-v|href=['"]motion-v/);
- assert.equal(standalone.match(/data:image\/webp;base64,UklGR/g).length,12);
+ assert.equal(standalone.match(/data:image\/webp;base64,UklGR/g).length,4);
+ assert.equal(standalone.match(/data:image\/png;base64,iVBOR/g).length,8);
  assert.equal(standalone.match(/<script>/g).length,scripts.length)
+});
+
+test('5.1 reuses the first-contact heads, expressions, and plate bounds verbatim',async()=>{
+ const stage=await sampleStage();
+ const layers={back:'01',face:'03',hair:'05',glasses:'07',star:'08'};
+ for(const role of ['Chat','Work']){
+  const base=vm.runInContext(role+'Model',stage);
+  const dressed=stage.withStageUniform(base);
+  for(const key of ['portrait','features','eyes','neck','hair','expressions'])
+   assert.equal(dressed[key],base[key]);
+  for(const key of ['face','back','hair','accessory'])
+   assert.equal(dressed.plates[key],base.plates[key]);
+  for(const [key,no] of Object.entries(layers)){
+   if(role==='Work'&&(key==='glasses'||key==='star'))continue;
+   const original=await readFile(new URL('../Moon-'+role+'/layers/'+no+'-'+key+'.png',root));
+   const published=await readFile(new URL('motion-v5/heads/'+role.toLowerCase()+'-'+key+'.png',root));
+   assert.ok(original.equals(published),role+' '+key+' must match first-contact')
+  }
+ }
 });
 
 test('420 frames across three shots retain rigid arm lengths and continuous digits',async()=>{

@@ -7,7 +7,7 @@ import {resolve} from 'node:path';
 const root=new URL('../public/',import.meta.url);
 const read=file=>readFile(new URL(file,root),'utf8');
 const page=await read('motion-v5.html');
-export const scripts=[...page.matchAll(/<script src="(motion-v[45]\/[\w.-]+)"><\/script>/g)];
+export const scripts=[...page.matchAll(/<script src="(motion-v[45]\/[\w.-]+)(?:\?v=\d+)?"><\/script>/g)];
 const out=new URL('output/',import.meta.url);
 
 export async function offline(){
@@ -18,17 +18,18 @@ export async function offline(){
    const data={};
    const names=code.match(/const motionAssets=\[([^\]]+)\]/)[1].matchAll(/'([\w-]+)'/g);
    for(const [,key] of names){
-    const bytes=await readFile(new URL('motion-v4/'+key+'.webp',root));
-    data[key]='data:image/webp;base64,'+bytes.toString('base64')
+    const head=key.includes('-');
+    const bytes=await readFile(new URL(head?'motion-v5/heads/'+key+'.png':'motion-v4/'+key+'.webp',root));
+    data[key]='data:image/'+(head?'png':'webp')+';base64,'+bytes.toString('base64')
    }
    code='const offlineArt='+JSON.stringify(data)+';\n'+
-    code.replace("'motion-v4/'+key+'.webp'",'offlineArt[key]')
+    code.replace(/img\.src=[^;]+;/,'img.src=offlineArt[key];')
   }
   if(/<\/script/i.test(code))throw Error('Unexpected script end tag');
   html=html.replace(tag,()=>'<script>\n'+code+'\n</script>')
  }
  const poster=await readFile(new URL('motion-v5/poses.webp',root));
- return html.replace('href="motion-v5/poses.webp"','download="poses.webp" href="data:image/webp;base64,'+poster.toString('base64')+'"')
+ return html.replace('href="motion-v5/poses.webp?v=51"','download="poses.webp" href="data:image/webp;base64,'+poster.toString('base64')+'"')
 }
 
 export async function sampleStage(){
@@ -39,7 +40,6 @@ export async function sampleStage(){
  vm.runInContext('window=globalThis',g);
  for(const [,path] of scripts.slice(0,-1))vm.runInContext(await read(path),g,{filename:path});
  vm.runInContext(`
-  Portrait.hair=x=>x;
   const factory=MoonActor.create;
   MoonActor.create=async model=>{
    const actor=await factory({...model,plates:{}},{});

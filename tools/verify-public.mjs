@@ -26,7 +26,9 @@ async function check() {
       'motion-v4/controls.js','motion-v4/show.js','motion-v4/arms.js','motion-v4/cast.js',
       'motion-v4/chat-hair.webp','motion-v4/demo.mp4',
       'motion-v5/pencil.js','motion-v5/portrait.js','motion-v5/hands.js','motion-v5/scene.js',
-      'motion-v5/controls.js','motion-v5/poses.webp']) {
+      'motion-v5/controls.js','motion-v5/poses.webp',
+      ...['chat-back','chat-face','chat-hair','chat-star','chat-glasses','work-back','work-face',
+        'work-hair'].map(key=>'motion-v5/heads/'+key+'.png')]) {
     const local = await readFile(new URL(path, root));
     const live = await (await get(path)).arrayBuffer();
     if (hash(local) !== hash(new Uint8Array(live))) throw Error('Asset mismatch ' + path);
