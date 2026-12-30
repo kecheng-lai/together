@@ -77,17 +77,20 @@ void main(){
   // Latitude jets and low-level trade winds. Bounded shearing prevents
   // stretching cloud bands into stripes after long idle sessions.
   float sec=drift;
+  // Keep eddies slower than the prevailing flow even when a gesture
+  // crosses many hours. The mean current follows the selected date.
+  float weatherTime=.18*sec;
   float wave=6.2831853*uv.x;
   float jet=sin(10.*uv.y+1.8);
-  float curl=vnoise(vec2(g.x+g.z,g.y-g.z)*14.+vec2(sec*.022,0.))-.5;
-  vec2 wind=vec2(.00014*sec+.006*jet*sin(.048*sec)+.003*curl,
-                 .0017*sin(4.*wave+sec*.07)+.003*curl);
+  float curl=vnoise(vec2(g.x+g.z,g.y-g.z)*14.+vec2(weatherTime*.022,0.))-.5;
+  vec2 wind=vec2(.00014*sec+.006*jet*sin(.048*weatherTime)+.003*curl,
+                 .0017*sin(4.*wave+weatherTime*.07)+.003*curl);
   vec2 eddy=vec2(g.x-g.z,g.y+g.z)*8.;
-  float spin=6.28*vnoise(eddy+sec*.009)+.053*sec;
+  float spin=6.28*vnoise(eddy+weatherTime*.009)+.053*weatherTime;
   vec2 twist=vec2(cos(spin),sin(spin))*(.0016+.002*curl);
   wind+=twist;
-  vec2 high=vec2(.00036*sec-.003*jet*sin(.06*sec),-.002*curl)-twist*1.6;
-  float growth=vnoise(eddy*2.8+vec2(-.018,.027)*sec);
+  vec2 high=vec2(.00036*sec-.003*jet*sin(.06*weatherTime),-.002*curl)-twist*1.6;
+  float growth=vnoise(eddy*2.8+vec2(-.018,.027)*weatherTime);
   // Follow the same rotating cloud deck just inside the tangent point.
   // Only the local scattering varies. The bright crescent faces the Sun.
   if(b>.84){
@@ -173,8 +176,7 @@ void main(){
     float level=.45+.37*zone+.24*windows-.19*late-.39*quiet;
     level=mix(max(.095,level),.88-.26*quiet,roads*.57);
     vec2 fogSpeed=vec2(.034,-.016);
-    vec2 airUV=km*vec2(.071,.111)-fogSpeed*sec+
-       still*vec2(.24*sin(localPhase*6.2831853),.19*cos(localPhase*6.2831853));
+    vec2 airUV=km*vec2(.071,.111)-fogSpeed*sec;
     float morning=1.-smoothstep(0.,3.6,abs(hour-6.5));
     vec2 lightDir=L.xy/max(.18,length(L.xy));
     float fogBase=vnoise(airUV);
@@ -343,7 +345,7 @@ export async function globe(canvas,lost){
     const still=reduced?0:(lens.still??1)
     u.still.value=still
     u.localPhase.value=(world.seconds%90)/90
-    u.drift.value=world.cloud+3.4*Math.sin(world.seconds/13)
+    u.drift.value=world.cloud
     u.hour.value=world.hour
     const event=lightning(world.seconds,sunGeo.lon)
     u.storm.value.set(event.x,event.y,event.z)

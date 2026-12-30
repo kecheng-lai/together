@@ -103,8 +103,8 @@ export function scene(orbit,met,lens){
     import('./star.mjs').then(m=>m.star(starCanvas,staticSun)).then(fn=>{drawStar=fn}).catch(staticSun)
   else staticSun()
   const renderer=earth.getContext('webgl2',{alpha:true,antialias:false})
-    ?import('./globe.mjs?v=camp1').then(m=>m.globe(earth,staticEarth))
-    :import('./canvas-earth.mjs?v=camp1').then(m=>m.canvasEarth(earth))
+    ?import('./globe.mjs?v=duet1').then(m=>m.globe(earth,staticEarth))
+    :import('./canvas-earth.mjs?v=duet1').then(m=>m.canvasEarth(earth))
   renderer.then(fn=>{drawGlobe=fn;lens.revision++}).catch(staticEarth)
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
   // Three rebuilds its GL state on restore. Keep the original draw closures

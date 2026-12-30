@@ -109,27 +109,21 @@ body:not([data-mode=node]) #anonymous{font:22px var(--serif);letter-spacing:.2em
 }
 #invitation{font:clamp(17px,2.7vmin,25px)/1.85 var(--serif);letter-spacing:.075em;max-width:85vw;text-wrap:balance;margin-bottom:28px}
 
-/* Only the active speaker appears beside a line. The heads are baked from
-   the first-contact plates at 3x phone size. No animation runtime needed. */
-#radio{--face:48px;--gutter:calc(var(--face) + 14px)}
+/* Lay out the complete subtitle before typing so wraps never bump the actors. */
+#radio{--pair:40%;--gutter:calc(var(--pair) + 10px)}
 #radio #speech,#flight #radio:not(.inPerson) #speech,#arrival #radio #speech{
   position:relative;display:flex;align-items:flex-start;text-align:left;justify-content:center;
-  padding:6px 4px 6px var(--gutter);min-height:calc(var(--face) + 12px);line-height:1.62}
-#radio #speech small{margin:0 0 2px;font:500 12px/1.55 Inter,var(--serif);letter-spacing:.06em}
+  padding:6px 2px 6px var(--gutter);min-height:clamp(104px,28vw,134px);line-height:1.62}
+#radio #speech small{margin:0 0 3px;font:500 13px/1.55 Inter,var(--serif);letter-spacing:.06em}
 #speech small:before{display:none}
-#radio #speech span{min-height:1.62em;overflow-wrap:anywhere}
-#speech .face,#speech[data-actor=both] .face:after{
-  position:absolute;left:0;top:50%;transform:translateY(-50%);width:var(--face);height:var(--face);
-  border-radius:50%;background:#e3dac9 url(voices.webp?v=radio27) var(--pose,0%) 0/600% 200% no-repeat;
-  box-shadow:0 0 0 1px #ffebc380,0 2px 16px #02091888;pointer-events:none}
-#speech[data-actor=work] .face,#speech[data-actor=both] .face:after{background-color:#ccdeef;background-position-y:100%;box-shadow:0 0 0 1px #b5dfff96,0 3px 16px #01091788}
-#speech[data-actor=both] .face:after{content:'';left:67%;top:60%}
-#radio #speech[data-actor=both],#flight #radio:not(.inPerson) #speech[data-actor=both]{padding-left:calc(var(--gutter) + var(--face)*.7)}
-#speech[data-frame="1"]{--pose:20%}#speech[data-frame="2"]{--pose:40%}
-#speech[data-frame="3"]{--pose:60%}#speech[data-frame="4"]{--pose:80%}#speech[data-frame="5"]{--pose:100%}
+#radio #speech span{width:100%;min-height:3.24em;overflow-wrap:anywhere;position:relative}
+#radio #speech span:after{content:attr(data-rest);visibility:hidden}
+#speech #pair{position:absolute;left:0;top:50%;transform:translateY(-50%);width:var(--pair);height:auto;
+  pointer-events:none;background:center/contain no-repeat url(voices.webp?v=duet1)}
+#speech #pair.live{background:none}
 #flight #radio:not(.inPerson),#arrival #radio{width:min(91vw,460px);left:50%;transform:translateX(-50%);bottom:max(18%,138px);font-size:16px;z-index:5}
 #flight #radio:not(.inPerson):before{content:'';position:absolute;inset:-16px -24px -8px;z-index:-1;background:linear-gradient(90deg,transparent,#020612d9 10%,#020612d9 90%,transparent);filter:blur(9px);pointer-events:none}
-#arrival #radio{top:45%;bottom:auto;transform:translate(-50%,-50%);font-size:18px;--face:60px}
+#arrival #radio{top:45%;bottom:auto;transform:translate(-50%,-50%);font-size:18px}
 #arrival #radioTools,#flight #radio:not(.inPerson) #radioTools{margin:0;justify-content:flex-start;padding-left:var(--gutter);gap:20px}
 #radio #radioTools button{min-height:36px;color:#b7c4d4}
 #arrival #radio #respond{display:flex;color:#ffddac;min-height:46px;margin:18px auto 6px;border-bottom:1px solid #ffddac66;font-size:16px}
@@ -165,14 +159,13 @@ body:not([data-mode=node]) #anonymous{font:22px var(--serif);letter-spacing:.2em
 @media(max-width:600px){
  #flight #radio:not(.inPerson){font-size:15px;bottom:max(18%,124px)}
  #flight.near #radio:not(.inPerson){bottom:max(16%,112px)}
- #radio{--face:44px}
- #arrival #radio{width:88vw;--face:54px;font-size:16px}
+ #arrival #radio{width:88vw;font-size:16px}
  #radio #radioTools button{font-size:11px}
  #answers{column-gap:8px}
  #paper{padding:16px}
 }
 @media(max-height:540px){
- #radio,#arrival #radio{--face:38px;font-size:14px}
+ #radio,#arrival #radio{--pair:min(34%,116px);font-size:14px}
  #flight #radio:not(.inPerson),#flight.touring #radio:not([hidden]){font-size:13px;bottom:21%;width:min(65vw,460px)}
  #radio #radioTools button{min-height:30px}
  #radio #answers{grid-template-columns:1fr 1fr}
@@ -181,3 +174,14 @@ body:not([data-mode=node]) #anonymous{font:22px var(--serif);letter-spacing:.2em
  #flight #radio:not(.inPerson).menu{bottom:24%}
 }
 @media(prefers-reduced-motion:reduce){.verse>div,#answers [data-choice=maker]{animation:none}}
+
+#flight.surface #radio.inPerson #speech{--pair:min(40%,178px);--gutter:calc(var(--pair) + 10px)}
+#radio #radioTools{flex-wrap:wrap;row-gap:0}
+@media(max-width:380px){
+ #radio #radioTools,#arrival #radioTools,#flight #radio:not(.inPerson) #radioTools{gap:12px;justify-content:center;padding-left:0}
+}
+@media(max-height:540px){
+ #radio #speech,#flight #radio:not(.inPerson) #speech,#arrival #radio #speech{min-height:84px}
+ #flight.surface #radio.inPerson:not(.menu){width:min(68vw,450px);--pair:min(34%,112px)}
+ #flight.surface #radio.inPerson #speech{--pair:min(34%,112px)}
+}

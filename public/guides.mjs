@@ -1,3 +1,4 @@
+import {duet,phrasing} from './duet.mjs?v=duet1'
 import {cast,scripts,choices} from './dialogue.mjs?v=radio27'
 import {tr,english} from './language.mjs?v=camp1'
 
@@ -6,6 +7,8 @@ const key='together.guides.1'
 export function guides(lens){
   const box=$('radio'),speech=$('speech'),answers=$('answers'),flight=$('flight')
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+  const paint=duet($('pair'),reduced)
+  let previousText,score,hold=0
   let saved={}
   try{saved=JSON.parse(localStorage.getItem(key))||{}}catch{}
   const seen=new Set(Array.isArray(saved.seen)?saved.seen:[])
@@ -90,16 +93,20 @@ export function guides(lens){
     }
   }
   function duration(text){return reduced?0:text.length*(english?28:62)}
-  function write(){
+  function write(dt=0){
     const line=lines()[index],text=line.read?line.read(lens):tr(...line.text)
     const len=duration(text)
     const copy=elapsed>=len?text:text.slice(0,Math.ceil(text.length*elapsed/len))
-    if(speech.lastElementChild.textContent!==copy)speech.lastElementChild.textContent=copy
-    const talking=!reduced&&!paused&&elapsed<len+300
-    const blink=elapsed%2500
-    const frame=reduced?0:talking?[1,2,1,0,2,1,0][Math.floor(elapsed/105)%7]:
-      blink>2240?(blink>2300&&blink<2450?4:3):elapsed<len+1100&&/[！!]$/.test(text)?5:0
-    if(speech.dataset.frame!==String(frame))speech.dataset.frame=frame
+    if(speech.lastElementChild.textContent!==copy||text!==previousText){
+      speech.lastElementChild.textContent=copy
+      speech.lastElementChild.setAttribute?.('data-rest',text.slice(copy.length))
+    }
+    if(text!==previousText){
+      previousText=text
+      score=phrasing(text,english)
+      hold=Math.max(len+(english?2650:2200),reduced?0:score.tail+1250)
+    }
+    if(Number.isFinite(elapsed)&&!paused)paint(score,{who:line.who,elapsed,cue:id,index,next:lines()[index+1]?.who},dt)
     return len
   }
   function play(name,at=0,custom=null){
@@ -118,7 +125,7 @@ export function guides(lens){
     if(name!=='choices'&&!scene?.options){
       const line=lines()[index]
       lens.onVoice?.(line,cast[line.who])
-      if(!reduced)speech.animate?.([{opacity:0},{opacity:1}],{duration:350})
+      if(!reduced)speech.lastElementChild.animate?.([{opacity:.35},{opacity:1}],{duration:155})
     }
   }
   function finish(skip=false){
@@ -250,9 +257,9 @@ export function guides(lens){
       box.hidden=false
     }
     elapsed+=dt
-    const length=write()
+    write(dt)
     if(id==='opening'&&!index&&scene)return
-    if((scene?!scene.manual:!surface)&&elapsed>length+(english?2650:2200))advance()
+    if((scene?!scene.manual:!surface)&&elapsed>hold)advance()
   }
   return {connect,refresh,event,tick,close,
     say(name,lines,done=close,manual=false){play(name,0,{lines,done,manual})},

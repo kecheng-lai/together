@@ -13,9 +13,21 @@ async function pixels(src,limit=1536){
   const c=buffer.getContext('2d')
   c.drawImage(image,0,0,w,h)
   const data=c.getImageData(0,0,w,h).data
-  return {data,index:(u,v)=>4*(Math.min(w-1,Math.max(0,Math.floor(u*w)))+
+  return {data,w,h,index:(u,v)=>4*(Math.min(w-1,Math.max(0,Math.floor(u*w)))+
     w*Math.min(h-1,Math.max(0,Math.floor(v*h))))}
 }
+// Repeat across the date line, clamp at the poles. Sampling between texels
+// keeps small ruler reversals from snapping a magnified cloud a whole pixel.
+export function cloudSample({data,w,h},u,v){
+  const x=(u-Math.floor(u))*w-.5,y=Math.min(h-1,Math.max(0,v*h-.5))
+  const xi=Math.floor(x),yi=Math.floor(y),fx=x-xi,fy=y-yi
+  const a=4*(yi*w+(xi<0?w-1:xi)),b=4*(yi*w+(xi+1)%w)
+  const stride=yi===h-1?0:4*w
+  const top=data[a]+(data[b]-data[a])*fx
+  const bottom=data[a+stride]+(data[b+stride]-data[a+stride])*fx
+  return top+(bottom-top)*fy
+}
+
 export async function canvasEarth(canvas){
   const c=canvas.getContext('2d')
   const [land,night,cloud]=await Promise.all(['day.webp','night.jpg','clouds.webp'].map(f=>pixels(f)))
@@ -27,8 +39,7 @@ export async function canvasEarth(canvas){
   let refresh=0,settle=0,previousZ
   function draw(t,p,{view,lens,width,height,diameter,ms}){
     const z=lens.z,L=projectPoint(sunPosition(t,p),view)
-    const {cloud:drift,seconds}=worldAt(t)
-    const wind=(drift+3.4*Math.sin(seconds/13))*.00014
+    const wind=worldAt(t).cloud*.00014
     const [a,b,d,e,f,g,h,i,j]=view.frame
     lens.available=2
     for(const layer of layers){
@@ -83,7 +94,7 @@ export async function canvasEarth(canvas){
         }
         const day=ease((light+.095)/.24)
         const shine=day*(.46+.8*Math.sqrt(Math.max(0,light)))
-        const mist=cloud.data[cloud.index(u-wind-Math.floor(u-wind),v)]/255*cover
+        const mist=cloudSample(cloud,u-wind,v)/255*cover
         const clouds=mist*(21+201*shine)
         const glow=(1-day)*lights*(1-.5*mist)
         const sun=shine*(1-.72*mist)
