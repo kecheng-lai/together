@@ -74,13 +74,15 @@ export function cameraControls(active,cancelTimeline){
   let vx=0,vy=0
   const state={z:0,lon:0,lat:0,revision:0,limit:2,available:1}
   function go(to){
+    state.unfocus?.()
     to=Math.min(to,state.limit)
     target=to
     flight={from:state.z,to,start:performance.now(),duration:reduced?1:(to===2||state.z>1?5100:1950)*Math.sqrt(Math.abs(to-state.z)) + 1}
     vx=vy=velocity=0
   }
   state.go=to=>{points.clear();go(to)}
-  function back(){go(state.z>1.001?1:0)}
+  state.freeze=()=>{points.clear();interrupt()}
+  function back(){if(state.unfocus?.())return;if(state.lunar)return state.scope.exit();go(state.z>1.001?1:0)}
   $('back').onclick=back
   $('approach').onclick=()=>{if(!dragged)go(1)}
   $('locate').onclick=()=>go(2)
@@ -89,15 +91,18 @@ export function cameraControls(active,cancelTimeline){
     if(!active())return
     if(e.key==='Escape'){back();return}
     if(e.target.matches('input'))return
+    if(state.lunar&&['+','='].includes(e.key))return state.scope.adjust(1.25)
     if(e.key==='+'||e.key==='=')go(state.z<.99?1:2)
     if(e.key==='-')back()
   })
   function interrupt(){
+    state.unfocus?.()
     flight=null
     target=state.z
     velocity=vx=vy=0
   }
   function zoom(delta){
+    state.unfocus?.()
     if(flight)interrupt()
     let next=clamp(target+delta,0,state.limit)
     if((next-1)*(target-1)<0)next=1
@@ -105,6 +110,7 @@ export function cameraControls(active,cancelTimeline){
   }
   state.wheel=e=>{
     const pixels=e.deltaY*[1,16,480][e.deltaMode]
+    if(state.lunar)return state.scope.adjust(Math.exp(clamp(-pixels/500,-.45,.45)))
     zoom(clamp(-pixels/(e.ctrlKey?155:750),-.2,.2))
   }
   function distance(){
@@ -112,7 +118,8 @@ export function cameraControls(active,cancelTimeline){
     return Math.hypot(a.x-b.x,a.y-b.y)
   }
   state.pointer=e=>{
-    if(!active()||e.button!==0||e.target.closest('footer,dialog,#locate,#back,#about,#letter'))return false
+    if(state.lunar)return !e.target.closest('footer')
+    if(!active()||e.button!==0||e.target.closest('#moonTarget,#phase,footer,dialog,#locate,#back,#about,#letter'))return false
     const orbit=state.z<.01&&!flight&&target===0
     points.set(e.pointerId,{x:e.clientX,y:e.clientY})
     if(points.size===1)dragged=false
@@ -156,6 +163,7 @@ export function cameraControls(active,cancelTimeline){
   addEventListener('pointercancel',end)
   addEventListener('blur',()=>{points.clear();vx=vy=0})
   state.tick=(ms,t)=>{
+    state.scope?.tick(ms)
     const dt=clamp((ms-(last??ms-16))/1000,0,.08)
     last=ms
     const before=state.z

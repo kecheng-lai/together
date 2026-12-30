@@ -1,5 +1,7 @@
+import {english,tr} from './language.mjs?v=camp1'
+import {cityName} from './cities.mjs?v=camp1'
 import {ease,projectPoint} from './camera.mjs'
-import {chooseMoment} from './moments.mjs?v=life1'
+import {chooseMoment} from './moments.mjs?v=camp1'
 
 const $=id=>document.getElementById(id)
 const rect=selector=>document.querySelector(selector).getBoundingClientRect()
@@ -78,10 +80,10 @@ export function life(lens){
       const item=chooseMoment(t,view,lens.stories,recent)
       if(!item){next=ms+3500;return}
       const real=item.at!==undefined
-      label.textContent=item.country===item.city?item.city:item.country+' · '+item.city
+      label.textContent=cityName(item.city,english)
       clock.textContent=(real?item.date+' ':'')+item.clock
       clock.dateTime=new Date(item.at??t).toISOString()
-      source.textContent=real?'访客投稿':'此刻的想象'
+      source.textContent=real?tr('访客投稿','Visitor post'):tr('此刻的想象','Imagined')
       line.textContent=item.text
       box.hidden=false
       box.style.opacity=0

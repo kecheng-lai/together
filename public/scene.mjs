@@ -1,10 +1,12 @@
-import {life} from './life.mjs?v=life1'
+import {cityLabels} from './city-labels.mjs?v=camp1'
+import {lunarControls} from './lunar-camera.mjs?v=camp1'
+import {life} from './life.mjs?v=camp1'
 import {districtFrame} from './district.mjs'
 import {worldAt} from './world.mjs'
-import {surface} from "./surface.mjs?v=life1"
+import {surface} from "./surface.mjs?v=camp1"
 import {sunlight,starBeams,solarWeather} from './sunlight.mjs'
 import {city,ease,framing,projectPoint,axes,systemCamera,projectVector,equatorial,observer} from './camera.mjs'
-import {lunarScene} from './moon.mjs'
+import {lunarScene} from './moon.mjs?v=camp1'
 const tau=2*Math.PI,au=149597870.7
 const $=id=>document.getElementById(id)
 const sunDiameter=.10 // fraction of the composition, independent of planet size
@@ -39,7 +41,9 @@ export function scene(orbit,met,lens){
   const orientation=Math.atan2(ref.y,ref.x)+.555
   const base=systemCamera(orientation),systemAxes=axes(base)
   Object.assign(lens,{base,lon:base.lon,lat:base.lat,roll:base.roll})
-  const moon=lunarScene($('moon'),$('phase')),locate=$('locate')
+  lens.scope=lunarControls(lens)
+  const labels=cityLabels(lens)
+  const moon=lunarScene($('moon'),$('phase'),lens),locate=$('locate')
   let cx,cy,rx,size,drawStar,drawGlobe,w,h,revision
   let prev=0,previousT,prevEarth=0,lag=0
   // The camera is fixed in J2000. Only rotate and flatten the projection.
@@ -99,8 +103,8 @@ export function scene(orbit,met,lens){
     import('./star.mjs').then(m=>m.star(starCanvas,staticSun)).then(fn=>{drawStar=fn}).catch(staticSun)
   else staticSun()
   const renderer=earth.getContext('webgl2',{alpha:true,antialias:false})
-    ?import('./globe.mjs?v=cd1').then(m=>m.globe(earth,staticEarth))
-    :import('./canvas-earth.mjs').then(m=>m.canvasEarth(earth))
+    ?import('./globe.mjs?v=camp1').then(m=>m.globe(earth,staticEarth))
+    :import('./canvas-earth.mjs?v=camp1').then(m=>m.canvasEarth(earth))
   renderer.then(fn=>{drawGlobe=fn;lens.revision++}).catch(staticEarth)
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
   // Three rebuilds its GL state on restore. Keep the original draw closures
@@ -130,27 +134,32 @@ export function scene(orbit,met,lens){
     lastWorld=t;previousMs=ms
     const seconds=world.solar
     const short=world.seconds
+    labels.tick(ms,t)
     const moving=previousT===undefined||Math.abs(t-previousT)>10000||span>dt*2
     const ready=lens.blocksReady?ease((ms-lens.blocksReady)/1550):0
     const changed=moving||revision!==lens.revision||ready!==lens.districtReady
     lens.districtReady=ready
     const {z}=lens,follow=ease(z)
-    const view=observer(t,base,lens)
+    let view=observer(t,base,lens)
     lens.roll=view.roll
-    const baseDiameter=framing(w,h,z,size*.145)
+    const baseDiameter=labels.scale*framing(w,h,z,size*.145)
     lens.district=z>1.57&&ready?districtFrame(w,h,baseDiameter,z,ready):null
-    const diameter=lens.district?12742000*Math.max(w,h)/lens.district.span:baseDiameter
-    const px=x+(w/2-x)*follow,py=y+(h/2-y)*follow
+    let diameter=lens.district?12742000*Math.max(w,h)/lens.district.span:baseDiameter
+    let px=x+(w/2-x)*follow,py=y+(h/2-y)*follow
+    const lunar=moon(t,p,{view,diameter,px,py},z,w,h,ms,changed)
+    if(lunar)({view,px,py,diameter}=lunar.earth)
     const width=z>1?w:diameter/.9,height=z>1?h:width
     if(changed){
       revision=lens.revision
       previousT=t
       Object.assign(planet.style,{left:px+'px',top:py+'px',width:width+'px',height:height+'px'})
-      if(!approach.hidden)Object.assign(approach.style,{left:px+'px',top:py+'px',width:diameter+'px'})
+      if(!lunar&&!approach.hidden)Object.assign(approach.style,{left:px+'px',top:py+'px',width:diameter+'px'})
       const k=Math.min(diameter/(size*.145),7)
       system.style.transform=z?'matrix('+[k,0,0,k,px-k*x,py-k*y]+')':''
       system.style.opacity=1-ease((z-.32)/.30)
-      moon(t,p,view,px,py,diameter,z)
+      planet.style.opacity=lunar?.opacity??1
+      $('trace').style.opacity=lunar?.opacity??1
+      if(lunar)system.style.opacity=Number(system.style.opacity)*(1-ease(lens.moonFocus*2))
       const dot=projectPoint(city,view)
       locate.hidden=z<.94||z>1.1||!drawGlobe||lens.limit<2
       pin.hidden=z<.75||z>1.22||dot.z<.055||!drawGlobe||lens.limit<2
@@ -158,7 +167,7 @@ export function scene(orbit,met,lens){
         opacity:ease((z-.75)/.2)*(1-ease((z-1)/.22))*ease((dot.z-.055)/.12)})
     }
     // A seek must update all bodies in this frame, even with motion reduced.
-    if(z<.62&&(!prev||changed||(!reduced&&ms-prev>=step-1))){
+    if(z<.62&&!(lens.moonFocus>.5)&&(!prev||changed||(!reduced&&ms-prev>=step-1))){
       if(ms-prev>85&&ms-prev<1000){if(++lag>15)step=83}else lag=Math.max(0,lag-1)
       if(drawStar)try{
         const event=weather(seconds)
@@ -175,6 +184,7 @@ export function scene(orbit,met,lens){
       if(drawStar)prev=ms
     }
     const frame={w,h,px,py,diameter,view,z,t,p,ms,lens,changed}
+    labels.draw(frame)
     if(drawGlobe){
       moments(frame)
       paint(frame)

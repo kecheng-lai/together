@@ -1,3 +1,4 @@
+import {english,tr} from './language.mjs?v=camp1'
 // Continuous Beijing civil-time scale, aligned to absolute ticks in either direction.
 const DAY=86400000,YEAR=365.25*DAY,TZ=28800000
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x))
@@ -118,7 +119,7 @@ export function dial(canvas) {
       for(let m=0;m<72;m++){
         const ms=Date.UTC(year,m,1)-TZ
         if(ms>tMs+span*.6)break
-        tick(ms,m%skip===0,m%12?pad2(m%12+1)+'月':String(year+Math.floor(m/12)))
+        tick(ms,m%skip===0,m%12?pad2(m%12+1)+tr('月',''):String(year+Math.floor(m/12)))
       }
     }else{
       const step=[1,2,5,10,15,30,60,120,180,360,720,1440,2880,7200,14400,21600,43200]

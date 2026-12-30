@@ -1,0 +1,16 @@
+{
+  "name": "together-2027",
+  "main": "cloudflare/worker.mjs",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "build": {"command": "node tools/public-build.mjs cloudflare"},
+  "assets": {"directory": "./.build/cloudflare"},
+  "d1_databases": [
+    {"binding": "DB", "database_name": "together-2027-lights", "migrations_dir": "cloudflare/migrations"}
+  ],
+  "ratelimits": [
+    {"name": "READS", "namespace_id": "27001", "simple": {"limit": 180, "period": 60}},
+    {"name": "WRITES", "namespace_id": "27002", "simple": {"limit": 8, "period": 60}}
+  ],
+  "observability": {"enabled": false}
+}

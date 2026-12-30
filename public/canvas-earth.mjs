@@ -32,7 +32,7 @@ export async function canvasEarth(canvas){
     const [a,b,d,e,f,g,h,i,j]=view.frame
     lens.available=2
     for(const layer of layers){
-      if(z>layer.start-.62&&!layer.pending){
+      if((!lens.touring||z>1)&&z>layer.start-.62&&!layer.pending){
         layer.pending=Promise.all(['','-night'].map(s=>pixels('chengdu/compact/'+layer.name+s+'.webp',1024)))
           .then(([day,lights])=>{
             Object.assign(layer,{day,lights,ready:performance.now()})

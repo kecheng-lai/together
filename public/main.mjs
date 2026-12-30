@@ -1,15 +1,20 @@
-import {lanterns} from './lanterns.mjs?v=life1'
-import {arrival} from './arrival.mjs?v=life1'
+import {guides} from './guides.mjs?v=camp1'
+import {language,tr,english} from './language.mjs?v=camp1'
+import {tour} from './tour.mjs?v=camp1'
+import {lanterns} from './lanterns.mjs?v=camp1'
+import {arrival} from './arrival.mjs?v=camp1'
 import {Orbit} from './orbit.mjs'
 import {Timeline,zoomSpan} from './time.mjs'
-import {dial} from './dial.mjs'
-import {scene} from './scene.mjs?v=life1'
-import {cameraControls} from './camera.mjs?v=cd1'
+import {dial} from './dial.mjs?v=camp1'
+import {scene} from './scene.mjs?v=camp1'
+import {cameraControls} from './camera.mjs?v=camp1'
 
 const $=id=>document.getElementById(id),day=86400000
 const date=t=>new Date(t+8*3600000).toISOString().slice(0,10)
 const stamp=s=>Date.parse(s+'T00:00:00+08:00')
 const pad=n=>String(n).padStart(2,'0')
+const modeName=document.body.dataset.mode
+const preview=modeName==='preview',letters=modeName==='node'
 const digits=document.querySelectorAll('#count b')
 const dialog=document.querySelector('dialog')
 let target=Date.parse('2026-12-31T16:00:00Z'),offset,orbit,draw,met,seq=0
@@ -33,9 +38,38 @@ async function readLetter(){
 }
 let span=3.5*day,mode='day',drag=null,toastUntil=0,unlocked=false,lastUi=-1,lastT,tracked=false
 const line=new Timeline(stamp('2000-01-01'))
-const blocked=()=>dialog.open||$('lantern').open||lens.showing
+const blocked=()=>lens.touring||dialog.open||$('lantern').open||lens.showing
 const lens=cameraControls(()=>entered&&!blocked(),()=>{drag=null})
+lens.guides=guides(lens)
+// A future ground scene sends this only once its Shahe shot has arrived.
+addEventListener('together:shahe',()=>{if(entered&&lens.z>=1.72)lens.guides.event('shahe')})
 const lamps=lanterns(api,lens)
+let voyage
+try{voyage=tour(lens,()=>{endDrag();line.home();tracked=false})}
+catch{console.warn('Time zone data unavailable')}
+if(!letters){
+  document.querySelector('.entry').hidden=true
+  $('who').querySelector('h2').textContent='一起去看看地球吧。'
+  $('anonymous').textContent='出发'
+}
+if(preview){
+  $('who').querySelector('p').textContent='预览版 · 倒计时使用设备时间'
+  $('light').textContent='预览说明'
+  $('light').onclick=information
+}
+language(()=>{
+  lastUi=lastFrame=-Infinity
+  lens.revision++
+  lens.guides.refresh()
+  lamps.relabel()
+  voyage?.refresh()
+  if(unlocked)greet()
+})
+function greet(){
+  $('heading').textContent=tr('2027 · 新年快乐','2027 · Happy New Year')
+  $('letter').hidden=!letters
+  $('count').hidden=document.querySelector('.units').hidden=true
+}
 const now=()=>performance.now()+offset
 function toast(s){
   $('alert').textContent=s;$('alert').style.opacity=1;toastUntil=performance.now()+1600
@@ -51,38 +85,43 @@ async function api(path,post){
     return data
   }finally{clearTimeout(timeout)}
 }
+let syncId=0
 async function sync(){
+  if(preview){offset=Date.now()-performance.now();return}
+  const id=++syncId
   let best=Infinity
   for(let i=0;i<3;i++){
     const a=performance.now()
     try{
       const data=await api('time'),b=performance.now()
+      if(id!==syncId)return
       if(data.rehearsal){
-        document.title='跨年彩排 · 同行'
+        document.title=tr('跨年彩排 · 同行','Rehearsal · Together')
         document.body.dataset.rehearsal='true'
       }
       if(b-a<best){best=b-a;offset=data.now-(a+b)/2;target=data.target}
     }catch{
-      if(offset===undefined){toast('正在等待服务器校时');setTimeout(sync,3000)}
+      if(offset===undefined){toast(tr('正在等待服务器校时','Waiting for server time'));setTimeout(sync,3000)}
       break
     }
   }
 }
-arrival(identify,()=>{
+arrival(letters?identify:async()=>{},()=>{
   entered=true
-  lamps.start()
+  lens.guides.begin()
+  if(!preview)lamps.start()
   sync()
   setInterval(sync,60000)
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()})
   addEventListener('online',sync)
   document.body.style.touchAction='none'
-})
+},lens.guides.connect)
 async function init(){
   try{
     const res=await fetch('orbit.bin')
     if(!res.ok)throw Error()
     orbit=new Orbit(await res.arrayBuffer())
-  }catch{toast('星历加载失败，请刷新重试');return}
+  }catch{toast(tr('星历加载失败，请刷新重试','Could not load the ephemeris. Refresh to retry.'));return}
   draw=scene(orbit,met,lens)
   lastUi=-1
 }
@@ -96,39 +135,48 @@ function show(title,text,withDate=false){
 $('close').onclick=()=>dialog.close()
 dialog.onclose=()=>{seq++;document.body.style.touchAction='none'}
 function information(){
-  show('同行','我们已经很久没有见面了。\n不过，这一路我们倒是一公里也没少同行。\n\n向右拖动，回到过去。双击刻度可切换日与年，点日期可精确定位。跨年倒计时按北京时间独立运行。\n\n地球位置和里程来自 NASA / JPL DE440s，以太阳为原点，沿地心轨迹积分。轨道经过投影，天体按画面需要放大。地球自转由浏览时间决定。月球轨道与自转采用近似历算，地月间距压缩显示，月面纹理、云层与太阳活动为艺术模拟。太空视角下的月面亮暗随镜头变化，近景的地心月相显示从地球看到的受光比例。'+(met?'\n\n相识里程从相识日北京时间零点估算。':'')+'\n\n地表与夜灯来自 NASA Blue Marble、Black Marble，太阳纹理来自 NASA / SDO AIA 304 Å。云图来自 Solar System Scope，按 CC BY 4.0 缩放并转码。渲染基于 Three.js、Photosphere 与 glsl-studies。\n\n',!!met)
+  if(english){
+    show('Together'+(preview?' · Preview':''),(preview?'This preview uses device time. Lamps and letters are disabled.\n\n':'')+
+      'Drag right to look back. Double-tap the ruler to switch between days and years. Select a date to jump. The countdown follows Beijing time.\n\nTap Earth or zoom in, drag to rotate, then choose Visit Chengdu. Press Esc to go back. Tap the Moon or its phase to approach. Drag to orbit or choose Earthrise. During the voyage choose Explore or Rejoin.\n\nImagined scenes are fictional. Visitor posts are reviewed and show the local submission time.\n\nOrbits and distance use JPL DE440s. Bodies and distances are scaled for the screen. Clouds, city lights, traffic and solar activity are simulations. Earth imagery by NASA, solar texture by SDO, cloud maps by Solar System Scope. Chengdu uses Copernicus, NASA VIIRS and OpenStreetMap. See credits for details.\n\n',!!met)
+    const link=document.createElement('a')
+    link.href='credits.txt';link.target='_blank';link.rel='noopener';link.textContent='Sources and licences'
+    dialog.querySelector('article').append(link)
+    return
+  }
+  show(preview?'同行 · 预览':'同行',(preview?'本页使用设备时间，未开放点灯和私人信件。\n\n':'')+'我们已经很久没有见面了。\n不过，这一路我们倒是一公里也没少同行。\n\n向右拖动，回到过去。双击刻度可切换日与年，点日期可精确定位。轻触月球或地心月相即可靠近，拖动环绕，选择「回望地球」观看地升。跨年倒计时按北京时间独立运行。\n\n地球位置和里程来自 NASA / JPL DE440s，以太阳为原点，沿地心轨迹积分。轨道经过投影，天体按画面需要放大。地球自转由浏览时间决定。月球轨道与自转采用近似历算，地月间距压缩显示，月面使用 NASA LROC 彩色地图与 LOLA 高程，云层与太阳活动为艺术模拟。太空视角下的月面亮暗随镜头变化，近景的地心月相显示从地球看到的受光比例。'+(met?'\n\n相识里程从相识日北京时间零点估算。':'')+'\n\n地表与夜灯来自 NASA Blue Marble、Black Marble，太阳纹理来自 NASA / SDO AIA 304 Å。云图来自 Solar System Scope，按 CC BY 4.0 缩放并转码。渲染基于 Three.js、Photosphere 与 glsl-studies。\n\n',!!met)
   const link=document.createElement('a')
   link.href='credits.txt';link.target='_blank';link.rel='noopener';link.textContent='素材来源与许可'
   dialog.querySelector('article').append(
-    '点击地球或在画面内滚轮、双指缩放。近景拖动可环绕地球，点击暖白光点或「前往成都」进入城市。Esc 返回上一级。底部时间尺始终可用。\n\n',
+    '点击地球或在画面内滚轮、双指缩放。近景拖动可环绕地球，点击暖白光点或「前往成都」进入城市。Esc 返回上一级。跨年航行时，可选择自由探索，再返回航行。\n\n',
     '城市旁标有「此刻的想象」的文字是创作片段，不计入点灯。访客投稿经审核后展示，日期与时间为投稿时的城市当地时间。\n\n',
     '成都影像采用 Copernicus Sentinel-2、Copernicus DEM 与 NASA VIIRS 夜光，路网 © OpenStreetMap contributors（ODbL）。建筑轮廓与分类来自 SinoBF-1（李卓鸿等，CC BY-NC 4.0），楼高参考 CNBH-10m（Wanben Wu，CC BY 4.0）。建筑比例有所夸张，灯光和车流为模拟。\n\n',
     link)
 }
 $('about').onclick=information
-$('meet').onclick=()=>{if(offset!==undefined)line.seek(met,now());dialog.close()}
+$('meet').onclick=()=>{voyage?.exit();if(offset!==undefined)line.seek(met,now());dialog.close()}
 $('letter').onclick=async()=>{
   const id=++seq
-  show('新年信笺','正在确认投递时间…')
+  show(tr('新年信笺','New Year letter'),tr('正在确认投递时间…','Checking delivery time…'))
   try{
     const data=await readLetter()
     if(id!==seq)return
     met=data.met&&stamp(data.met)>=line.min&&stamp(data.met)<=now()?stamp(data.met):undefined
     lastUi=-1
-    show('新年好',data.body,!!met)
+    show(tr('新年好','Happy New Year'),data.body,!!met)
   }catch(e){
     if(id!==seq)return
     const locked=e.message==='423'
     if(locked&&unlocked){
       setTimeout(()=>{if(id===seq&&dialog.open)$('letter').click()},900)
     }
-    show(locked?'这封信还在路上':'暂时无法取信',locked?
-      '北京时间 2027 年 1 月 1 日零点，\n我们一起拆开它。':
-      e.message==='429'?'尝试太频繁了，请稍后重新打开信笺。':'请检查网络，稍后重新打开信笺。')
+    show(locked?tr('这封信还在路上','Still on its way'):tr('暂时无法取信','Could not retrieve letter'),locked?
+      tr('北京时间 2027 年 1 月 1 日零点，\n我们一起拆开它。','Open at midnight on January 1, 2027 (Beijing time).'):
+      e.message==='429'?tr('尝试太频繁了，请稍后重新打开信笺。','Please wait before opening again.'):tr('请检查网络，稍后重新打开信笺。','Check your connection and try again.'))
   }
 }
 function seek(t){
   if(offset===undefined)return
+  lens.guides.event('mastered')
   line.seek(t,now())
 }
 function changeMode(m){
@@ -156,6 +204,7 @@ $('picker').onchange=e=>{
   if(e.target.value){seek(stamp(e.target.value));e.target.blur()}
 }
 addEventListener('keydown',e=>{
+  if(entered&&lens.touring&&!dialog.open&&!$('lantern').open&&e.key==='Escape'){voyage.exit();return}
   if(!entered||blocked()||e.target.matches('input'))return
   if(e.key==='i'||e.key==='I')information()
   if(e.shiftKey&&(e.key==='ArrowLeft'||e.key==='ArrowRight'))changeMode('year')
@@ -185,7 +234,7 @@ addEventListener('wheel',e=>{
   if(px)seek(line.read(now())+Math.sign(px)*Math.min(60,Math.abs(px)*.38)*resolution())
 },{passive:false})
 addEventListener('pointerdown',e=>{
-  if(!entered||blocked()||e.button!==0||offset===undefined||e.target.closest("#update"))return
+  if(!entered||blocked()||e.button!==0||offset===undefined||e.target.closest("#update,#language,#follow,#radio,#call,#story,#labels,#silence,#land,#restore"))return
   if(e.target.closest('#ruler')||fingers.size){
     if(fingers.size>=2)return
     $('ruler').setPointerCapture?.(e.pointerId)
@@ -215,7 +264,10 @@ addEventListener('pointermove',e=>{
   if(drag?.id!==e.pointerId||blocked())return
   const dx=drag.x-e.clientX,dy=drag.y-e.clientY
   const px=finger?dx:Math.abs(dx)>Math.abs(dy)?dx:dy
-  if(px)line.move(px,now(),performance.now(),resolution())
+  if(px){
+    line.move(px,now(),performance.now(),resolution())
+    if(!line.live&&!drag.taught){drag.taught=true;lens.guides.event('time')}
+  }
   drag.x=e.clientX;drag.y=e.clientY;drag.last=performance.now()
 })
 function endDrag(e){
@@ -233,30 +285,34 @@ let lastFrame=-100, lastDate=''
 function frame(mono){
   requestAnimationFrame(frame)
   if(mono>toastUntil)$('alert').style.opacity=0
-  if(!entered||offset===undefined||document.hidden)return
+  if(!entered){lens.guides.tick(mono);return}
+  if(offset===undefined||document.hidden)return
   const n=now()
+  voyage?.tick(n,mono)
   if(!drag||line.overshoot)line.tick(n,mono,!drag&&!fingers.size)
   if(line.overshoot>.01){
-    if(mono>toastUntil-1250)toast('未来尚未发生')
+    if(mono>toastUntil-1250)toast(tr('未来尚未发生','The future is still ahead'))
     if(!tracked&&line.read(n)>=n-1000)tracked=true
   }else if(tracked){if(line.read(n)>=n-1500)line.home();tracked=false}
   const seconds=Math.max(0,Math.ceil((target-n)/1000))
-  if(seconds===0&&!unlocked&&n-target<30000){
-    drag=null
-    line.home()
-    fingers.clear()
-    lamps.celebrate(mono)
-  }
   const t=line.read(n)
+  lens.now=n
+  lens.target=target
+  lens.time=t
   lens.live=line.live
-  lens.busy=!!(drag||fingers.size||blocked()||line.overshoot||mono<toastUntil)
+  lens.busy=!!(lens.speaking||lens.focus||lens.lunar||drag||fingers.size||blocked()||line.overshoot||mono<toastUntil)
   lamps.tick(mono,line.live&&update.hidden)
   lens.tick(mono,t)
-  if(seconds===0&&!unlocked){
-    unlocked=true;$('heading').textContent='2027 · 新年快乐'
-    $('letter').hidden=false
+  lens.guides.tick(mono,blocked())
+  if(seconds===0&&!unlocked){unlocked=true;greet()}
+  if(seconds>0&&unlocked){
+    unlocked=false
+    $('letter').hidden=true
+    $('count').hidden=document.querySelector('.units').hidden=false
+    $('heading').textContent=tr('距离 2027 年还有','Until 2027')
   }
   if(draw)draw(t,orbit.at(t),met,mono,!!drag)
+  if(lens.touring)return
   const moving=Math.abs(t-lastT)>200
   if(moving||line.overshoot||mono-lastFrame>240){
     ruler(t,n,line.overshoot,span)
@@ -282,12 +338,12 @@ function frame(mono){
   const p=orbit.at(t)
   const shared=met&&t>=met
   if(met&&t<met){
-    $('route').textContent='那时，我们还没有遇见'
+    $('route').textContent=tr('那时，我们还没有遇见','We had yet to meet')
     $('km').textContent=''
     $('distance').lastChild.textContent=''
   }else{
-    $('distance').lastChild.textContent=' 公里'
-    $('route').textContent=shared?(line.live?'相识以来，已同行约':'到这天，已同行约'):unlocked?'新年以来已航行':'地球还需航行'
+    $('distance').lastChild.textContent=tr(' 公里',' km')
+    $('route').textContent=shared?(line.live?tr('相识以来，已同行约','Since we met'):tr('到这天，已同行约','Travelled together')):unlocked?tr('新年以来已航行','Since New Year'):tr('地球还需航行','Earth has left to travel')
     const km=shared?p.s-orbit.at(met).s:Math.abs(orbit.at(target).s-orbit.at(n).s)
     $('km').textContent=n>orbit.max?'—':Math.round(km).toLocaleString('en-US')
   }

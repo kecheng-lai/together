@@ -1,3 +1,4 @@
+import {english,tr} from './language.mjs?v=camp1'
 const $=id=>document.getElementById(id)
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))
 
@@ -82,11 +83,11 @@ function skyArtwork(){
   }
 }
 
-export function arrival(identify,onDepart){
+export function arrival(identify,onDepart,connect){
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
   const overlay=$('arrival'), form=$('who'), input=$('visitor'), hello=$('hello')
   const credits=$('credits'),skip=$('skipCredits'),cards=[...credits.children]
-  const holds=[2350,3000,3300,2650,2450]
+  const holds=[2350,3000,3800,2450]
   let busy=false,frame,index=0,elapsed=0,previous
   function ask(){
     if(overlay.dataset.phase!=='credit')return
@@ -94,7 +95,8 @@ export function arrival(identify,onDepart){
     document.removeEventListener('visibilitychange',pause)
     overlay.dataset.phase='ask'
     credits.hidden=skip.hidden=true
-    form.hidden=false
+    if(connect)connect(()=>form.hidden=false)
+    else form.hidden=false
   }
   function show(i){
     if(i>=cards.length)return ask()
@@ -102,7 +104,7 @@ export function arrival(identify,onDepart){
     elapsed=0
     previous=undefined
     cards.forEach((card,j)=>card.hidden=i!==j)
-    credits.setAttribute('aria-label',cards[i].textContent.trim()+'。轻触进入下一幕')
+    credits.setAttribute('aria-label',cards[i].textContent.trim()+tr('。轻触进入下一幕','. Tap for next scene'))
     cards[i].style.opacity=reduced?1:0
   }
   function pause(){previous=undefined}
@@ -120,9 +122,6 @@ export function arrival(identify,onDepart){
   }
   credits.onclick=()=>{if(elapsed>300)show(index+1)}
   skip.onclick=ask
-  const portrait=credits.querySelector('img')
-  portrait.onerror=()=>{portrait.hidden=true}
-  portrait.decode?.().catch(()=>{if(!portrait.naturalWidth)portrait.hidden=true})
   document.addEventListener('visibilitychange',pause)
   show(0)
   frame=requestAnimationFrame(play)
@@ -144,15 +143,14 @@ export function arrival(identify,onDepart){
       form.removeAttribute('aria-busy')
       input.readOnly=false
       $('notice').textContent=error.message==='429'?
-        '尝试太频繁了，请稍后再试。':error.message==='400'?
-        '请检查名字中是否有特殊控制字符。':'暂时无法连接，请稍后重试。'
+        tr('尝试太频繁了，请稍后再试。','Please wait before trying again.'):error.message==='400'?
+        tr('请检查名字中是否有特殊控制字符。','Please check your name for control characters.'):tr('暂时无法连接，请稍后重试。','Connection lost. Please retry.')
       return
     }
     form.hidden=true
     input.value=''
-    hello.querySelector('p').textContent=name?'很高兴见到你，'+name+'。':'很高兴见到你。'
-    hello.hidden=false
-    await wait(reduced?950:2150)
+    hello.querySelector('p').textContent=name?tr('很高兴见到你，'+name+'。','Welcome, '+name+'.'):tr('很高兴见到你。','Welcome.')
+    if(name){hello.hidden=false;await wait(reduced?950:2150)}
     overlay.classList.add('depart')
     const flight=$('flight')
     flight.removeAttribute('inert')

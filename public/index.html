@@ -4,20 +4,21 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="preload" href="inter.woff2" as="font" type="font/woff2" crossorigin>
 <title>同行 · 2027</title>
-<link rel="stylesheet" href="style.css?v=life1"><link rel="stylesheet" href="arrival.css?v=life1"><link rel="icon" href="data:,">
-<script type="module" src="main.mjs?v=life1"></script>
+<link rel="stylesheet" href="style.css?v=camp1"><link rel="stylesheet" href="arrival.css?v=camp1"><link rel="stylesheet" href="guides.css?v=camp1"><link rel="icon" href="data:,">
+<script type="module" src="main.mjs?v=camp1"></script>
 </head>
-<body>
+<body data-mode="node">
+<button id="language" type="button">EN</button>
 <section id="arrival" aria-label="出发前" data-phase="credit">
   <canvas id="sky" aria-hidden="true"></canvas>
   <button id="credits" type="button" aria-label="同行。轻触进入下一幕">
     <span class="filmTitle">同行</span>
     <span class="invitation" hidden>让我们和全世界的人一起跨年吧。</span>
     <span class="cast" hidden>
-      <img src="partners.webp" fetchpriority="high" width="1122" height="1402" alt="">
+      <i class="signal" aria-hidden="true"></i>
       <span>小Chat <span class="times">×</span> 小Work</span>
+      <small class="companion">以及她们的人类伙伴</small>
     </span>
-    <span class="companion" hidden>以及他们的人类伙伴</span>
     <span class="present" hidden>倾情巨献</span>
   </button>
   <button id="skipCredits" type="button">跳过片头</button>
@@ -43,13 +44,41 @@
   <canvas id="moon" role="img" aria-label="月球"></canvas>
   <div id="planet"><canvas id="earth" aria-label="地球"></canvas></div>
   <canvas id="trace" aria-hidden="true"></canvas>
+  <canvas id="moonRock" hidden aria-hidden="true"></canvas>
+  <button id="moonTarget" aria-label="靠近月球" hidden></button>
+  <div id="outpost" hidden aria-hidden="true"><canvas></canvas><i></i><i></i></div>
+  <div id="moonPad"></div>
+  <button id="earthHome" hidden aria-label="返回地球"></button>
+  <div id="labels"></div>
   <button id="approach" aria-label="靠近地球"></button>
-  <div id="phase" hidden><canvas aria-hidden="true"></canvas><div>地心月相<span></span></div></div>
+  <button id="phase" aria-label="从地球望月" hidden><canvas aria-hidden="true"></canvas><span class="phaseLabel">地心月相<b></b></span></button>
   <button id="locate" hidden>前往成都</button>
   <button id="pin" hidden aria-label="成都"><span>成都</span></button>
 </div>
-<div id="city" hidden>中国 · 成都<small>30.67° N　104.06° E</small></div>
+<div id="city" hidden>成都<small>30.67° N　104.06° E</small></div>
 <button id="back" hidden aria-label="返回上一级视角"><svg viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button>
+<section id="moonNav">
+  <div><button id="fromEarth">从地球望月</button><button id="earthrise">回望地球</button></div>
+  <div id="lunarInfo" hidden></div>
+</section>
+<button id="call" aria-label="呼叫领航员" title="呼叫领航员"><i class="signal"></i></button>
+<button id="land" hidden>跳过航行</button>
+<button id="silence" hidden>隐藏界面</button>
+<button id="restore" hidden aria-label="显示界面"></button>
+<button id="story" hidden><small></small><span></span></button>
+<section id="radio" hidden>
+  <button id="speech"><small></small><span></span></button>
+  <div id="answers" hidden></div>
+  <div id="radioTools"><button id="pauseLine"></button><button id="skipLine">跳过</button><button id="muteLine">关闭引导</button></div>
+</section>
+<button id="follow" hidden>自由探索</button>
+<section id="itinerary">
+  <div id="company"></div>
+  <h2 id="place"></h2>
+  <time id="local"></time>
+  <p id="passage"></p>
+</section>
+<div id="coda" hidden></div>
 <main>
   <h1 id="heading">距离 <span>2027</span> 年还有</h1>
   <button id="letter" hidden><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="1.5"/><path d="m3 6 9 7 9-7"/></svg>拆开新年信笺</button>
@@ -64,11 +93,14 @@
 <div id="alert" role="status"></div>
 
 <footer>
+  <div id="ahead"></div>
   <div class="bar">
+    <span id="elapsed"></span>
     <button id="light" aria-haspopup="dialog">点一盏灯</button>
     <label><span id="daytext">----.--.--</span><span id="civil"></span><input id="picker" type="date" min="2000-01-01" aria-label="选择日期"></label>
     <button id="home">回到现在</button>
   </div>
+  <div id="journey" role="progressbar" aria-label="全球跨年进度" aria-valuemin="0" aria-valuemax="90000"></div>
   <div id="ruler"><canvas id="scale" role="slider" tabindex="0" aria-label="浏览日期，左右键按天移动，按住 Shift 按年移动"></canvas></div>
 </footer>
 </div>

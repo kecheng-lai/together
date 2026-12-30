@@ -212,3 +212,117 @@ dialog.legacy{position:fixed;z-index:10;inset:0;margin:auto;height:fit-content;b
   #moment div{gap:1px 6px}
   #moment p{margin-top:.2em}
 }
+
+/* Live passage. The same footer remains the only timeline. */
+#language,#follow{position:absolute;z-index:6;right:max(12px,env(safe-area-inset-right));top:max(5px,env(safe-area-inset-top));
+  min-height:40px;padding:0 10px;color:#bdc6d2;font:13px Inter,var(--serif);letter-spacing:.08em;text-shadow:0 1px 5px black}
+#follow{z-index:3;right:max(66px,calc(env(safe-area-inset-right) + 58px));color:#f0dbbd}
+#flight:not(.touring) :is(#itinerary,#journey,#elapsed,#ahead),
+.touring :is(#locate,#pin,#back,#phase,#city,#ruler,#home,.bar label,#approach,#about,#distance,h1,#count,.units){display:none}
+#flight.touring{cursor:default}
+#flight.touring main{position:absolute;inset:auto;transform:none;width:auto}
+.touring #letter,.touring #light{font:14px var(--serif);margin:0;min-height:38px;height:auto;letter-spacing:.06em}
+.touring #letter{padding:0;gap:5px}
+.touring #light{left:0}
+#flight.touring footer{bottom:max(2.3%,env(safe-area-inset-bottom));width:min(88vw,880px);pointer-events:none}
+.touring footer button{pointer-events:auto}
+#flight.touring main{right:max(6vw,calc(50vw - 440px));bottom:calc(max(2.3%,env(safe-area-inset-bottom)) + 15px);z-index:2}
+#itinerary,#coda{pointer-events:none;position:absolute;text-align:center;white-space:pre-line;
+  text-shadow:0 1px 5px #000,0 0 24px #000;color:#e6e9f0;font:300 16px/1.7 var(--serif)}
+#itinerary{top:45%;left:3vw;width:min(21vw,340px);transform:translateY(-50%);text-align:left}
+#company,#local,#ahead,#elapsed{color:#bec9db;font:300 13px/1.7 Inter,var(--serif);letter-spacing:.055em;font-variant-numeric:tabular-nums}
+#place{font:300 clamp(24px,3.1vw,42px)/1.3 var(--serif);color:#f7e4c7;letter-spacing:.1em;margin:10px 0}
+#passage{margin:1.25em 0 0;letter-spacing:.05em;overflow-wrap:anywhere;text-wrap:pretty;min-height:5em}
+#coda{bottom:17%;left:5%;width:90%;font-size:clamp(15px,2.4vh,24px)}
+#journey{height:1px;background:linear-gradient(to right,#ffdda9 var(--progress),#576072 var(--progress));position:relative;margin:14px 0}
+#journey i,#journey:after{position:absolute;top:-2px;width:1px;height:5px;background:#acb6c5}
+#journey:after{content:'';left:var(--progress);background:#fff1cf;box-shadow:0 0 9px #ffd492;top:-4px;height:9px}
+#ahead{text-shadow:0 1px 4px black,0 0 8px black;color:#e0e4ed}
+#elapsed{color:#f4dfc0;line-height:38px}
+#locate{top:max(8%,54px)}
+body[data-rehearsal=true]::after{top:auto;bottom:3px;left:6px;right:auto;font-size:10px}
+:lang(en) .filmTitle{font-size:clamp(26px,7vw,62px);letter-spacing:.21em;padding-left:.21em}
+:lang(en) :is(#moment,#moment small,#home,#light,#letter,.centerpiece p,.centerpiece h2,#place,#passage,#anonymous){letter-spacing:.025em}
+:lang(en) .units{font-size:clamp(10px,1.7vh,14px)}
+:lang(en) #locations{grid-template-columns:repeat(2,1fr)}
+:lang(en) #locations button{overflow-wrap:anywhere;height:auto;min-height:40px}
+@media(max-aspect-ratio: 3/2){
+  #itinerary{left:5%;width:90%;top:max(6%,48px);transform:none;text-align:center}
+  #place{margin:3px 0;font-size:clamp(21px,4.9vw,31px)}
+  #passage{position:fixed;bottom:max(15%,118px);margin:0;left:6%;width:88%;min-height:0}
+  .touring #space:after{opacity:1;background:linear-gradient(#01040a99,transparent 35%,transparent 62%,#01040af0 87%)}
+}
+@media(max-width:600px){
+  #company,#local,#ahead,#elapsed{font-size:11px;letter-spacing:.02em}
+  #passage{font-size:14px;line-height:1.55}
+  .touring #light,.touring #letter{font-size:12px;padding:0}
+  .touring #letter svg,.touring #light:before{display:none}
+  #flight.touring #letter{font-size:12px;padding:0}
+  :lang(en) #light,:lang(en) #home{font-size:11px}
+  :lang(en) .bar label{font-size:13px}
+  :lang(en) #city{letter-spacing:.1em}
+}
+@media(max-height:530px) and (orientation:landscape){
+  #itinerary{top:43%;left:3%;width:26%;text-align:left;transform:translateY(-50%)}
+  #place{font-size:19px;margin:3px 0}
+  #passage{position:static;font-size:12px;line-height:1.45;margin-top:8px;min-height:0}
+  #company,#local,#ahead,#elapsed{font-size:10px}
+  #journey{margin:6px 0}
+  #flight.touring main{bottom:calc(max(2.3%,env(safe-area-inset-bottom)) + 7px)}
+  .touring #space:after{opacity:1;background:linear-gradient(transparent 70%,#01040abd)}
+}
+#itinerary{white-space:normal}
+#passage{white-space:pre-line}
+@media(max-width:720px){
+  #flight:has(#follow:not([hidden])):not(.touring) #follow{top:max(42px,env(safe-area-inset-top));right:8px}
+  #flight:has(#follow:not([hidden])) #locate{top:90px}
+}
+@media(max-width:480px){
+  #flight.near #phase{top:54px;left:12px}
+  #flight.near main{max-width:calc(100vw - 120px)}
+}
+@media(max-height:530px) and (orientation:landscape){
+  #flight:not(.touring) #phase{top:48px;left:10px}
+}
+
+/* The lunar branch shares the existing space, dial and live lamp overlay. */
+#moonTarget{position:absolute;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;pointer-events:auto;z-index:2}
+#phase{pointer-events:auto;text-align:left}
+#phase b{display:block;font-weight:300;color:#f3ecde}
+#phase .phaseLabel{font-size:12px;color:#a9b8cc}
+#moonRock,#moonPad{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
+#moonPad,#moonNav,.lunar :is(#phase,#locate,#approach,#pin,#about,#city,h1,#count,.units,#distance){display:none}
+.lunar #moonPad{display:block;pointer-events:auto;touch-action:none;cursor:grab;z-index:3}
+.lunar #moonPad:active{cursor:grabbing}
+.lunar #moonNav{display:block;position:absolute;top:max(2vh,env(safe-area-inset-top));width:100%;text-align:center;pointer-events:none}
+#moonNav button{pointer-events:auto;font:14px var(--serif);letter-spacing:.08em;min-height:44px;margin:0 14px;color:#b1bccb;text-shadow:0 1px 6px black}
+#moonNav button[aria-pressed=true]{color:#ffe4bc}
+#lunarInfo{font:13px Inter,var(--serif);color:#c5cbd5;letter-spacing:.055em;text-shadow:0 1px 6px black}
+#flight.lunar footer{bottom:max(1%,env(safe-area-inset-bottom));width:min(94vw,690px);text-shadow:0 1px 6px #000}
+.lunar #ruler{height:clamp(40px,6vh,65px)}
+.lunar #space:after{z-index:2;opacity:var(--rise,0);background:linear-gradient(transparent 70%,#01030829 79%,#010308d9 100%)}
+.lunar :is(#elapsed,#light,#home,#civil,label){text-shadow:0 1px 4px #000,0 0 12px #000}
+.lunar #moonNav:has(#earthrise[aria-pressed=true]){opacity:.6}
+.lunar #moonNav:focus-within,.lunar #moonNav:hover{opacity:1}
+.touring :is(#moonNav,#moonPad,#moonTarget){display:none}
+@media(max-height:510px) and (orientation:landscape){
+  .lunar #moonNav{width:26%;left:4%;top:24%;text-align:left}
+  .lunar #moonNav button{margin:0 12px 0 0;min-height:34px;font-size:12px}
+  .lunar #lunarInfo{margin-top:8px;font-size:11px;line-height:1.65}
+  .lunar #ruler{height:34px}
+  #flight.lunar footer{bottom:max(1px,env(safe-area-inset-bottom))}
+  .lunar .bar{height:25px}
+}
+.lunar .bar label{font-size:15px}
+.lunar .bar button{font-size:13px}
+#flight.lunar main{top:13%;width:auto;right:3%;left:auto;transform:none}
+#flight.lunar #letter{font-size:12px;height:auto;margin:0;padding:6px}
+.lunar #echo{bottom:17%}
+@media(max-width:720px){
+  #moonNav button{font-size:12px;margin:0 7px}
+  #lunarInfo{font-size:11px;letter-spacing:0}
+  #flight.lunar main{top:15%}
+  #flight.lunar #letter{font-size:11px}
+  .lunar .bar button{font-size:11px}
+  .lunar .bar label{font-size:13px}
+}

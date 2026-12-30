@@ -382,3 +382,17 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
+
+月面 / Lunar surface
+NASA Scientific Visualization Studio, CGI Moon Kit (SVS 4720), Ernie Wright.
+https://science.nasa.gov/svs/cgi-moon-kit/
+LROC WAC Hapke-normalized colour mosaic, December 2025 edition.
+Credit: NASA/GSFC/Arizona State University. Source lroc_color_16bit_srgb_4k.tif.
+LOLA elevation: NASA/GSFC/MIT. Source ldem_16_uint.tif, 16 samples per degree.
+Derived by Together: downsampling, WebP, spherical tangent-space normals,
+quantized elevation, illumination, artistic scale, camera and Earthshine.
+Reference: NASA SVS 5587, Moon Phase and Libration, 2026.
+https://science.nasa.gov/svs/moon-phase-and-libration-2026/
+NASA image use and attribution guidelines:
+https://www.nasa.gov/nasa-brand-center/images-and-media/
+NASA does not endorse this project. No NASA insignia are used.

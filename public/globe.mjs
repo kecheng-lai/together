@@ -267,7 +267,7 @@ export async function globe(canvas,lost){
   function detail(z,ms,lens){
     lens.available=2
     layers.forEach((layer,i)=>{
-      if(z>=layer.at&&!layer.pending){
+      if(z>=layer.at&&(!lens.touring||i===0||z>1)&&!layer.pending){
         const base=compact?'chengdu/compact/':'chengdu/'
         layer.pending=Promise.all(Object.entries(layer.files).map(async ([key,file])=>{
           const {value}=await load(base+file+'.webp',compact?4096:8192,i===0)
@@ -306,7 +306,7 @@ export async function globe(canvas,lost){
   function draw(t,p,{lens,view,width,height,diameter,ms}){
     const {z}=lens
     detail(z,ms,lens)
-    if(z>.91&&!loadingCity){
+    if(z>1.01&&!loadingCity){
       loadingCity=import('./blocks.mjs?v=cd1').then(m=>m.cityBlocks(renderer,compact,load))
         .then(city=>{
           blocks=city

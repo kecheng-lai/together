@@ -1,3 +1,4 @@
+import {english,tr} from './language.mjs?v=camp1'
 // All distances in km, time in UTC ms. Dominant periodic terms of Meeus,
 // Astronomical Algorithms ch. 47. Angles of date -> approximate J2000 ecliptic.
 import {axes,ease,equatorial,projectVector,wrap} from './camera.mjs'
@@ -57,24 +58,26 @@ export function moonAt(t,p){
   const name=Math.abs(phase-90*quarter)<3
     ?['新月','上弦月','满月','下弦月'][quarter%4]
     :['蛾眉月','盈凸月','亏凸月','残月'][Math.floor(phase/90)]
-  return {...moon,light,geocentric,fraction,name}
+  const earthPhase=Math.acos(Math.max(-1,Math.min(1,1-2*fraction)))
+  // Lambert phase function for the sunlit portion of Earth seen from the Moon.
+  const earthLight=Math.max(0,(Math.sin(earthPhase)+(Math.PI-earthPhase)*Math.cos(earthPhase))/Math.PI)
+  return {...moon,light,towardEarth,earthLight,geocentric,fraction,name}
 }
 
 // The orbital diagram compresses the Earth–Moon distance only after computing
 // light and orientation. A separate disk shows the actual geocentric phase.
 export function lunarProjection(moon,view,diameter){
   const q=projectVector(moon.position,view.inertial)
-  const scale=diameter*1.35/384400
-  return {dx:q.x*scale,dy:-q.y*scale,front:q.z>0,size:diameter*1737.4/6371}
+  const scale=diameter*1.53/384400
+  return {dx:q.x*scale,dy:-q.y*scale,front:q.z>0,size:diameter*.40}
 }
 
-// Small disks share an orthographic ray/sphere intersection. The dark maria
-// are stylized albedo features in body coordinates, never screen-space masks.
-function disk(canvas,moon,frame,size){
-  const n=Math.min(176,Math.max(36,Math.ceil(size*2)))
+// Small disks and the no-WebGL path use the same LROC image coordinates.
+function disk(canvas,moon,frame,size,map){
+  const n=Math.min(480,Math.max(44,Math.ceil(size*1.7)))
   if(canvas.width!==n||canvas.height!==n)canvas.width=canvas.height=n
   const c=canvas.getContext('2d'),img=c.createImageData(n,n),out=img.data
-  const L=projectVector(moon.light,frame)
+  const L=projectVector(moon.light,frame),E=projectVector(moon.towardEarth,frame)
   const m=moon.body
   const axis=i=>projectVector({x:m[i],y:m[i+1],z:m[i+2]},frame)
   const A=axis(0),B=axis(3),C=axis(6)
@@ -83,38 +86,89 @@ function disk(canvas,moon,frame,size){
     for(let k=0;k<n;k++,i+=4){
       const x=(2*k+1)/n-1,r=x*x+y*y
       if(r>=1)continue
-      const z=Math.sqrt(1-r),mu=x*L.x+y*L.y+z*L.z
+      const z=Math.sqrt(1-r),mu=Math.max(0,x*L.x+y*L.y+z*L.z)
       const u=A.x*x+A.y*y+A.z*z,v=B.x*x+B.y*y+B.z*z,w=C.x*x+C.y*y+C.z*z
-      const rough=Math.sin(34*u+53*v)*Math.cos(48*w-17*v)
-      const maria=Math.sin(9*v+2*w)*Math.cos(8*w-u)+.42*Math.sin(21*v+14*w)+.18*rough
-      const reflectance=.97-.30*ease((maria+.08)*1.65)*ease((u+.3)*2)+.085*rough
-      const direct=Math.max(0,mu)
-      const light=reflectance*(19+218*Math.sqrt(direct/(.42+.58*(direct+z)/2)))
-      out[i]=light;out[i+1]=light*.985+2;out[i+2]=light*.9+9
+      const col=Math.floor(512*(.5+Math.atan2(v,u)/(2*Math.PI)))%512
+      const row=Math.min(255,Math.floor(256*(.5-Math.asin(Math.min(1,Math.max(-1,w)))/Math.PI)))
+      const index=(row*512+col)*4
+      const bounce=Math.sqrt(moon.earthLight*Math.max(0,x*E.x+y*E.y+z*E.z))
+      const light=.016+1.08*Math.sqrt(mu*(.36+1.28/(mu+z)))
+      out[i]=(map?.[index]??160)*(light+.091*bounce)
+      out[i+1]=(map?.[index+1]??160)*(light+.122*bounce)
+      out[i+2]=(map?.[index+2]??160)*(light+.171*bounce)
       out[i+3]=255*Math.min(1,(1-r)*n/3)
     }
   }
   c.putImageData(img,0,0)
 }
 
-export function lunarScene(canvas,readout){
-  const icon=readout.querySelector('canvas'),text=readout.querySelector('span')
-  return (t,p,view,px,py,diameter,z)=>{
-    canvas.hidden=z>=1.15
-    readout.hidden=z<.94||z>1.1
-    if(canvas.hidden&&readout.hidden)return
-    const moon=moonAt(t,p)
-    const {dx,dy,size,front}=lunarProjection(moon,view,diameter)
-    const x=px+dx,y=py+dy
-    canvas.classList.toggle('front',front)
-    Object.assign(canvas.style,{left:x+'px',top:y+'px',width:size+'px',opacity:1-ease((z-1)/.15)})
-    if(x+size/2>0&&x-size/2<innerWidth&&y+size/2>0&&y-size/2<innerHeight)
-      disk(canvas,moon,view.inertial,size)
-    if(!readout.hidden){
-      disk(icon,moon,moon.geocentric,30)
-      const info=moon.name+' · '+Math.round(moon.fraction*100)+'%'
-      if(text.textContent!==info)text.textContent=info
-      readout.title='地心月相 · 地月距离约 '+Math.round(moon.km).toLocaleString('zh-CN')+' 公里'
+const names={新月:'New moon',上弦月:'First quarter',满月:'Full moon',下弦月:'Last quarter',蛾眉月:'Waxing crescent',盈凸月:'Waxing gibbous',亏凸月:'Waning gibbous',残月:'Waning crescent'}
+export function lunarScene(canvas,readout,lens){
+  const $=id=>document.getElementById(id)
+  const icon=readout.querySelector('canvas'),text=readout.querySelector('b')
+  const target=$('moonTarget'),rock=$('moonRock')
+  let map,loading,render
+  const refresh=()=>lens.revision++
+  const image=new Image()
+  image.onload=()=>{
+    const tmp=document.createElement('canvas')
+    tmp.width=512;tmp.height=256
+    const ctx=tmp.getContext('2d')
+    ctx.drawImage(image,0,0)
+    map=ctx.getImageData(0,0,512,256).data
+    refresh()
+  }
+  image.src='lunar/color-512.webp'
+  return (t,p,original,z,w,h,ms,changed)=>{
+    const {view,px,py,diameter}=original
+    lens.moonBasis=view.inertial
+    if(z>=1.15&&!lens.lunar){
+      canvas.hidden=rock.hidden=readout.hidden=target.hidden=true
+      return
     }
+    if(!changed&&!lens.lunar)return
+    const moon=moonAt(t,p)
+    let {dx,dy,size,front}=lunarProjection(moon,view,diameter)
+    // Compress projected separation near Earth; leave the orbit and phase alone.
+    const near=ease((z-.48)/.5)
+    size*=1-.73*near
+    const fit=Math.min(1,(w*.5-size*.58)/Math.abs(dx||1),(h*.5-size*.58-70)/Math.abs(dy||1))
+    dx*=1-near*(1-fit)
+    dy*=1-near*(1-fit)
+    const disc={x:px+dx,y:py+dy,size,front,view:view.inertial}
+    const close=lens.scope.locate(moon,original,disc,w,h,t,ms)
+    if(!changed)return close
+    if(close&&!loading&&rock.getContext('webgl2',{alpha:true,antialias:false})){
+      loading=import('./lunar-gl.mjs?v=camp1').then(m=>m.lunarRenderer(rock,refresh))
+        .then(draw=>{render=draw;refresh()}).catch(()=>{refresh()})
+    }
+    let gpu=false
+    if(close&&render)try{gpu=render(moon,close,w,h)}catch{render=null}
+    rock.hidden=!gpu
+    const d=close??disc
+    const visible=d.x+d.size/2>0&&d.x-d.size/2<w&&d.y+d.size/2>0&&d.y-d.size/2<h
+    const hiddenByEarth=!front&&Math.hypot(dx,dy)<(diameter-size)/2
+    canvas.hidden=gpu||!visible
+    target.hidden=!!close||!visible||hiddenByEarth||z>1.05||lens.touring
+    readout.hidden=z<.94||z>1.1||!!close
+    if(!canvas.hidden){
+      canvas.classList.toggle('front',d.front)
+      Object.assign(canvas.style,{left:d.x+'px',top:d.y+'px',width:d.size+'px',opacity:1-ease((z-1)/.15)})
+      disk(canvas,moon,d.view,d.size,map)
+    }
+    if(!target.hidden)Object.assign(target.style,{left:d.x+'px',top:d.y+'px',width:Math.max(42,d.size)+'px'})
+    const info=tr(moon.name,names[moon.name])+' · '+Math.round(moon.fraction*100)+'%'
+    lens.phase=info
+    const distance=tr('距地球约 ','Distance ≈ ')+Math.round(moon.km).toLocaleString('en-US')+tr(' 公里',' km')
+    if(!readout.hidden){
+      disk(icon,moon,moon.geocentric,30,map)
+      text.textContent=info
+      readout.title=distance
+    }
+    if(close){
+      $('lunarInfo').textContent=info+'  ·  '+distance
+      $('lunarInfo').hidden=$('fromEarth').getAttribute('aria-pressed')!=='true'||close.rise>0
+    }
+    return close
   }
 }

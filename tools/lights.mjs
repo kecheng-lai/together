@@ -2,7 +2,7 @@ import {DatabaseSync} from 'node:sqlite'
 import {mkdirSync} from 'node:fs'
 import {join} from 'node:path'
 import {randomUUID,createHash} from 'node:crypto'
-import {cities} from '../public/cities.mjs'
+import {lampPlace} from './lamp-input.mjs'
 
 export function openLights(dir){
   if(dir)mkdirSync(dir,{recursive:true,mode:0o700})
@@ -46,9 +46,8 @@ export function openLights(dir){
       return snapshot={places,total,events,stories:stories.all()}
     },
     add({city,wish,key,activity=''},at){
-      const place=cities.find(p=>p.city===city)
-      if(!place||!/^[0-9a-f]{32}$/.test(key)||[...wish].length>42||[...activity].length>42||
-        /[\p{Cc}\p{Cs}\u202a-\u202e\u2066-\u2069<>]/u.test(wish+activity))return null
+      const place=lampPlace({city,wish,key,activity})
+      if(!place)return null
       const hash=createHash('sha256').update(key).digest('hex')
       const prior=existing.get(hash)
       if(prior)return {event:prior,repeated:true}

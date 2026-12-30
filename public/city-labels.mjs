@@ -1,0 +1,91 @@
+import {projectPoint,ease,sidereal,wrap} from './camera.mjs'
+import {localTime,scenes,imagine} from './moments.mjs?v=camp1'
+import {english,tr} from './language.mjs?v=camp1'
+
+const $=id=>document.getElementById(id)
+export function cityLabels(lens){
+  const root=$('labels'),story=$('story')
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+  const labels=Object.keys(scenes).map(city=>{
+    const p=localTime(city,0)
+    if(!p)return null
+    const button=document.createElement('button')
+    button.innerHTML='<i></i><span></span><time></time>'
+    root.append(button)
+    button.onclick=()=>{
+      lens.freeze()
+      lens.guides.event('city')
+      lens.focus={p,lon:lens.lon,lat:lens.lat,start:performance.now()}
+      lens.revision++
+    }
+    return {p,button}
+  }).filter(Boolean)
+  let minute,zoom=0,lastTrack=0
+  lens.unfocus=()=>{
+    if(!lens.focus)return false
+    lens.focus=null
+    story.hidden=true
+    lens.revision++
+    return true
+  }
+  story.onclick=lens.unfocus
+  function tick(ms,t){
+    const focus=lens.focus
+    if(!focus&&!zoom)return
+    if(focus){
+      if(zoom===1&&Math.abs(lastTrack-t)<1000)return
+      lastTrack=t
+      const {p,lon,lat,start}=focus
+      const k=reduced?1:ease((ms-start)/1620)
+      lens.lon=wrap(lon+wrap(p.lon+sidereal(t)-lon)*k)
+      lens.lat=lat+(p.lat-lat)*k
+      zoom=k
+    }else zoom=reduced?0:Math.max(0,zoom-.05)
+    lens.revision++
+  }
+  // The line connects the measured text rectangle to the true surface point.
+  function draw({changed,z,w,h,t,view,px,py,diameter}){
+    const key=Math.floor(t/60000)
+    if(!changed&&minute===key)return
+    minute=key
+    root.hidden=!!(z<.94||z>1.06||lens.lunar||lens.touring||lens.showing)
+    if(root.hidden){story.hidden=true;return}
+    const narrow=w<620,small=h<530
+    const width=narrow?90:121,limit=narrow||small?4:7
+    const used=[]
+    if(!$('moonTarget').hidden)used.push($('moonTarget').getBoundingClientRect())
+    if(!$('radio').hidden)used.push($('radio').getBoundingClientRect())
+    if(!$('pin').hidden)used.push($('pin').getBoundingClientRect())
+    let count=0
+    for(const {p,button} of labels){
+      const dot=projectPoint(p,view)
+      button.hidden=true
+      if(dot.z<.14||count>=limit||lens.focus&&p!==lens.focus.p)continue
+      const x=px+dot.x*diameter/2,y=py-dot.y*diameter/2
+      const city=localTime(p.city,t)
+      if(!city)continue
+      for(const dy of [-34,35,-60,60]){
+        const left=Math.min(w-width-8,Math.max(8,x+(x<px?-width-15:15))),top=y+dy-20
+        if(top<(small?69:101)||top+40>h-(small?72:117))continue
+        if(used.some(r=>left<r.right+5&&left+width>r.left-5&&top<r.bottom+3&&top+40>r.top-3))continue
+        used.push({left,top,right:left+width,bottom:top+40})
+        const dx=left+width/2-x
+        const line=button.firstChild
+        Object.assign(line.style,{left:x-left+'px',top:y-top+'px',width:Math.hypot(dx,dy)*.76+'px',transform:'rotate('+Math.atan2(dy,dx)+'rad)'})
+        button.children[1].textContent=english?city.en.toUpperCase():city.city+(narrow||city.en.length>10?'':'　'+city.en.toUpperCase())
+        button.lastChild.textContent=city.clock
+        Object.assign(button.style,{left:left+'px',top:top+'px',width:width+'px'})
+        button.hidden=false
+        count++
+        break
+      }
+    }
+    if(lens.focus&&zoom>.55){
+      const time=localTime(lens.focus.p.city,t)
+      story.hidden=false
+      story.firstChild.textContent=tr(time.city,time.en)+' · '+time.clock+'　'+tr('此刻的想象','An imagined moment')+(lens.guides.muted?'':tr('　/ 小Chat','　/ XiaoChat'))
+      story.lastChild.textContent=imagine(time)
+    }
+  }
+  return {tick,draw,get scale(){return 1+zoom*.38}}
+}

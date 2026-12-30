@@ -2,7 +2,7 @@ name: Static preview
 on:
   push:
     branches: [main]
-    paths: ['public/**', '.github/workflows/pages.yml']
+    paths: ['public/**', 'tools/public-build.mjs', '.github/workflows/pages.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -21,40 +21,15 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
       - name: Prepare public assets only
         run: |
-          cp -R public preview
-          cd preview
-          python3 - <<'PY'
-          from pathlib import Path
-          def edit(file, substitutions):
-              p = Path(file)
-              s = p.read_text()
-              for old, new in substitutions:
-                  assert s.count(old) == 1, old
-                  s = s.replace(old, new)
-              p.write_text(s)
-          edit('index.html', [
-              ('<title>同行 · 2027', '<title>同行 · 2027 · 预览'),
-              ('在这颗星球上，生活着八十多亿人。', '预览版 · 倒计时使用设备时间'),
-              ('而此刻，屏幕前的你是谁？', '一起去看看地球吧。'),
-              ('<div class="entry">', '<div class="entry" hidden>'),
-              ('匿名出发', '出发'),
-              ('id="light" aria-haspopup="dialog">点一盏灯', 'id="light" aria-haspopup="dialog">预览说明')
-          ])
-          edit('main.mjs', [
-              ('arrival(identify,', 'arrival(async()=>{},'),
-              ('  lamps.start()', "  $('light').onclick=information"),
-              ('async function sync(){', 'async function sync(){offset=Date.now()-performance.now()}\nasync function serverSync(){'),
-              ("$('letter').hidden=false", "$('count').hidden=true;document.querySelector('.units').hidden=true"),
-              ("show('同行','", "show('同行 · 预览','本页使用设备时间，未开放点灯和私人信件。\\n\\n")
-          ])
-          edit('lanterns.mjs', [('async function refresh(){', 'async function refresh(){}\n  async function serverRefresh(){')])
-          PY
-          node --check main.mjs
-          node --check lanterns.mjs
+          node tools/public-build.mjs preview
+          node --check .build/preview/main.mjs
       - uses: actions/upload-pages-artifact@v4
         with:
-          path: preview
+          path: .build/preview
       - id: deploy
         uses: actions/deploy-pages@v4

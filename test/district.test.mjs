@@ -46,8 +46,8 @@ test('成都立体建筑和车流数据可解析，三角形索引和分类有�
   assert.equal(roads.length,1261)
   assert.ok(roads.every(r=>r.length>0&&r.rank>=4&&r.pts.at(-1).s===r.length))
 })
-test('片头五幕按可见帧推进，轻触只翻一幕，独立跳过，后台和长帧不跳页',t=>{
-  const cards=Array.from({length:5},(_,i)=>({style:{},textContent:String(i)}))
+test('片头四幕按可见帧推进，轻触只翻一幕，独立跳过，后台和长帧不跳页',t=>{
+  const cards=Array.from({length:4},(_,i)=>({style:{},textContent:String(i)}))
   const els={arrival:{dataset:{}},credits:{children:cards,setAttribute(){},querySelector:()=>({})},
     skipCredits:{},who:{},anonymous:{}}
   let frame,ms=0,pause
@@ -61,7 +61,7 @@ test('片头五幕按可见帧推进，轻触只翻一幕，独立跳过，后�
     for(const mode of ['auto','tap','skip']){
       els.arrival.dataset.phase='credit';els.credits.hidden=els.skipCredits.hidden=false;els.who.hidden=true
       arrival(()=>{},()=>{})
-      for(let i=0;i<5;i++){
+      for(let i=0;i<cards.length;i++){
         advance(8)
         assert.equal(cards[i].style.opacity,1)
         document.hidden=true;pause();advance(80)

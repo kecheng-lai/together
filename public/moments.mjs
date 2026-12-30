@@ -1,44 +1,48 @@
-import {cities} from './cities.mjs'
+import {english,tr} from './language.mjs?v=camp1'
+import {scenesEn} from './scenes-en.mjs?v=camp1'
+import {cities} from './cities.mjs?v=camp1'
+import {stations} from './stations.mjs?v=camp1'
 import {projectPoint} from './camera.mjs'
 
 // Keep the city directory authoritative for coordinates, including submissions.
 const regions=new Map()
-for(const line of `日本 Asia/Tokyo 东京 大阪 京都 横滨
-韩国 Asia/Seoul 首尔
-新加坡 Asia/Singapore 新加坡
-马来西亚 Asia/Kuala_Lumpur 吉隆坡
-泰国 Asia/Bangkok 曼谷
-越南 Asia/Ho_Chi_Minh 河内 胡志明市
-印度尼西亚 Asia/Jakarta 雅加达
-阿联酋 Asia/Dubai 迪拜
-印度 Asia/Kolkata 新德里
-澳大利亚 Australia/Sydney 悉尼
-澳大利亚 Australia/Melbourne 墨尔本
-新西兰 Pacific/Auckland 奥克兰
-英国 Europe/London 伦敦 爱丁堡
-法国 Europe/Paris 巴黎
-德国 Europe/Berlin 柏林 慕尼黑
-瑞士 Europe/Zurich 苏黎世
-荷兰 Europe/Amsterdam 阿姆斯特丹
-意大利 Europe/Rome 罗马
-西班牙 Europe/Madrid 马德里
-俄罗斯 Europe/Moscow 莫斯科
-埃及 Africa/Cairo 开罗
-南非 Africa/Johannesburg 开普敦
-美国 America/New_York 纽约 波士顿 华盛顿
-美国 America/Chicago 芝加哥
-美国 America/Los_Angeles 洛杉矶 旧金山 西雅图 圣迭戈
-加拿大 America/Vancouver 温哥华
-加拿大 America/Toronto 多伦多 蒙特利尔
-巴西 America/Sao_Paulo 圣保罗
-阿根廷 America/Argentina/Buenos_Aires 布宜诺斯艾利斯
-中国 Asia/Hong_Kong 香港
-中国 Asia/Macau 澳门
-中国 Asia/Taipei 台北 高雄`.split('\n')){
-  const [country,zone,...names]=line.split(' ')
-  for(const name of names)regions.set(name,{country,zone})
+for(const line of `Asia/Tokyo 东京 大阪 京都 横滨
+Asia/Seoul 首尔
+Asia/Singapore 新加坡
+Asia/Kuala_Lumpur 吉隆坡
+Asia/Bangkok 曼谷
+Asia/Ho_Chi_Minh 河内 胡志明市
+Asia/Jakarta 雅加达
+Asia/Dubai 迪拜
+Asia/Kolkata 新德里
+Australia/Sydney 悉尼
+Australia/Melbourne 墨尔本
+Pacific/Auckland 奥克兰
+Europe/London 伦敦 爱丁堡
+Europe/Paris 巴黎
+Europe/Berlin 柏林 慕尼黑
+Europe/Zurich 苏黎世
+Europe/Amsterdam 阿姆斯特丹
+Europe/Rome 罗马
+Europe/Madrid 马德里
+Europe/Moscow 莫斯科
+Africa/Cairo 开罗
+Africa/Johannesburg 开普敦
+America/New_York 纽约 波士顿 华盛顿
+America/Chicago 芝加哥
+America/Los_Angeles 洛杉矶 旧金山 西雅图 圣迭戈
+America/Vancouver 温哥华
+America/Toronto 多伦多 蒙特利尔
+America/Sao_Paulo 圣保罗
+America/Argentina/Buenos_Aires 布宜诺斯艾利斯
+Asia/Hong_Kong 香港
+Asia/Macau 澳门
+Asia/Taipei 台北 高雄`.split('\n')){
+  const [zone,...names]=line.split(' ')
+  for(const name of names)regions.set(name,{zone})
 }
-const directory=new Map(cities.map(p=>[p.city,{...p,...(regions.get(p.city)??{country:'中国',zone:'Asia/Shanghai'})}]))
+for(const {city,zone} of stations)regions.set(city,{zone})
+const directory=new Map(cities.map(p=>[p.city,{...p,...(regions.get(p.city)??{zone:'Asia/Shanghai'})}]))
 const formatters=new Map()
 export function localTime(city,t){
   const place=directory.get(city)
@@ -75,15 +79,15 @@ export const scenes={
 }
 export function imagine(time){
   const {city,month,day,hour:h}=time
-  if(month===12&&day===31&&h===23&&city==='东京')return '桌上摆了两碗跨年荞麦面，有人还在等门铃响。'
-  if(month===1&&day===1&&h===0&&city==='成都')return '阳台上，有人把电话举高，想让那头也听见新年。'
-  if(month===12&&day===31&&h>=17&&h<21&&city==='悉尼')return '有人在港湾边摊开野餐毯，给晚到的朋友留了位置。'
+  if(month===12&&day===31&&h===23&&city==='东京')return tr('桌上摆了两碗跨年荞麦面，有人还在等门铃响。','Two bowls of New Year soba wait for the doorbell.')
+  if(month===1&&day===1&&h===0&&city==='成都')return tr('阳台上，有人把电话举高，想让那头也听见新年。','Someone holds a phone up on the balcony to share the sound of midnight.')
+  if(month===12&&day===31&&h>=17&&h<21&&city==='悉尼')return tr('有人在港湾边摊开野餐毯，给晚到的朋友留了位置。','A picnic blanket by the harbour saves a place for a friend.')
   const summer=month>=6&&month<=8,winter=month===12||month<=2
-  if(winter&&city==='伦敦'&&h>=5&&h<10)return '双层巴士上，有人用袖口擦出一小块看得见的车窗。'
-  if(winter&&city==='悉尼'&&h>=10&&h<17)return '一个孩子从海里跑回来，踩着大人的影子躲烫脚的沙。'
-  if(summer&&city==='成都'&&h>=17&&h<21)return '院子里，蒲扇一下一下地摇，西瓜还在水里冰着。'
-  if(summer&&city==='开普敦'&&h>=5&&h<10)return '等车的人把手缩进了外套袖口，捧着一杯热咖啡。'
-  return scenes[city]?.[h<5?0:h<10?1:h<17?2:h<21?3:4]
+  if(winter&&city==='伦敦'&&h>=5&&h<10)return tr('双层巴士上，有人用袖口擦出一小块看得见的车窗。','A sleeve clears a patch of glass on the double-decker.')
+  if(winter&&city==='悉尼'&&h>=10&&h<17)return tr('一个孩子从海里跑回来，踩着大人的影子躲烫脚的沙。','A child follows a long shadow across the hot sand.')
+  if(summer&&city==='成都'&&h>=17&&h<21)return tr('院子里，蒲扇一下一下地摇，西瓜还在水里冰着。','Fans stir the courtyard air. The watermelon is still cooling.')
+  if(summer&&city==='开普敦'&&h>=5&&h<10)return tr('等车的人把手缩进了外套袖口，捧着一杯热咖啡。','At the bus stop someone cups a hot coffee with both hands.')
+  return (english?scenesEn:scenes)[city]?.[h<5?0:h<10?1:h<17?2:h<21?3:4]
 }
 
 export function chooseMoment(t,view,posts=[],recent=new Set()){
