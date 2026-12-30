@@ -18,6 +18,8 @@
 
 ## 本版入口
 
+- [月球观测站 · 动作试演 v4](https://kecheng-lai.github.io/together/motion-v4.html) 提供 14 秒双人演示。可以拖动手腕、切换半速和查看骨骼。[本地运行与制作说明](Moon-stage/README.md)。
+
 - [Cloudflare 公共版](https://together-2027.sail-with-earth.workers.dev/) 支持服务器校时、匿名点灯和经过审核的投稿。没有名单、姓名或信件接口。发布条件、D1 审核和操作边界见 [Cloudflare 部署](docs/cloudflare.md)。
 - GitHub Pages 的构建命令是 `node tools/public-build.mjs preview`，仅输出 `.build/preview/`，使用设备时间且不请求 API。Node 24 服务继续使用原本的信件与 SQLite 接口。
 - 语言按浏览器首选语言选择，右上角随时切换。只在本机保存语言偏好。生活片段用地点名展示，真实投稿保留原文。

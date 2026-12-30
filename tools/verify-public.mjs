@@ -22,11 +22,17 @@ async function get(path, expected = 200) {
 async function check() {
   const page = await (await get('')).text();
   if (page !== html) throw Error('Cloudflare HTML differs from the public build');
-  for (const path of [entry,'mailbox.mjs','sky-posts.mjs','location.mjs','mail.css','places/0.bin']) {
+  for (const path of [entry,'mailbox.mjs','sky-posts.mjs','location.mjs','mail.css','places/0.bin',
+      'motion-v4/controls.js','motion-v4/show.js','motion-v4/arms.js','motion-v4/cast.js',
+      'motion-v4/chat-hair.webp','motion-v4/demo.mp4']) {
     const local = await readFile(new URL(path, root));
     const live = await (await get(path)).arrayBuffer();
     if (hash(local) !== hash(new Uint8Array(live))) throw Error('Asset mismatch ' + path);
   }
+  // Workers Static Assets canonicalises .html pages to the extensionless path.
+  const demo = await (await get('motion-v4')).text();
+  if (demo !== await readFile(new URL('motion-v4.html', root), 'utf8'))
+    throw Error('Cloudflare motion demo differs from the public build');
   const contracts = {
     time: data => Number.isFinite(data.now) && data.target === Date.parse('2026-12-31T16:00:00Z'),
     lights: data => Array.isArray(data.events) && Array.isArray(data.places) && Array.isArray(data.stories),

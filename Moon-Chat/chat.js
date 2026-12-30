@@ -463,9 +463,18 @@ function frontHair(){
  // The ears interrupt the thick side masses. Only the thin temple wisps
  // pass in front of them. The lobe belongs to the face plate.
  c.save();
- let mask=new Path2D(); mask.rect(-75,-10,1045,1031);
- for(let [x,y,f] of [[262,535,1],[670,534,-1]]){
-  mask.addPath(new Path2D(earShape),new DOMMatrix().translate(x,y).rotate(-4.584*f).scale(f,1))
+ // Draw two closed, independent contours in place. A transformed addPath
+ // can splice earlier contours into the next one in some Canvas engines.
+ const mask=new Path2D();
+ mask.rect(-75,-10,1045,1031);
+ for(const [x,y,f] of [[262,535,1],[670,534,-1]]){
+  const a=-.08*f,co=Math.cos(a),si=Math.sin(a);
+  const pt=(u,v)=>[x+co*u*f-si*v, y+si*u*f+co*v];
+  mask.moveTo(...pt(28,-28));
+  mask.bezierCurveTo(...pt(14,-62),...pt(-39,-86),...pt(-53,-52));
+  mask.bezierCurveTo(...pt(-72,-17),...pt(-31,55),...pt(21,66));
+  mask.quadraticCurveTo(...pt(69,75),...pt(61,43));
+  mask.closePath();
  }
  c.clip(mask,'evenodd');
  P('M456 110 C391 24 251 116 188 221 C186 272 168 356 164 414 Q174 451 191 511 C190 481 216 455 242 460 C286 366 346 228 449 182 C553 193 617 324 687 459 Q713 444 755 527 C752 434 704 280 650 213 C566 98 524 58 456 110Z',

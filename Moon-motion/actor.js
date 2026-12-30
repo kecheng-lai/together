@@ -91,12 +91,12 @@ const MoonActor=(()=>{
  function sheet(w,h){
   const c=document.createElement('canvas');c.width=Math.ceil(w);c.height=Math.ceil(h);return c
  }
- async function plate(model,layer,density,procedural){
+ async function plate(model,layer,density,procedural,sprites){
   const {box:[x,y,w,h],names}=layer,canvas=sheet(w*density,h*density);
   const ctx=canvas.getContext('2d');ctx.imageSmoothingQuality='high';
   for(const name of names){
-   let src;
-   if(!procedural){
+   let src=sprites?.[name];
+   if(!src&&!procedural){
     const n=model.portrait.plates.indexOf(name)+1;
     const image=new Image();image.decoding='async';
     image.src=new URL(String(n).padStart(2,'0')+'-'+name+'.png',model.assets).href;
@@ -108,8 +108,10 @@ const MoonActor=(()=>{
    }
    const sx=src.width/model.width,sy=src.height/model.height;
    ctx.drawImage(src,x*sx,y*sy,w*sx,h*sy,0,0,canvas.width,canvas.height);
-   if(src instanceof HTMLCanvasElement)src.width=src.height=1;
-   else src.removeAttribute('src')
+   if(!sprites?.[name]){
+    if(src instanceof HTMLCanvasElement)src.width=src.height=1;
+    else src.removeAttribute('src')
+   }
   }
   return {image:canvas,x,y,w,h}
  }
@@ -151,13 +153,17 @@ const MoonActor=(()=>{
    ctx.save();ctx.globalCompositeOperation='source-atop';ctx.drawImage(texture,0,0);ctx.restore()
   }}
  }
- async function create(model,{density=1,procedural=false,quality=1}={}){
+ async function create(model,{density=1,procedural=false,quality=1,costume=null,sprites=null}={}){
   const art={};
   density=clamp(density,.45,1.6);
   for(const [key,value] of Object.entries(model.plates)){
-   art[key]=await plate(model,value,Math.min(density,value.maxDensity||1.6),procedural)
+   art[key]=await plate(model,value,Math.min(density,value.maxDensity||1.6),procedural,sprites)
   }
   model.portrait.releaseGrain?.();
+  if(costume){
+   art.body.pin=art.pin;
+   costume.prepare(art.body)
+  }
   const details=expression(model,Math.max(.72,density));
   const [cx,cy]=model.eyes,[nx,ny]=model.neck;
   let spring=0,velocity=0,ready=false;
@@ -196,8 +202,11 @@ const MoonActor=(()=>{
    // A planted waist. The upper torso shears towards the neck and the collar
    // follows the ribcage. The badge is bound to the clothing plate.
    ctx.save();ctx.translate(nx+side*36,ny-8.4*air+lean*3);
-   ctx.transform(1+.011*air+.026*lean,side*.049,-side*.29,1+.014*air+.018*lean,0,0);
-   ctx.translate(-nx,-ny);layer(ctx,art.body);ctx.restore();
+   ctx.transform(1+.011*air+.026*lean,side*(costume ? .032 : .049),-side*(costume ? .077 : .29),1+.014*air+.018*lean,0,0);
+   ctx.translate(-nx,-ny);
+   if(costume)costume.torso(ctx,art.body,p);
+   else layer(ctx,art.body);
+   ctx.restore();
    details.update(p);
    head(()=>{
     const slices=quality?18:8;

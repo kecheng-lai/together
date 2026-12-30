@@ -14,6 +14,16 @@
 | `smooth` | 尝试以 60 FPS 播放，默认目标为 30 FPS |
 | `draw` | 使用源码重画全部缓存，适合本地文件录制及核对素材 |
 
+## 动作试演 v4
+
+在仓库根目录运行 `node server.mjs`，打开 [本地试演](http://127.0.0.1:8791/motion-v4.html)。[静态预览](https://kecheng-lai.github.io/together/motion-v4.html) 与 [Worker 部署路径](https://together-2027.sail-with-earth.workers.dev/motion-v4) 共用同一套文件。试演不访问访客数据、麦克风或摄像头。独立入口保留原有第一幕与航行首页。
+
+演示全长 14 秒。小Chat 挥手、转腕贴胸，4.5 秒切到小Work 点头和招手，9.35 秒进入双人邀请。拖动手腕会暂停演出，按播放恢复。纯画面按钮可切换字幕。点页面底部的链接可另看无声视频、动作稿和近景。
+
+- `public/motion-v4/show.js` 编排镜头和口型。`arms.js` 求解肩、肘、腕的位置，绘制袖子、手势、高领和工牌。`controls.js` 预载同目录的 WebP 分层图并处理指针输入。视频和两张预览图按需打开。
+- 共享角色脚本由 `node Moon-stage/build-motion-v4.mjs` 生成。修改角色绘图时需同步对应的 WebP 分层。加 `--check` 可核对脚本，加 `--offline` 可输出独立的 `Moon-stage/output/motion-v4.html`。线上版只加载同源外部脚本。
+- 运行 `node --test Moon-stage/motion-v4.test.mjs` 核对页面依赖、动作时序、骨长和拖动范围。
+
 ## 改台词、演出或角色
 
 [演出配置](first-contact.js) 是一个可序列化为 JSON 的对象。改台词和动作只需改这个文件。角色名、选角、点击区域和字幕在 [preview.js](preview.js)。[station.js](station.js) 将现有 Moon-v3 的舷窗、地球、仪表和日志重排为竖屏场景，前景观测台另作一层。摄像机和演出时钟分别在 [stage.js](../Moon-motion/stage.js) 与 [performance.js](../Moon-motion/performance.js)。
