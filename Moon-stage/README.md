@@ -14,6 +14,26 @@
 | `smooth` | 尝试以 60 FPS 播放，默认目标为 30 FPS |
 | `draw` | 使用源码重画全部缓存，适合本地文件录制及核对素材 |
 
+## 人物动作试演 v5
+
+[正式试演](https://together-2027.sail-with-earth.workers.dev/motion-v5) 和 [静态预览](https://kecheng-lai.github.io/together/motion-v5.html) 共用 14 秒演出。运行 `node server.mjs` 后可打开 [本地试演](http://127.0.0.1:8791/motion-v5.html)。独立页面保持航行首页、时间尺和原有第一幕不变，不读取摄像头、麦克风、访客资料或信件。
+
+- 按住空白处或脸部可引导视线，拖动腕部会暂停并固定手势。播放或定位到其他时间会释放手腕。特写模式同样支持触控，导出透明帧自动去掉背景、字幕和调试标记。
+- `public/motion-v5/scene.js` 安排台词与动作，复用 v4 角色及肩肘求解器。`portrait.js` 叠加眼睑、虹膜、口型、发梢。`hands.js` 绘制前臂，投影每根手指的关节并根据深度排序。`pencil.js` 保持笔触和纸纹稳定。
+- 运行 `node --test Moon-stage/motion-v5.test.mjs` 验证 420 帧的骨长、手势连续性、触控投影范围、独立通道与导出曲线。运行 `node Moon-stage/build-motion-v5.mjs` 生成离线页面和四个 `.motion3.json`，保存在 `Moon-stage/output/`。
+- 这是网页实时绘制的角色。动作文件是参数曲线，未包含 Cubism 的 `.moc3` 或 `.cmo3`。在其他模型中使用时需要相同的参数 ID、取值范围和相应的形变绑定。双人段两份曲线同时起播。
+
+在试演页暂停后，可从控制台或外部场景控制器调用以下接口。角色 0 为小Chat，1 为小Work。
+
+```js
+MoonStage.render(3.91)
+MoonStage.set(0, {ParamEyeLOpen: 0, ParamEyeROpen: 1, ParamMouthOpenY: 0.16})
+console.log(MoonStage.read(0))
+MoonStage.clear()
+```
+
+`set` 替换指定角色的整组覆盖值，其余通道继续跟随演出。`read` 返回当前可见角色的 27 个通道，离镜返回 null。角度单位为度，眼睑从 0 闭眼到 1 睁眼。ParamWristX、Y、Z 是相对角色画板原点的模型坐标，向右、向下、朝观众为正。ParamHandTurn 的 0 到 1 对应掌心到手背。ParamHandAngle 为平面旋转角，ParamFingerSpread 从 0 并指到 1 张开。ParamElbowPoleX、Z 以固定的 Y=1 指定肘部弯曲方向。
+
 ## 动作试演 v4
 
 在仓库根目录运行 `node server.mjs`，打开 [本地试演](http://127.0.0.1:8791/motion-v4.html)。[静态预览](https://kecheng-lai.github.io/together/motion-v4.html) 与 [Worker 部署路径](https://together-2027.sail-with-earth.workers.dev/motion-v4) 共用同一套文件。试演不访问访客数据、麦克风或摄像头。独立入口保留原有第一幕与航行首页。

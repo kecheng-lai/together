@@ -18,6 +18,7 @@
 
 ## 本版入口
 
+- [月球观测站 · 人物动作试演 v5](https://together-2027.sail-with-earth.workers.dev/motion-v5) 重绘眼神、发梢和衣袖，支持连续转腕、跟随视线、透明帧与动作曲线导出。[制作说明](Moon-stage/README.md#人物动作试演-v5)。
 - [月球观测站 · 动作试演 v4](https://kecheng-lai.github.io/together/motion-v4.html) 提供 14 秒双人演示。可以拖动手腕、切换半速和查看骨骼。[本地运行与制作说明](Moon-stage/README.md)。
 
 - [Cloudflare 公共版](https://together-2027.sail-with-earth.workers.dev/) 支持服务器校时、匿名点灯和经过审核的投稿。没有名单、姓名或信件接口。发布条件、D1 审核和操作边界见 [Cloudflare 部署](docs/cloudflare.md)。
