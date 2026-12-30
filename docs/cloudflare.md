@@ -29,7 +29,11 @@ UPDATE lamps SET approved=-1, wish='' WHERE id='EVENT_ID';
 UPDATE lamps SET reviewed=-1, activity='' WHERE id='EVENT_ID';
 ```
 
-已发布快照在 Worker 实例中最多缓存约 3 秒，客户端约 20 秒刷新一次。多个实例间没有全局缓存一致性保证。每来源每分钟限读 180 次、写 8 次，Cloudflare 速率限制在各边缘节点分别执行。Worker 不把来源地址写入 D1。Cloudflare 仍会在提供服务时处理网络请求。
+`0002_feed_revision.sql` 增加 `feed_meta` 单行版本号和三个触发器。每次 Worker 读取先做一次轻量版本查询：版本未变且距上次完整读取不足约 3 秒时复用实例内快照；版本变化（其他 Worker 实例写入、D1 控制台审核或删除）则在本次读取立即重读。汇总、最近 20 条、较早随机抽样 12 条和生活片段在同一个 D1 batch 快照中读取，因此统计和事件不会因并发写入不一致。`total` 始终由全量城市汇总求和，不因抽样上限变化。D1 故障或 `0002` 尚未执行时不写缓存降级：缺少版本表时直接读取；已有最近 60 秒内验证过的快照时只读返回该公开快照，否则返回 503；写入失败一律返回 503 且不落库。
+
+每来源每分钟限读 180 次、写 8 次，Cloudflare 速率限制在各边缘节点分别执行，并非全局统一额度；同一来源跨节点可能超过单节点限额。Worker 不把来源地址写入 D1，也不在响应中返回来源地址。Cloudflare 仍会在提供服务时处理网络请求。需要严格全局限流时应在外层网关或另行评估的付费能力中实现，不得自动升级套餐。
+
+失败响应使用稳定错误码：400 `bad_request`、403 `forbidden`、404 `not_found`、405 `method_not_allowed`、413 `payload_too_large`、415 `unsupported_media_type`、429 `slow_down`、503 `unavailable`。JSON 响应带 `Cache-Control: no-store`、`X-Content-Type-Options: nosniff` 和 `Referrer-Policy: no-referrer`，429 带 `Retry-After: 60`。前端 `public/lanterns.mjs` 在 `visibilitychange` 恢复可见、`online` 和 `pageshow` 时重新读取；失败或响应结构不合法时保留上次有效快照，20 秒轮询不变。提交响应丢失时保留同一请求键，重试仍由 `nonce` 唯一约束去重。
 
 当前按免费额度运行。每个持续打开的标签页每分钟约有三次校时和三次点灯读取，大流量前需实测 Workers 请求量、D1 读取行数、写入、限额和移动网络。城市统计按全表汇总，流量增长时应增加聚合缓存。额度不足可能导致校时或点灯失败。不得自动升级付费计划。参考 [Workers 限额](https://developers.cloudflare.com/workers/platform/limits/)、[D1 价格](https://developers.cloudflare.com/d1/platform/pricing/)。
 

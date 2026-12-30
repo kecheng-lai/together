@@ -70,13 +70,15 @@ export function lanterns(api,lens){
     try{
       const data=await api('lights')
       if(revision!==serial)return
+      if(!Array.isArray(data?.events)||!Array.isArray(data?.places)||!Number.isFinite(data?.total))return
+      const nextStories=Array.isArray(data.stories)?data.stories:[]
       ;({events,places,total}=data)
-      lens.stories=data.stories??[]
+      lens.stories=nextStories
       lastRead=performance.now()
       relabelCount()
       lens.places=places
       if(lens.showing)collect(lastRead)
-    }catch{ /* Leave the last verified snapshot on screen. */ }
+    }catch{ /* Leave the last verified snapshot on screen and retry on the next wake. */ }
   }
   function play(event,ms,own=false){
     seen.set(event.id,ms)
@@ -115,7 +117,10 @@ export function lanterns(api,lens){
     refresh()
     next=performance.now()+5200
     setInterval(()=>{if(!document.hidden)refresh()},20000)
-    document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()})
+    const wake=()=>{if(!document.hidden)refresh()}
+    document.addEventListener('visibilitychange',wake)
+    globalThis.addEventListener?.('online',wake)
+    globalThis.addEventListener?.('pageshow',wake)
   }
   function celebrate(ms){
     showAt=ms
