@@ -56,7 +56,7 @@ async function readBody(req) {
   return Buffer.concat(chunks, size);
 }
 
-export async function readJsonFields(req, fields, defaults = {}) {
+export async function readJsonObject(req) {
   let input;
   try {
     const bytes = await readBody(req);
@@ -67,6 +67,11 @@ export async function readJsonFields(req, fields, defaults = {}) {
     throw new HttpError(400, 'bad_request');
   }
   if (!isPlainObject(input)) throw new HttpError(400, 'bad_request');
+  return input;
+}
+
+export async function readJsonFields(req, fields, defaults = {}) {
+  const input = await readJsonObject(req);
   const body = { ...defaults, ...input };
   if (Object.keys(body).length !== fields.length ||
       fields.some(key => typeof body[key] !== 'string')) {

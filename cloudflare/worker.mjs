@@ -1,3 +1,5 @@
+import {MailError, visitor, readMail, writeMail} from '../tools/mail.mjs'
+import {presenceChange, summary, purge} from '../tools/presence.mjs'
 // Public edition. There is deliberately no recipient or letter binding here.
 import {lampPlace} from '../tools/lamp-input.mjs'
 const target=Date.parse('2026-12-31T16:00:00Z')
@@ -55,7 +57,7 @@ async function readJson(request){
   return {data}
 }
 
-async function add(request,db,now){
+async function add(request,db,now,author){
   const parsed=await readJson(request)
   if(parsed.error)return fail(parsed.error)
   const data=parsed.data
@@ -66,8 +68,8 @@ async function add(request,db,now){
   // D1 batch is one transaction. The unique nonce decides the winner; the
   // following SELECT returns the stored record for both new and repeated keys.
   const [write,read]=await db.batch([
-    db.prepare('INSERT INTO lamps(id,nonce,city,lon,lat,at,wish,activity) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(nonce) DO NOTHING')
-      .bind(crypto.randomUUID(),nonce,place.city,place.lon,place.lat,now(),data.wish.trim(),(data.activity??'').trim()),
+    db.prepare('INSERT INTO lamps(id,nonce,city,lon,lat,at,wish,activity,author) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(nonce) DO NOTHING')
+      .bind(crypto.randomUUID(),nonce,place.city,place.lon,place.lat,now(),data.wish.trim(),(data.activity??'').trim(),data.wish.trim()||data.activity?.trim()?author:null),
     db.prepare('SELECT '+fields+' FROM lamps WHERE nonce=?').bind(nonce)
   ])
   const event=read.results[0]
@@ -116,26 +118,58 @@ export function createWorker({now=Date.now}={}){
     if(version!==null)cached={version,body,until:t+CACHE_MS,staleUntil:t+STALE_MS}
     return json(body)
   }
-  return {async fetch(request,env){
-    const {pathname,origin}=new URL(request.url)
+  return {async scheduled(_event,env){
+    await env.DB.prepare(purge).bind(now()).run()
+  }, async fetch(request,env){
+    const {pathname,origin,protocol,searchParams}=new URL(request.url)
     const read=request.method==='GET'
     const source=request.headers.get('Origin')
     if((source||!read)&&source!==origin)return fail(403)
     const fetchSite=request.headers.get('Sec-Fetch-Site')
     if(fetchSite&&fetchSite!=='same-origin'&&fetchSite!=='none')return fail(403)
     if(pathname==='/api/time')return read?json({now:now(),target}):fail(405,{Allow:'GET'})
-    if(pathname!=='/api/lights')return fail(404)
+    if(!['/api/lights','/api/presence','/api/mail'].includes(pathname))return fail(404)
     if(!read&&request.method!=='POST')return fail(405,{Allow:'GET, POST'})
     try{
       const bucket=read?env?.READS:env?.WRITES
       if(!bucket||typeof bucket.limit!=='function')return fail(503)
       const key=request.headers.get('CF-Connecting-IP')??'local'
       if(!(await bucket.limit({key})).success)return fail(429,{'Retry-After':'60'})
+      const loadShard=async index=>{
+        const asset=await env.ASSETS.fetch(new URL('/places/'+index+'.bin',origin).href)
+        if(!asset.ok)throw Error('Place index unavailable')
+        return asset.body
+      }
+      const identity=issue=>visitor(request.headers.get('Cookie'),protocol==='https:',issue)
+      if(pathname==='/api/mail'){
+        const {author,cookie}=await identity(read)
+        const query=async(sql,...args)=>{
+          const stmt=env.DB.prepare(sql)
+          return (await (args.length?stmt.bind(...args):stmt).all()).results
+        }
+        if(read)return json(await readMail(query,author,searchParams),200,cookie?{'Set-Cookie':cookie}:{})
+        const parsed=await readJson(request)
+        if(parsed.error)return fail(parsed.error)
+        return json(await writeMail(query,author,parsed.data,now(),loadShard))
+      }
+      if(pathname==='/api/presence'){
+        const time=now()
+        if(read){
+          const result=await env.DB.prepare(summary).bind(time,time).all()
+          return json({places:result.results})
+        }
+        const parsed=await readJson(request)
+        if(parsed.error)return fail(parsed.error)
+        const change=await presenceChange(parsed.data,time,loadShard)
+        if(!change)return fail(400)
+        await env.DB.prepare(change.sql).bind(...change.args).run()
+        return json({ok:true})
+      }
       if(read)return await feed(env.DB)
-      const response=await add(request,env.DB,now)
+      const response=await add(request,env.DB,now,(await identity(false)).author)
       if(response.ok)cached=null
       return response
-    }catch{return fail(503)}
+    }catch(error){return fail(error instanceof MailError?error.status:503)}
   }}
 }
 

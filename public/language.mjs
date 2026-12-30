@@ -3,6 +3,13 @@
 export let english=false
 export const tr=(zh,en)=>english?en:zh
 const labels={
+  '出发时点亮我这里':'Light my location on departure','仅定位一次，精确位置留在本机':'One fix. Exact location stays on this device.',
+  '我的位置':'My location','城市与寄语':'Cities & wishes','定位点亮':'Locate me','附近地名':'Nearby',
+  '熄灭本机灯':'Clear local light','点击选点，也可以在下方输入纬度和经度':'Tap to choose, or enter latitude and longitude below',
+  '放大':'Zoom in','缩小':'Zoom out','搜索村镇，或输入纬度, 经度':'Search places or enter lat, lon',
+  '看看我的灯':'View my light','点图或搜索可换位置。精确位置仅用于本页，关闭后清除。地名为参考点，不代表村界。':
+  'Tap the map or search to change location. Exact coordinates stay on this page only. Named points are approximate.',
+
   '呼叫领航员':'Call the guides','跳过':'Skip','关闭引导':'Mute guides','跳过航行':'Skip flight',
   '显示界面':'Show controls','隐藏界面':'Hide controls','返回地球':'Fly back to Earth',
   '靠近月球':'Approach Moon','从地球望月':'Moon from Earth','回望地球':'Earthrise',

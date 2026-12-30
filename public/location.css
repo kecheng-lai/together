@@ -1,0 +1,32 @@
+#departureLight{margin-top:16px;gap:10px;color:#eed7b4;font:14px/1.6 var(--serif);text-align:left;letter-spacing:.055em}
+#departureLight input{margin:0;width:16px;height:16px;accent-color:#efc383;cursor:pointer}
+#departureLight small{display:block;color:#adb6c5;font:12px/1.5 system-ui;letter-spacing:0}
+#lampModes,.hereRow{display:flex;gap:8px;align-items:center}
+#lampModes{margin:14px 0 6px;border-bottom:1px solid #b9cbe62b}
+#lampModes button{flex:1;padding:9px 0;font:15px var(--serif);color:#a3aab4;border-bottom:1px solid transparent}
+#lampModes button[aria-pressed=true]{color:#ffda9b;border-color:#edbe7a}
+#herePanel{font:14px/1.6 system-ui;color:#d5deea}
+#herePanel button{min-height:38px;padding:0 6px;color:#efd8ab}
+#herePanel button:disabled{opacity:.45;cursor:default}
+.hereRow{justify-content:space-between}
+#hereStatus{color:#ced8e2;min-height:24px;font-size:13px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#mapFrame{position:relative;background:#0a1420;margin-top:9px;border-radius:6px;overflow:hidden}
+#placeMap{display:block;touch-action:none;width:100%;aspect-ratio:640/300;cursor:crosshair}
+#mapFrame button{position:absolute;right:6px;top:6px;width:36px;background:#131e2bcc;font:23px Inter;border-radius:4px}
+#mapFrame #mapMinus{top:46px}
+#searchNote,#placeResults{color:#b8c3d1;font-size:12px}
+#searchNote:not(:empty){margin-top:8px}
+#placeResults{max-height:155px;overflow:auto;overscroll-behavior:contain}
+#placeResults button{width:100%;justify-content:space-between;text-align:left;gap:8px;border-bottom:1px solid #ffffff14}
+#placeResults button:hover{background:#ffbd7714}
+#placeResults span{text-align:right;color:#adb5c0;font:11px/1.45 Inter,system-ui;flex-shrink:0}
+#herePanel #seeHere{margin-top:14px;width:100%;font:16px var(--serif);color:#ffe3bb;border:1px solid #e7bb7d69;border-radius:4px;min-height:44px}
+#publishPanel{margin-top:12px;padding-top:8px;border-top:1px solid #ffffff1a}
+#publishPanel button{padding-left:0;text-align:left}
+#herePanel #publishNote{margin-top:0}
+#herePanel .placeCredit{font:11px Inter;color:#a3adbc}
+#light[data-lit]::before{background:#ffeebd;box-shadow:0 0 6px 3px #fbbe60,0 0 16px 6px #ff92239e}
+@media(max-height:500px){#departureLight{margin-top:5px}#who.centerpiece{top:48%;font-size:13px}#who .entry{margin-top:4px}}
+
+#lantern:not([data-location=true]) #areaSummary,#lantern[data-location=true] #litCount{display:none}
+#herePanel .hereRow button{font-size:13px;padding:0 2px;line-height:1.2}

@@ -1,12 +1,14 @@
+import {mailbox} from './mailbox.mjs'
+import {locationLights} from './location.mjs?v=post1'
 import {guides} from './guides.mjs?v=camp1'
 import {language,tr,english} from './language.mjs?v=camp1'
 import {tour} from './tour.mjs?v=camp1'
-import {lanterns} from './lanterns.mjs?v=camp2'
+import {lanterns} from './lanterns.mjs?v=post1'
 import {arrival} from './arrival.mjs?v=camp1'
 import {Orbit} from './orbit.mjs'
 import {Timeline,zoomSpan} from './time.mjs'
 import {dial} from './dial.mjs?v=camp1'
-import {scene} from './scene.mjs?v=camp1'
+import {scene} from './scene.mjs?v=post1'
 import {cameraControls} from './camera.mjs?v=camp1'
 
 const $=id=>document.getElementById(id),day=86400000
@@ -38,12 +40,22 @@ async function readLetter(){
 }
 let span=3.5*day,mode='day',drag=null,toastUntil=0,unlocked=false,lastUi=-1,lastT,tracked=false
 const line=new Timeline(stamp('2000-01-01'))
-const blocked=()=>lens.touring||dialog.open||$('lantern').open||lens.showing
+const blocked=()=>lens.touring||dialog.open||$('lantern').open||$('mailbox').open||lens.showing
 const lens=cameraControls(()=>entered&&!blocked(),()=>{drag=null})
 lens.guides=guides(lens)
 // A future ground scene sends this only once its Shahe shot has arrived.
 addEventListener('together:shahe',()=>{if(entered&&lens.z>=1.72)lens.guides.event('shahe')})
 const lamps=lanterns(api,lens)
+function focusPoint(p,mail=false){
+  voyage?.exit()
+  lens.scope?.stop()
+  lens.go(1)
+  lens.guides.event('city')
+  lens.focus={p,local:!mail,mail,lon:lens.lon,lat:lens.lat,start:performance.now()}
+  lens.revision++
+}
+const localLights=locationLights({api,lens,preview,focus:focusPoint})
+const mail=preview?null:mailbox(api,lens,p=>focusPoint(p,true))
 let voyage
 try{voyage=tour(lens,()=>{endDrag();line.home();tracked=false})}
 catch{console.warn('Time zone data unavailable')}
@@ -54,14 +66,14 @@ if(!letters){
 }
 if(preview){
   $('who').querySelector('p').textContent='预览版 · 倒计时使用设备时间'
-  $('light').textContent='预览说明'
-  $('light').onclick=information
 }
 language(()=>{
   lastUi=lastFrame=-Infinity
   lens.revision++
   lens.guides.refresh()
   lamps.relabel()
+  localLights.render()
+  mail?.relabel()
   voyage?.refresh()
   if(unlocked)greet()
 })
@@ -110,6 +122,8 @@ arrival(letters?identify:async()=>{},()=>{
   entered=true
   lens.guides.begin()
   if(!preview)lamps.start()
+  localLights.start()
+  mail?.start()
   sync()
   setInterval(sync,60000)
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()})
@@ -136,14 +150,14 @@ $('close').onclick=()=>dialog.close()
 dialog.onclose=()=>{seq++;document.body.style.touchAction='none'}
 function information(){
   if(english){
-    show('Together'+(preview?' · Preview':''),(preview?'This preview uses device time. Lamps and letters are disabled.\n\n':'')+
+    show('Together'+(preview?' · Preview':''),(preview?'This preview uses device time. Lights are local only. Letters are disabled.\n\n':'')+
       'Drag right to look back. Double-tap the ruler to switch between days and years. Select a date to jump. The countdown follows Beijing time.\n\nTap Earth or zoom in, drag to rotate, then choose Visit Chengdu. Press Esc to go back. Tap the Moon or its phase to approach. Drag to orbit or choose Earthrise. During the voyage choose Explore or Rejoin.\n\nImagined scenes are fictional. Visitor posts are reviewed and show the local submission time.\n\nOrbits and distance use JPL DE440s. Bodies and distances are scaled for the screen. Clouds, city lights, traffic and solar activity are simulations. Earth imagery by NASA, solar texture by SDO, cloud maps by Solar System Scope. Chengdu uses Copernicus, NASA VIIRS and OpenStreetMap. See credits for details.\n\n',!!met)
     const link=document.createElement('a')
     link.href='credits.txt';link.target='_blank';link.rel='noopener';link.textContent='Sources and licences'
     dialog.querySelector('article').append(link)
     return
   }
-  show(preview?'同行 · 预览':'同行',(preview?'本页使用设备时间，未开放点灯和私人信件。\n\n':'')+'我们已经很久没有见面了。\n不过，这一路我们倒是一公里也没少同行。\n\n向右拖动，回到过去。双击刻度可切换日与年，点日期可精确定位。轻触月球或地心月相即可靠近，拖动环绕，选择「回望地球」观看地升。跨年倒计时按北京时间独立运行。\n\n地球位置和里程来自 NASA / JPL DE440s，以太阳为原点，沿地心轨迹积分。轨道经过投影，天体按画面需要放大。地球自转由浏览时间决定。月球轨道与自转采用近似历算，地月间距压缩显示，月面使用 NASA LROC 彩色地图与 LOLA 高程，云层与太阳活动为艺术模拟。太空视角下的月面亮暗随镜头变化，近景的地心月相显示从地球看到的受光比例。'+(met?'\n\n相识里程从相识日北京时间零点估算。':'')+'\n\n地表与夜灯来自 NASA Blue Marble、Black Marble，太阳纹理来自 NASA / SDO AIA 304 Å。云图来自 Solar System Scope，按 CC BY 4.0 缩放并转码。渲染基于 Three.js、Photosphere 与 glsl-studies。\n\n',!!met)
+  show(preview?'同行 · 预览':'同行',(preview?'本页使用设备时间，仅可在本机点灯，不提供私人信件。\n\n':'')+'我们已经很久没有见面了。\n不过，这一路我们倒是一公里也没少同行。\n\n向右拖动，回到过去。双击刻度可切换日与年，点日期可精确定位。轻触月球或地心月相即可靠近，拖动环绕，选择「回望地球」观看地升。跨年倒计时按北京时间独立运行。\n\n地球位置和里程来自 NASA / JPL DE440s，以太阳为原点，沿地心轨迹积分。轨道经过投影，天体按画面需要放大。地球自转由浏览时间决定。月球轨道与自转采用近似历算，地月间距压缩显示，月面使用 NASA LROC 彩色地图与 LOLA 高程，云层与太阳活动为艺术模拟。太空视角下的月面亮暗随镜头变化，近景的地心月相显示从地球看到的受光比例。'+(met?'\n\n相识里程从相识日北京时间零点估算。':'')+'\n\n地表与夜灯来自 NASA Blue Marble、Black Marble，太阳纹理来自 NASA / SDO AIA 304 Å。云图来自 Solar System Scope，按 CC BY 4.0 缩放并转码。渲染基于 Three.js、Photosphere 与 glsl-studies。\n\n',!!met)
   const link=document.createElement('a')
   link.href='credits.txt';link.target='_blank';link.rel='noopener';link.textContent='素材来源与许可'
   dialog.querySelector('article').append(
@@ -204,7 +218,7 @@ $('picker').onchange=e=>{
   if(e.target.value){seek(stamp(e.target.value));e.target.blur()}
 }
 addEventListener('keydown',e=>{
-  if(entered&&lens.touring&&!dialog.open&&!$('lantern').open&&e.key==='Escape'){voyage.exit();return}
+  if(entered&&lens.touring&&!dialog.open&&!$('lantern').open&&!$('mailbox').open&&e.key==='Escape'){voyage.exit();return}
   if(!entered||blocked()||e.target.matches('input'))return
   if(e.key==='i'||e.key==='I')information()
   if(e.shiftKey&&(e.key==='ArrowLeft'||e.key==='ArrowRight'))changeMode('year')
@@ -234,7 +248,7 @@ addEventListener('wheel',e=>{
   if(px)seek(line.read(now())+Math.sign(px)*Math.min(60,Math.abs(px)*.38)*resolution())
 },{passive:false})
 addEventListener('pointerdown',e=>{
-  if(!entered||blocked()||e.button!==0||offset===undefined||e.target.closest("#update,#language,#follow,#radio,#call,#story,#labels,#silence,#land,#restore"))return
+  if(!entered||blocked()||e.button!==0||offset===undefined||e.target.closest("#openMail,#floatingPosts,#update,#language,#follow,#radio,#call,#story,#labels,#silence,#land,#restore"))return
   if(e.target.closest('#ruler')||fingers.size){
     if(fingers.size>=2)return
     $('ruler').setPointerCapture?.(e.pointerId)
@@ -289,6 +303,7 @@ function frame(mono){
   if(offset===undefined||document.hidden)return
   const n=now()
   voyage?.tick(n,mono)
+  localLights.tick()
   if(!drag||line.overshoot)line.tick(n,mono,!drag&&!fingers.size)
   if(line.overshoot>.01){
     if(mono>toastUntil-1250)toast(tr('未来尚未发生','The future is still ahead'))
@@ -356,6 +371,10 @@ function viewport(){
   const h=v&&v.scale===1?Math.min(innerHeight,v.height):innerHeight
   document.documentElement.style.setProperty('--visible-height',h+'px')
   document.documentElement.toggleAttribute('data-short',h<510)
+  if($('mailbox').open){
+    $('mailbox').style.top=(v?.offsetTop||0)+'px'
+    if(document.activeElement?.matches('#postText'))document.activeElement.scrollIntoView({block:'nearest'})
+  }
   if($('lantern').open){
     $('lantern').style.top=(v?.offsetTop||0)+Math.max(8,(h-$('lantern').offsetHeight)/2)+'px'
     if(document.activeElement?.matches('#lantern input'))document.activeElement.scrollIntoView({block:'nearest'})

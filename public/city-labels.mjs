@@ -31,6 +31,8 @@ export function cityLabels(lens){
   story.onclick=lens.unfocus
   function tick(ms,t){
     const focus=lens.focus
+    // Let the automatic arrival shot give way to visitor posts.
+    if(focus?.local&&ms-focus.start>=9000){lens.unfocus();return}
     if(!focus&&!zoom)return
     if(focus){
       if(zoom===1&&Math.abs(lastTrack-t)<1000)return
@@ -81,6 +83,20 @@ export function cityLabels(lens){
       }
     }
     if(lens.focus&&zoom>.55){
+      if(lens.focus.mail){
+        const p=lens.focus.p
+        story.hidden=false
+        story.firstChild.textContent=p.label
+        story.lastChild.textContent=p.body
+        return
+      }
+      if(lens.focus.local){
+        const p=lens.focus.p
+        story.hidden=false
+        story.firstChild.textContent=p.id?p.region+' · '+p.name:tr('我的灯','My light')
+        story.lastChild.textContent=tr('在这颗星球上，这里也亮了。','This corner of Earth is glowing, too.')
+        return
+      }
       const time=localTime(lens.focus.p.city,t)
       story.hidden=false
       story.firstChild.textContent=tr(time.city,time.en)+' · '+time.clock+'　'+tr('此刻的想象','An imagined moment')+(lens.guides.muted?'':tr('　/ 小Chat','　/ XiaoChat'))

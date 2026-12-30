@@ -69,7 +69,7 @@ export function life(lens){
     const moving=revision!==lens.revision||seek
     lastT=t;lastMs=ms;revision=lens.revision
     if(drift>300000)recent.clear()
-    if(moving||lens.busy||lens.showing||lens.beams.length||!$('update').hidden||
+    if(lens.floating||moving||lens.busy||lens.showing||lens.beams.length||!$('update').hidden||
         (z!==0&&z!==1)||$('echo').classList.contains('visible')){
       stop(ms,2400)
       return
@@ -77,7 +77,9 @@ export function life(lens){
     if(ms<next)return
     if(!lens.moment){
       for(const [key,until] of recent)if(ms>=until)recent.delete(key)
-      const item=chooseMoment(t,view,lens.stories,recent)
+      const posts=z===1&&lens.live&&lens.mailFeed
+      if(posts?.total>=50){next=ms+3000;return}
+      const item=chooseMoment(t,view,posts?[]:lens.stories,recent)
       if(!item){next=ms+3500;return}
       const real=item.at!==undefined
       label.textContent=cityName(item.city,english)

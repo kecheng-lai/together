@@ -1,9 +1,9 @@
-import {cityLabels} from './city-labels.mjs?v=camp1'
+import {cityLabels} from './city-labels.mjs?v=post1'
 import {lunarControls} from './lunar-camera.mjs?v=camp1'
-import {life} from './life.mjs?v=camp1'
+import {life} from './life.mjs?v=post1'
 import {districtFrame} from './district.mjs'
 import {worldAt} from './world.mjs'
-import {surface} from "./surface.mjs?v=camp1"
+import {surface} from "./surface.mjs?v=post1"
 import {sunlight,starBeams,solarWeather} from './sunlight.mjs'
 import {city,ease,framing,projectPoint,axes,systemCamera,projectVector,equatorial,observer} from './camera.mjs'
 import {lunarScene} from './moon.mjs?v=camp1'
@@ -186,6 +186,7 @@ export function scene(orbit,met,lens){
     const frame={w,h,px,py,diameter,view,z,t,p,ms,lens,changed}
     labels.draw(frame)
     if(drawGlobe){
+      lens.drawMail?.(frame)
       moments(frame)
       paint(frame)
     }else $('moment').hidden=true

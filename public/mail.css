@@ -1,0 +1,74 @@
+#openMail{position:absolute;z-index:4;right:max(14px,env(safe-area-inset-right));bottom:21%;min-height:42px;
+  gap:7px;padding:0 10px;color:#efdab8;font:14px var(--serif);letter-spacing:.09em;text-shadow:0 1px 8px #000}
+#openMail svg{width:19px;filter:drop-shadow(0 1px 4px #000)}
+#openMail b{position:absolute;left:21px;top:0;min-width:16px;padding:2px 4px;border-radius:12px;
+  background:#ffda9a;color:#2b1d12;font:600 10px/12px Inter;box-shadow:0 0 12px #ffbb6655}
+.near #openMail{bottom:13%}
+.touring #openMail{bottom:18%}
+.celebrating #openMail,.quietView #openMail,.surface #openMail{display:none}
+#herePanel #writeHere{width:100%;margin-top:5px}
+#mailbox{width:min(92vw,515px);max-height:min(86dvh,calc(var(--visible-height,100vh) - 24px));overflow-y:auto;
+  overscroll-behavior:contain;padding:0 25px 20px;border-color:#edcf9b44;border-radius:15px;
+  color:#f2eee7;background:linear-gradient(150deg,#151f2c,#090f18 55%,#0c1119);font:14px/1.55 system-ui}
+#mailbox button,#mailbox select,#mailbox textarea{font:inherit;letter-spacing:.025em}
+#mailbox button{min-height:36px;color:#edcd9f}
+#mailbox button:disabled{opacity:.45}
+#mailbox .mailHeading{position:sticky;z-index:1;top:0;display:flex;align-items:center;gap:9px;padding:16px 0 10px;background:#141d29fa}
+#mailbox h2{font:400 21px/1.4 var(--serif);margin:0 auto 0 0;letter-spacing:.08em}
+#mailbox :is(#mailBack,#mailClose){font:24px Inter;color:#d2d7df;min-width:30px}
+#mailbox #newPost{font-size:13px;border:1px solid #ddb3795c;border-radius:20px;padding:0 13px}
+#mailTabs,#mailPaging,.composeRow,.postMeta,.postActions{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#mailTabs{border-bottom:1px solid #d7def329;gap:0}
+#mailTabs button{font-size:13px;color:#9eaaba;padding:5px 0;border-bottom:1px solid transparent}
+#mailTabs button[aria-pressed=true]{color:#ffe0af;border-color:#e7bd88}
+#mailbox small,.postMeta,#mailbox #mailPaging button,#wordCount{font:12px/1.6 system-ui;color:#aab4c3}
+#mailbox small{display:block;margin-top:12px}
+#mailStatus:not(:empty){color:#efd6a6;font-size:13px;margin-top:12px}
+.postItem{padding:14px 0 10px;border-bottom:1px solid #cedbf01f;overflow-wrap:anywhere}
+.postMeta{flex-wrap:wrap;gap:3px 12px}
+#mailbox .postPlace{color:#e5c393;font:14px var(--serif);text-align:left;min-height:30px;max-width:100%}
+.postMeta time{margin-left:auto}
+.postItem p{line-height:1.8;font:16px/1.75 var(--serif);margin:4px 0}
+.postItem blockquote{margin:6px 0;color:#aab4c3;border-left:2px solid #d2ae755c;padding-left:9px;font-size:13px}
+.postActions{justify-content:flex-end;gap:16px}
+#mailbox .postActions button{min-height:30px;font-size:13px}
+#mailbox .postActions .secondary{color:#acb7c6;margin-right:auto}
+.postItem.unread .postMeta:before{content:"";width:6px;height:6px;border-radius:50%;background:#ffd293;box-shadow:0 0 8px #fc9}
+#mailbox .privacyMark{font-size:12px;color:#ecc58f}
+#compose{padding-top:16px}
+#mailbox textarea,#mailbox select{background:#0a101a;color:#eee;border:1px solid #c9d6e338;border-radius:7px;padding:9px;user-select:text}
+#mailbox textarea{display:block;resize:vertical;width:100%;font:16px/1.6 var(--serif)}
+.composeRow{margin-top:10px}
+#mailbox select{min-width:0;max-width:100%;font-size:13px}
+#postPlace{flex:1}
+#postVisibility{flex-shrink:0}
+#mailbox #postSend{border-radius:20px;color:#221b12;background:#f1d2a2;padding:0 20px}
+#mailFoot{border-top:1px solid #dde4ef18;padding-top:10px}
+#floatingPosts{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:3}
+.skyPost{position:absolute;display:block;pointer-events:auto;color:#fff8eb;text-shadow:0 1px 4px #000,0 0 11px #000;
+  font:16px/1.65 var(--serif);text-align:center;letter-spacing:.03em;overflow-wrap:anywhere;
+  background:radial-gradient(ellipse at center,#030915c9,#050d1c70 56%,transparent 75%);padding:8px 14px;transition:none}
+.skyPost span,.skyPost small{display:block}
+.skyPost span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.skyPost small{color:#ffda9d;font:12px/1.7 system-ui;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.skyPost i{display:block;height:1px;position:absolute;transform-origin:0 50%;background:linear-gradient(90deg,#ffd899,#ffe8bf4d);pointer-events:none}
+.skyPost i:before{content:"";position:absolute;width:5px;height:5px;background:#fff4ce;border-radius:50%;left:-2px;top:-2px;box-shadow:0 0 8px 3px #fcab4d,0 0 18px 6px #ffcf7359}
+@media(max-width:550px){
+  #mailbox{padding:0 15px 15px}
+  #mailTabs button{font-size:12px}
+  #openMail{font-size:12px;right:2%;padding:0 6px}
+  .skyPost{font-size:14px;padding:6px 10px}
+  .skyPost small{font-size:11px}
+  .postItem p{font-size:15px}
+}
+@media(max-height:510px){#openMail{bottom:25%}#openMail span{display:none}#mailbox .mailHeading{padding:4px 0}}
+.postPlace::before{content:"";display:inline-block;flex-shrink:0;width:7px;height:7px;margin-right:8px;border:1px solid #f6d299;border-radius:50%;box-shadow:0 0 7px #edb45a88}
+.replyRoute{display:flex;align-items:center;gap:10px;margin:14px 0 5px;justify-content:space-between;color:#ffe5c1;font-family:var(--serif)}
+.replyRoute span{max-width:38%;overflow-wrap:anywhere}
+.replyRoute i{position:relative;flex:1;height:24px;border-top:1px solid #f6c17099;border-radius:50%;margin-top:14px}
+.replyRoute i::before,.replyRoute i::after{content:"";position:absolute;top:8px;width:5px;height:5px;border-radius:50%;background:#ffe8b2;box-shadow:0 0 7px #ffc168}
+.replyRoute i::after{right:0}
+@media(prefers-reduced-motion:no-preference){
+  .replyRoute i::before{animation:answerFlight 1.9s ease-in-out both}
+  @keyframes answerFlight{0%{left:0;top:8px}50%{top:-3px}100%{left:calc(100% - 5px);top:8px}}
+}

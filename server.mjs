@@ -80,7 +80,7 @@ export function createServer(options = {}) {
       isApi = pathname === '/api' || pathname.startsWith('/api/');
 
       if (isApi) {
-        sendApiJson(res, 200, await api.handle(req, pathname));
+        sendApiJson(res, 200, await api.handle(req, pathname, res));
       } else {
         await handleStatic(req, res, pathname, publicDir);
       }

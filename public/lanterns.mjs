@@ -158,7 +158,7 @@ export function lanterns(api,lens){
     }
     if(ms>noteEnd)note.classList.remove('visible')
     if(lens.beams.length&&ms-lens.beams[0].start>=5000)lens.beams=[]
-    if(!live||lens.moment||ms<next||document.querySelector('dialog[open]'))return
+    if(!live||lens.floating||lens.moment||ms<next||document.querySelector('dialog[open]'))return
     for(const [id,time] of seen)if(ms-time>120000)seen.delete(id)
     const pool=events.filter(e=>!seen.has(e.id))
     const nearby=lens.z>1.7?pool.filter(e=>e.city==='成都'):[]

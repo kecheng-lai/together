@@ -1,26 +1,36 @@
 # Cloudflare 公共版
 
-入口为 https://together-2027.sail-with-earth.workers.dev/ 。Worker 为 together-2027，静态资源只从 public 构建。D1 绑定 DB 指向新建的 together-2027-lights，位置提示为 APAC。只有 API 需要执行 Worker。D1 与单机 SQLite 是不同的数据库。没有导入正式数据。
+入口为 https://together-2027.sail-with-earth.workers.dev/ 。Worker 为 together-2027，静态资源只从 public 构建。D1 绑定 DB 指向现有的 together-2027-lights，位置提示为 APAC。只有 API 需要执行 Worker。D1 与单机 SQLite 是不同的数据库。不跨环境导入访客数据。
 
-## 发布
+## 匿名信箱上线准备
 
-使用 Node 24 和 Wrangler 4。首次登录执行 `wrangler login`。现有发布机的 wrangler.live.jsonc 只存放该环境的配置和 D1 绑定 ID，已忽略。新发布机从 wrangler.jsonc 复制一份，将 Cloudflare 控制台中对应数据库的 UUID 填入 d1_databases[0].database_id。新环境使用独立的 Worker 名和 D1 名，并预先创建对应数据库。不要将 OAuth 或 API 令牌写入配置。
+迁移 0004 和 0005 为城市点灯表增加可空的作者摘要，建立 messages、mail_reports 和 mail_roots。新 Worker 需要完整迁移。匿名信箱和私密回应的权限、审核命令见[信箱说明](mailbox.md)。此功能不开放 Node 版的名单或私人信件接口。每个可见页面每分钟增加约三次信箱读取。禁止边缘缓存信箱响应，部署前核对后台审核权限及隐私说明。
+
+## 位置灯上线准备
+
+发布脚本从 wrangler.jsonc 读取静态资源绑定 ASSETS 和定时任务，迁移包含 0003_presence.sql。公开地点编号由 Worker 从静态分片核对，定时任务每 15 分钟清理过期记录。新页面每个可见标签页每分钟额外读取约三次 /api/presence。旧版城市寄语服务与这张表独立。不要把新位置接口的数据混入寄语和信件。公开部署前完成[数据和地图服务评估](location-lights.md)。
+
+## 同步发布
+
+遵循[仓库同步原则](../AGENTS.md)。每次向 main 推送后，GitHub Actions 的 Cloudflare production 工作流会运行 Node 24 测试。要自动发布，请在仓库的 Actions secrets 中设置仅针对目标账号、可编辑 Workers Scripts 和 D1 的 `CLOUDFLARE_API_TOKEN`，并在 Actions variables 设置 `CLOUDFLARE_ACCOUNT_ID`。配置后可以从 main 手动触发工作流。没有令牌时工作流只核对线上版本，发现差异会失败，需要从已授权的发布机部署并重新核验。
+
+手动发布使用 Node 24 和 Wrangler 4，首次使用 `wrangler login` 登录。确认测试通过并将本次改动提交、推送至 main，再从仓库根目录执行发布。已启用自动部署时避免重复发布。
 
 ```sh
 node --test
-wrangler d1 migrations apply DB --local
-wrangler dev --local
-# 确认服务名、绑定环境和迁移内容，再发布
-wrangler deploy --config wrangler.live.jsonc --dry-run
-wrangler d1 migrations apply DB --remote --config wrangler.live.jsonc
-wrangler deploy --config wrangler.live.jsonc
+git push origin main
+node tools/publish.mjs
 ```
 
-部署时 Wrangler 执行 tools/public-build.mjs cloudflare。只上传公开资源与 Worker 代码。禁止把彩排进程、private、examples 或数据库文件映射为公开路径。上线后检查首页入口版本、/api/time 的 no-store、/api/letter 与 /api/identify 不可用。不要在正式库发送测试灯光。回滚使用 Workers 控制台的版本记录，回滚代码不会撤销 D1 迁移。
+脚本只接受工作区干净且与远端 main 一致的提交。它按名称查找现有 D1，临时生成绑定配置，依次试构建、列出待执行迁移、查询恢复书签、应用迁移、发布和核验。脚本不新建或重置数据库。不要将 OAuth 或 API 令牌写入仓库。若发布受阻，明确说明本地与线上的差异，处理后再运行发布流程。
+
+可以单独执行 `node tools/verify-public.mjs`，只读比对首页与关键资源内容，检查校时、点灯、位置和信箱接口，并确认私人接口不可用。GitHub Pages 只提供静态预览。
+
+本地调试 Worker 使用 `wrangler d1 migrations apply DB --local` 和 `wrangler dev --local`。生产发布只上传公开资源与 Worker 代码。禁止把彩排进程、private、examples 或数据库文件映射为公开路径。不要在正式库发送测试灯光。回滚使用 Workers 控制台的版本记录，回滚代码不会撤销 D1 迁移。
 
 ## 审核与边界
 
-公开版仅接受地点、一次性重试键和两段可选纯文本。由服务端解析坐标并记录时间。寄语和活动字段独立审批。授权审核员可在 D1 控制台对照事件 ID 单独处理。审批前排除个人信息和不适合公开的内容。以下是 SQL 模板，用实际审核过的 ID 替换占位符，每个字段只执行一项决定。
+城市寄语接口仅接受地点、一次性重试键和两段可选纯文本。由服务端解析坐标并记录时间。寄语和活动字段独立审批。授权审核员可在 D1 控制台对照事件 ID 单独处理。审批前排除个人信息和不适合公开的内容。以下是 SQL 模板，用实际审核过的 ID 替换占位符，每个字段只执行一项决定。
 
 ```sql
 UPDATE lamps SET approved=1 WHERE id='EVENT_ID' AND approved=0;

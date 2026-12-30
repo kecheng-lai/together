@@ -1,0 +1,52 @@
+// Read-only production checks. Never print mailbox data, cookies or API bodies.
+import { readFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { setTimeout as pause } from 'node:timers/promises';
+
+const site = 'https://together-2027.sail-with-earth.workers.dev/';
+const root = new URL('../public/', import.meta.url);
+const hash = bytes => createHash('sha256').update(bytes).digest('hex');
+const html = (await readFile(new URL('index.html', root), 'utf8'))
+  .replace('data-mode="node"', 'data-mode="cloudflare"')
+  .replace('<div class="entry">', '<div class="entry" hidden>');
+const entry = html.match(/src="(main\.mjs\?v=[\w.-]+)"/)?.[1];
+if (!entry) throw Error('Missing release ID');
+
+async function get(path, expected = 200) {
+  const res = await fetch(new URL(path, site), { redirect: 'error', signal: AbortSignal.timeout(15000),
+    headers: { 'Cache-Control':'no-cache', 'User-Agent':'Together-Release/1.0' } });
+  if (res.status !== expected) throw Error(path + ' HTTP ' + res.status);
+  return res;
+}
+
+async function check() {
+  const page = await (await get('')).text();
+  if (page !== html) throw Error('Cloudflare HTML differs from the public build');
+  for (const path of [entry,'mailbox.mjs','sky-posts.mjs','location.mjs','mail.css','places/0.bin']) {
+    const local = await readFile(new URL(path, root));
+    const live = await (await get(path)).arrayBuffer();
+    if (hash(local) !== hash(new Uint8Array(live))) throw Error('Asset mismatch ' + path);
+  }
+  const contracts = {
+    time: data => Number.isFinite(data.now) && data.target === Date.parse('2026-12-31T16:00:00Z'),
+    lights: data => Array.isArray(data.events) && Array.isArray(data.places) && Array.isArray(data.stories),
+    presence: data => Array.isArray(data.places),
+    'mail?box=sky': data => Array.isArray(data.items) && Number.isInteger(data.unread) && Number.isInteger(data.total),
+  };
+  for (const [path, valid] of Object.entries(contracts)) {
+    const res = await get('api/' + path);
+    if (!res.headers.get('cache-control')?.includes('no-store') || !valid(await res.json()))
+      throw Error('Invalid public contract ' + path);
+  }
+  for (const path of ['identify','letter']) await get('api/' + path,404);
+  console.log('Cloudflare public release verified', site, entry);
+}
+
+for (let attempt = 1; ; attempt++) {
+  try { await check(); break; }
+  catch (error) {
+    if (attempt >= 4) throw error;
+    console.warn('Rechecking after propagation delay', error.message);
+    await pause(5000 * attempt);
+  }
+}

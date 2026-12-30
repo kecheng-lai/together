@@ -9,8 +9,13 @@ import {join} from 'node:path'
 const migrationsDir=fileURLToPath(new URL('../cloudflare/migrations/',import.meta.url))
 
 export function applyMigrations(db){
-  for(const name of readdirSync(migrationsDir).filter(name=>name.endsWith('.sql')).sort())
+  // D1 tracks applied migrations. ALTER TABLE must not run twice on reopen.
+  db.exec('CREATE TABLE IF NOT EXISTS applied_migrations(name TEXT PRIMARY KEY)')
+  for(const name of readdirSync(migrationsDir).filter(name=>name.endsWith('.sql')).sort()){
+    if(db.prepare('SELECT 1 FROM applied_migrations WHERE name=?').get(name))continue
     db.exec(readFileSync(join(migrationsDir,name),'utf8'))
+    db.prepare('INSERT INTO applied_migrations VALUES(?)').run(name)
+  }
 }
 
 export function openD1(db,{failing=()=>false}={}){

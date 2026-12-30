@@ -5,7 +5,9 @@
 <link rel="preload" href="inter.woff2" as="font" type="font/woff2" crossorigin>
 <title>同行 · 2027</title>
 <link rel="stylesheet" href="style.css?v=camp1"><link rel="stylesheet" href="arrival.css?v=camp1"><link rel="stylesheet" href="guides.css?v=camp1"><link rel="icon" href="data:,">
-<script type="module" src="main.mjs?v=camp2"></script>
+<link rel="stylesheet" href="location.css?v=here1">
+<link rel="stylesheet" href="mail.css?v=post1">
+<script type="module" src="main.mjs?v=post1"></script>
 </head>
 <body data-mode="node">
 <button id="language" type="button">EN</button>
@@ -29,6 +31,7 @@
       <input id="visitor" aria-label="你的名字" autocomplete="off" maxlength="80" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="你的名字">
       <button type="submit" aria-label="出发"><svg viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button>
     </div>
+    <label id="departureLight"><input type="checkbox" id="lightHere" autocomplete="off"><span>出发时点亮我这里<small>仅定位一次，精确位置留在本机</small></span></label>
     <button type="button" id="anonymous">匿名出发</button>
     <div role="status" id="notice"></div>
   </form>
@@ -86,6 +89,8 @@
   <div class="units"><span>天</span><span>时</span><span>分</span><span>秒</span></div>
   <div id="distance"><span id="route">地球还需航行</span> <strong id="km">—</strong> 公里</div>
 </main>
+<div id="floatingPosts"></div>
+<button id="openMail" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="m3 6 9 7 9-7"/></svg><span></span><b hidden aria-live="polite"></b></button>
 <div id="moment" hidden><div><span></span><time></time><small></small></div><p></p></div>
 <button type="button" id="update" hidden>有新版，轻触刷新</button>
 <div id="echo" role="status"></div>
@@ -109,7 +114,35 @@
 <dialog id="lantern" aria-labelledby="lampTitle">
   <button id="dismiss" aria-label="关闭">×</button>
   <div class="eyebrow" id="litCount">同 行　 /　 2 0 2 7</div>
+  <div class="eyebrow" id="areaSummary"></div>
   <h2 id="lampTitle">点一盏灯</h2>
+  <div id="lampModes">
+    <button id="hereTab" aria-controls="herePanel" aria-pressed="false">我的位置</button>
+    <button id="cityTab" aria-controls="sendLight" aria-pressed="true">城市与寄语</button>
+  </div>
+  <section id="herePanel" hidden>
+    <div class="hereRow">
+      <button id="locateHere">定位点亮</button>
+      <button id="nearby" disabled>附近地名</button>
+      <button id="clearHere" hidden>熄灭本机灯</button>
+    </div>
+    <div id="hereStatus" role="status"></div>
+    <div id="mapFrame">
+      <canvas id="placeMap" aria-label="点击选点，也可以在下方输入纬度和经度"></canvas>
+      <button id="mapPlus" aria-label="放大">+</button><button id="mapMinus" aria-label="缩小">−</button>
+    </div>
+    <input type="search" id="placeQuery" autocomplete="off" maxlength="72" placeholder="搜索村镇，或输入纬度, 经度" aria-label="搜索村镇，或输入纬度, 经度">
+    <div id="placeResults"></div>
+    <div id="searchNote" role="status"></div>
+    <button id="seeHere" disabled>看看我的灯</button>
+    <button id="writeHere" hidden></button>
+    <small>点图或搜索可换位置。精确位置仅用于本页，关闭后清除。地名为参考点，不代表村界。</small>
+    <div id="publishPanel" hidden>
+      <button id="publishHere" disabled>分享区域灯光</button>
+      <small id="publishNote" role="status"></small>
+    </div>
+    <small class="placeCredit">GeoNames · CC BY 4.0　/　NASA</small>
+  </section>
   <form id="sendLight" autocomplete="off">
     <input id="searchCity" type="search" aria-label="搜索城市" placeholder="搜索城市" maxlength="24">
     <div id="locations" aria-label="城市列表"></div>
@@ -119,5 +152,21 @@
     <div id="hint" role="status">请选择一座城市</div>
     <button id="join" disabled>我也在这里</button>
   </form>
+</dialog>
+<dialog id="mailbox" aria-labelledby="mailHeading">
+  <div class="mailHeading"><button id="mailBack" hidden>‹</button><h2 id="mailHeading"></h2>
+    <button id="newPost"></button><button id="mailClose">×</button></div>
+  <nav id="mailTabs"></nav>
+  <div id="mailStatus" role="status"></div>
+  <div id="mailList"></div>
+  <div id="mailPaging"><button id="mailPrev"></button><button id="mailNext"></button></div>
+  <form id="compose" hidden autocomplete="off">
+    <textarea id="postText" rows="3" maxlength="160" required></textarea>
+    <div class="composeRow"><select id="postPlace"></select><select id="postVisibility">
+      <option value="public"></option><option value="private"></option></select></div>
+    <small id="mailPrivacy"></small>
+    <div class="composeRow"><span id="wordCount"></span><button id="postSend"></button></div>
+  </form>
+  <small id="mailFoot"></small>
 </dialog>
 </body></html>

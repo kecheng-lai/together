@@ -102,14 +102,37 @@ function streetTraffic(c,roads,frame,world,alpha,w,h){
     }
   }
 }
+// Merge projected public lights at screen scale. Never merge the private lamp.
+function regionalLights(c,points,view,px,py,r,w,h,lens){
+  const cells=new Set()
+  for(const point of points){
+    const dot=projectPoint(point,view)
+    if(dot.z<=0)continue
+    const [x,y]=lens.district?lens.district.project(dot.x*6371000,dot.y*6371000):[px+dot.x*r,py-dot.y*r]
+    if(x<0||x>w||y<0||y>h)continue
+    const key=Math.floor(y/10)*Math.ceil(w/10)+Math.floor(x/10)
+    if(cells.has(key))continue
+    cells.add(key)
+    c.globalAlpha=ease(dot.z/.15)*.82
+    const glow=c.createRadialGradient(x,y,0,x,y,9)
+    glow.addColorStop(0,'#fffbd8')
+    glow.addColorStop(.23,'#fac384aa')
+    glow.addColorStop(1,'#ff882200')
+    c.fillStyle=glow;c.fillRect(x-9,y-9,18,18)
+  }
+}
+
 export function surface(canvas){
   const c=canvas.getContext('2d')
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
   let active=false,last=-100
   return ({w,h,px,py,diameter,view,z,t,p,ms,lens,changed})=>{
-    const beams=lens.moment?[lens.moment]:lens.beams||[]
+    const events=lens.moment?[lens.moment]:lens.beams||[]
+    const beams=lens.localLight?[...events,lens.localLight]:events.slice()
+    if(lens.focus?.mail)beams.push({...lens.focus.p,local:true,steady:true,start:lens.focus.start})
+    const regions=lens.regions||[]
     const cars=z>1.81&&!reduced
-    if(!cars&&!beams.length&&!active)return
+    if(!cars&&!beams.length&&!regions.length&&!active)return
     if(!changed&&ms-last<40)return
     last=ms
     const scale=Math.min(devicePixelRatio,2,1800/Math.max(w,h))
@@ -118,7 +141,7 @@ export function surface(canvas){
     }
     c.setTransform(scale,0,0,scale,0,0)
     c.clearRect(0,0,w,h)
-    active=cars||beams.length>0
+    active=cars||beams.length>0||regions.length>0
     if(!active)return
     const r=diameter/2
     c.save()
@@ -131,6 +154,7 @@ export function surface(canvas){
     }
     c.beginPath();c.arc(px,py,r,0,Math.PI*2);c.clip()
     c.globalCompositeOperation='lighter'
+    if(regions.length)regionalLights(c,regions,view,px,py,r,w,h,lens)
     for(const beam of beams){
       // A stable illustrative spot in the inner city, never a visitor location.
       let place=beam
@@ -143,7 +167,7 @@ export function surface(canvas){
       }
       const dot=projectPoint(place,view)
       if(dot.z<=0)continue
-      const [x,y]=lens.district&&beam.city==='成都'
+      const [x,y]=lens.district&&(beam.local||beam.city==='成都')
         ?lens.district.project(dot.x*6371000,dot.y*6371000):[px+dot.x*r,py-dot.y*r]
       if(x< -65||y< -65||x>w+65||y>h+65)continue
       const age=(ms-beam.start)/1000
@@ -152,8 +176,13 @@ export function surface(canvas){
       const breath=beam.reduced?1:.86+.14*Math.cos(age*2.2)
       const power=isMoment?breath*ease(age/1.25)*ease((beam.duration/1000-age)/1.5):beam.steady?ease(age/2):(.16*ease(age/.8)+.84*ease((age-.8)/1.2))*(1-ease((age-2)/3))
       if(!power)continue
-      const size=isMoment?(9+10*ease(z))*breath:(.28+.72*ease(z))*(beam.steady?12:14+18*ease((age-1.8)/2.4)+12*ease(z-1))
+      const size=beam.local?12+18*ease(z):isMoment?(9+10*ease(z))*breath:(.28+.72*ease(z))*(beam.steady?12:14+18*ease((age-1.8)/2.4)+12*ease(z-1))
       c.globalAlpha=power*ease(dot.z/.15)*(isMoment?.95:.32+.68*ease(z))
+      if(beam.local){
+        c.strokeStyle='#ffdf9c99'
+        c.lineWidth=1
+        c.beginPath();c.arc(x,y,7+ease(z)*4,0,Math.PI*2);c.stroke()
+      }
       const glow=c.createRadialGradient(x,y,0,x,y,size)
       glow.addColorStop(0,'#fff9d9');glow.addColorStop(.12,'#ffcc84bc');glow.addColorStop(.38,'#ff973d48');glow.addColorStop(1,'#ff801000')
       c.fillStyle=glow;c.fillRect(x-size,y-size,2*size,2*size)

@@ -15,3 +15,5 @@ node_modules/
 /.wrangler/
 /.dev.vars*
 /wrangler.live.jsonc
+
+/.wrangler-release-*.jsonc

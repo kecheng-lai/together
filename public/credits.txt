@@ -396,3 +396,9 @@ https://science.nasa.gov/svs/moon-phase-and-libration-2026/
 NASA image use and attribution guidelines:
 https://www.nasa.gov/nasa-brand-center/images-and-media/
 NASA does not endorse this project. No NASA insignia are used.
+
+地点搜索 / Place search
+GeoNames geographical database, https://www.geonames.org/ (CN.zip and cities15000.zip, December 2026).
+Licensed under CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Selected and reformatted by Together. Chinese village labels and regional names
+are search hints, not an authoritative record of boundaries or residence.
