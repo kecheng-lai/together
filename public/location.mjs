@@ -98,6 +98,7 @@ export function locationLights({ api, lens, preview, focus }) {
     message = notice = null;
     autoFocus = false;
     selected = point;
+    if (!point) lens.story?.clearLocal();
     lens.localLight = point ? { ...point, steady: true, local: true, start: performance.now() - 500 } : null;
     if (lens.focus?.local) lens.unfocus();
     lens.revision++;
@@ -109,7 +110,7 @@ export function locationLights({ api, lens, preview, focus }) {
   $('mapMinus').onclick = () => map.zoom(.5);
   $('seeHere').onclick = () => {
     modal.close();
-    if (selected) focus(selected);
+    if (selected) { focus(selected); lens.story?.lit(selected); }
   };
 
   function locate(departing = false) {
@@ -136,6 +137,7 @@ export function locationLights({ api, lens, preview, focus }) {
         const point = { lat: coords.latitude, lon: coords.longitude, accuracy: coords.accuracy };
         if (!validPoint(point) || !Number.isFinite(point.accuracy) || point.accuracy < 0) return fail();
         select(point, 8);
+        if (departing) lens.story?.lit(point);
         autoFocus = departing && !modal.open && lens.z === 0;
       }, fail, { timeout: 8000, maximumAge: 60000, enableHighAccuracy: !departing });
     } catch { fail(); }

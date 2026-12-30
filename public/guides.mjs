@@ -1,4 +1,4 @@
-import {cast,scripts,choices} from './dialogue.mjs?v=camp1'
+import {cast,scripts,choices} from './dialogue.mjs?v=radio27'
 import {tr,english} from './language.mjs?v=camp1'
 
 const $=id=>document.getElementById(id)
@@ -10,6 +10,9 @@ export function guides(lens){
   try{saved=JSON.parse(localStorage.getItem(key))||{}}catch{}
   const seen=new Set(Array.isArray(saved.seen)?saved.seen:[])
   let muted=!!saved.muted,id='',index=0,elapsed=0,last=0,paused=false,ready,started=false
+  let scene=null
+  const respond=$('respond')
+  const lines=()=>scene?.lines??scripts[id]
   let surface=false,quiet=false,prior='',pendingLamp=false,previousNow,sitting=0
   function save(){
     try{localStorage.setItem(key,JSON.stringify({muted,seen:[...seen],resume:saved.resume}))}catch{}
@@ -23,6 +26,8 @@ export function guides(lens){
   $('restore').onclick=()=>hide(false)
   $('silence').onclick=()=>hide(true)
   function close(){
+    scene=null
+    respond.hidden=true
     id=''
     paused=false
     box.hidden=true
@@ -34,7 +39,7 @@ export function guides(lens){
   }
   function render(){
     if(!id)return
-    const menu=id==='choices'
+    const menu=id==='choices'||!!scene?.options
     answers.hidden=!menu
     speech.hidden=menu
     $('pauseLine').hidden=menu
@@ -42,14 +47,29 @@ export function guides(lens){
     $('skipLine').textContent=menu?tr('离开对话','Leave'):tr('跳过','Skip')
     box.classList.toggle('inPerson',surface)
     box.classList.toggle('menu',menu)
+    respond.hidden=!(id==='opening'&&index===0)
+    respond.textContent=tr('我看得到你','I can see you')
+    if(scene?.options){
+      answers.replaceChildren()
+      for(const [key,zh,en,action,dim] of scene.options){
+        const button=document.createElement('button')
+        button.textContent=tr(zh,en)
+        button.dataset.choice=key
+        button.className=dim?'asked':''
+        button.onclick=()=>{close();action()}
+        answers.append(button)
+      }
+      return
+    }
     if(menu){
       lens.pose=''
       answers.replaceChildren()
-      for(const [action,zh,en] of choices){
+      for(const [action,zh,en] of [...choices,...(lens.story?[['station','观测站手记','Station log']]:[])]){
         const button=document.createElement('button')
         button.textContent=tr(zh,en)
         button.dataset.choice=action
         button.onclick=()=>{
+          if(action==='station'){close();lens.story.menu();return}
           play(action)
           if(action==='sit'){
             sitting=performance.now()+(reduced?3200:5900)
@@ -61,7 +81,8 @@ export function guides(lens){
         answers.append(button)
       }
     }else{
-      const line=scripts[id][index],actor=cast[line.who]
+      const line=lines()[index],actor=cast[line.who]
+      speech.dataset.actor=line.who
       speech.style.setProperty('--voice',actor.color)
       speech.querySelector('small').textContent=tr(...actor.name)
       lens.pose=surface&&id!=='sit'?line.who:''
@@ -70,15 +91,21 @@ export function guides(lens){
   }
   function duration(text){return reduced?0:text.length*(english?28:62)}
   function write(){
-    const line=scripts[id][index],text=line.read?line.read(lens):tr(...line.text)
+    const line=lines()[index],text=line.read?line.read(lens):tr(...line.text)
     const len=duration(text)
     const copy=elapsed>=len?text:text.slice(0,Math.ceil(text.length*elapsed/len))
     if(speech.lastElementChild.textContent!==copy)speech.lastElementChild.textContent=copy
+    const talking=!reduced&&!paused&&elapsed<len+300
+    const blink=elapsed%2500
+    const frame=reduced?0:talking?[1,2,1,0,2,1,0][Math.floor(elapsed/105)%7]:
+      blink>2240?(blink>2300&&blink<2450?4:3):elapsed<len+1100&&/[！!]$/.test(text)?5:0
+    if(speech.dataset.frame!==String(frame))speech.dataset.frame=frame
     return len
   }
-  function play(name,at=0){
+  function play(name,at=0,custom=null){
     if(muted)return
     close()
+    scene=custom
     id=name
     index=at
     elapsed=0
@@ -87,16 +114,17 @@ export function guides(lens){
     flight.dataset.cue=id
     box.hidden=false
     render()
-    if(surface){saved.resume={id,index};save()}
-    if(name!=='choices'){
-      const line=scripts[id][index]
+    if(surface&&!scene){saved.resume={id,index};save()}
+    if(name!=='choices'&&!scene?.options){
+      const line=lines()[index]
       lens.onVoice?.(line,cast[line.who])
       if(!reduced)speech.animate?.([{opacity:0},{opacity:1}],{duration:350})
     }
   }
   function finish(skip=false){
-    const old=id
+    const old=id,callback=scene?.done
     close()
+    if(callback){callback(skip);return}
     mark(old)
     if(old==='opening'){
       if(!skip&&document.body.dataset.mode!=='node'){
@@ -114,18 +142,19 @@ export function guides(lens){
     else if(surface){saved.resume=null;save()}
   }
   function advance(){
-    if(!id||paused||id==='choices')return
+    if(!id||paused||id==='choices'||scene?.options)return
     const len=write()
     if(elapsed<len){elapsed=len;write();return}
-    if(index+1<scripts[id].length)play(id,index+1)
+    if(index+1<lines().length)play(id,index+1,scene)
     else finish()
   }
+  respond.onclick=()=>{paused=false;elapsed=Infinity;advance()}
   speech.onclick=advance
   $('pauseLine').onclick=()=>{paused=!paused;render()}
   $('skipLine').onclick=()=>finish(true)
   $('muteLine').onclick=()=>{
     muted=true
-    if(id==='opening')finish(true)
+    if(!started&&ready)depart()
     else close()
     save()
     refresh()
@@ -136,6 +165,7 @@ export function guides(lens){
     save()
     refresh()
     if(surface)resume()
+    else if(lens.story)lens.story.menu()
     else play('call')
   }
   function refresh(){
@@ -152,7 +182,9 @@ export function guides(lens){
     else if(seen.has('meet'))play('choices')
     else play('meet',r?.id==='meet'&&scripts.meet[r.index]?r.index:0)
   }
-  function event(name){
+  function event(name,point){
+    if(name==='lamp'&&lens.story){lens.story.lit(point);return}
+    if(scene&&name!=='leave'&&name!=='landed')return
     if(name==='leave'){
       surface=false
       hide(false)
@@ -176,12 +208,20 @@ export function guides(lens){
     if(name==='moon'||name==='time'||name==='earth'||name==='approach')mark('orbit')
     play(name)
   }
+  function depart(){
+    close()
+    mark('opening')
+    mark('contact27')
+    flight.append(box)
+    ready()
+  }
   function connect(done){
     ready=done
     refresh()
-    if(muted||seen.has('opening'))return ready()
+    if(muted||seen.has(lens.story?'contact27':'opening'))return ready()
     $('arrival').append(box)
-    play('opening')
+    if(lens.story)lens.story.connect(depart)
+    else play('opening')
   }
   function tick(ms,blocked=false){
     const dt=Math.max(0,Math.min(ms-last,150))
@@ -189,6 +229,7 @@ export function guides(lens){
     if(document.hidden||quiet)return
     if(started){
       const location=lens.touring?'tour':lens.lunar?'moon':lens.z>1.25?'city':lens.z>=.94?'earth':lens.z>.05?'approach':'orbit'
+      if(scene)prior=location
       if(location!==prior){
         const before=prior
         prior=location
@@ -197,12 +238,12 @@ export function guides(lens){
         else if(location==='approach'&&before==='orbit')event('approach')
         else if(location==='orbit'&&!before)event('orbit')
       }
-      if(blocked||lens.touring||!$('coda').hidden)return
+      if((blocked||lens.touring)&&!scene||!$('coda').hidden||lens.story?.modal||lens.story?.busy)return
       if(pendingLamp&&!surface){pendingLamp=false;play('lamp')}
-      if(previousNow<lens.target&&lens.now>=lens.target&&!id)event('newYear')
+      if(!lens.story&&previousNow<lens.target&&lens.now>=lens.target&&!id)event('newYear')
       previousNow=lens.now
     }
-    if(!id||paused||id==='choices')return
+    if(!id||paused||id==='choices'||scene?.options)return
     if(sitting){
       if(ms<sitting)return
       sitting=0
@@ -210,9 +251,14 @@ export function guides(lens){
     }
     elapsed+=dt
     const length=write()
-    if(!surface&&elapsed>length+(english?2650:2200))advance()
+    if(id==='opening'&&!index&&scene)return
+    if((scene?!scene.manual:!surface)&&elapsed>length+(english?2650:2200))advance()
   }
-  return {connect,refresh,event,tick,
+  return {connect,refresh,event,tick,close,
+    say(name,lines,done=close,manual=false){play(name,0,{lines,done,manual})},
+    choose(name,options,done=close){play(name,0,{options,done})},
+    get active(){return !!scene},
+    get cue(){return id},
     skipFlight(){if(id==='moon')finish(true)},
     begin(){started=true},
     get muted(){return muted}

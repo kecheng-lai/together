@@ -22,7 +22,9 @@ async function get(path, expected = 200) {
 async function check() {
   const page = await (await get('')).text();
   if (page !== html) throw Error('Cloudflare HTML differs from the public build');
-  for (const path of [entry,'mailbox.mjs','sky-posts.mjs','location.mjs','mail.css','places/0.bin',
+  for (const path of [entry,'guides.css','voices.webp','guides.mjs','dialogue.mjs','observatory.mjs',
+      'station-lines.mjs','logbook.mjs','sonnet.mjs','airtime.mjs','night-shift.mjs','tour.mjs',
+      'dial.mjs','lanterns.mjs','city-labels.mjs','scene.mjs','surface.mjs','mailbox.mjs','sky-posts.mjs','location.mjs','mail.css','places/0.bin',
       'motion-v4/controls.js','motion-v4/show.js','motion-v4/arms.js','motion-v4/cast.js',
       'motion-v4/chat-hair.webp','motion-v4/demo.mp4',
       'motion-v5/pencil.js','motion-v5/portrait.js','motion-v5/hands.js','motion-v5/scene.js',

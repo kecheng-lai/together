@@ -4,10 +4,10 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="preload" href="inter.woff2" as="font" type="font/woff2" crossorigin>
 <title>同行 · 2027</title>
-<link rel="stylesheet" href="style.css?v=camp1"><link rel="stylesheet" href="arrival.css?v=camp1"><link rel="stylesheet" href="guides.css?v=camp1"><link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css?v=camp1"><link rel="stylesheet" href="arrival.css?v=camp1"><link rel="stylesheet" href="guides.css?v=radio27"><link rel="icon" href="data:,">
 <link rel="stylesheet" href="location.css?v=here1">
 <link rel="stylesheet" href="mail.css?v=post1">
-<script type="module" src="main.mjs?v=motion51"></script>
+<script type="module" src="main.mjs?v=radio27"></script>
 </head>
 <body data-mode="node">
 <button id="language" type="button">EN</button>
@@ -70,7 +70,8 @@
 <button id="restore" hidden aria-label="显示界面"></button>
 <button id="story" hidden><small></small><span></span></button>
 <section id="radio" hidden>
-  <button id="speech"><small></small><span></span></button>
+  <button id="speech"><i class="face" aria-hidden="true"></i><small></small><span></span></button>
+  <button id="respond" hidden></button>
   <div id="answers" hidden></div>
   <div id="radioTools"><button id="pauseLine"></button><button id="skipLine">跳过</button><button id="muteLine">关闭引导</button></div>
 </section>
@@ -89,6 +90,8 @@
   <div class="units"><span>天</span><span>时</span><span>分</span><span>秒</span></div>
   <div id="distance"><span id="route">地球还需航行</span> <strong id="km">—</strong> 公里</div>
 </main>
+<button id="returnLight" hidden></button>
+<div id="chime" hidden role="status"></div>
 <div id="floatingPosts"></div>
 <button id="openMail" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="m3 6 9 7 9-7"/></svg><span></span><b hidden aria-live="polite"></b></button>
 <div id="moment" hidden><div><span></span><time></time><small></small></div><p></p></div>
@@ -102,15 +105,22 @@
   <div class="bar">
     <span id="elapsed"></span>
     <button id="light" aria-haspopup="dialog">点一盏灯</button>
-    <label><span id="daytext">----.--.--</span><span id="civil"></span><input id="picker" type="date" min="2000-01-01" aria-label="选择日期"></label>
+    <label><span id="daytext">----.--.--</span><span id="civil"></span><input id="picker" type="date" min="1956-06-01" aria-label="选择日期"></label>
     <button id="home">回到现在</button>
   </div>
-  <div id="journey" role="progressbar" aria-label="全球跨年进度" aria-valuemin="0" aria-valuemax="90000"></div>
+  <div id="journey" role="progressbar" aria-label="全球跨年进度" aria-valuemin="0" aria-valuemax="93600"></div>
   <div id="ruler"><canvas id="scale" role="slider" tabindex="0" aria-label="浏览日期，左右键按天移动，按住 Shift 按年移动"></canvas></div>
 </footer>
 </div>
 <dialog><button id="close" aria-label="关闭">×</button>
 <div class="eyebrow">同 行　 /　 2 0 2 7</div><h2></h2><article></article><button id="meet" hidden>回到相识那天</button></dialog>
+<dialog id="paper" aria-labelledby="paperTitle">
+  <div class="eyebrow" id="paperClock"></div>
+  <h2 id="paperTitle"></h2>
+  <div id="paperBody"></div>
+  <p id="paperNote"></p>
+  <button id="paperDone"></button><button id="paperCancel"></button>
+</dialog>
 <dialog id="lantern" aria-labelledby="lampTitle">
   <button id="dismiss" aria-label="关闭">×</button>
   <div class="eyebrow" id="litCount">同 行　 /　 2 0 2 7</div>

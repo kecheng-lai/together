@@ -32,7 +32,7 @@ export function cityLabels(lens){
   function tick(ms,t){
     const focus=lens.focus
     // Let the automatic arrival shot give way to visitor posts.
-    if(focus?.local&&ms-focus.start>=9000){lens.unfocus();return}
+    if(focus?.local&&!lens.story?.personal&&ms-focus.start>=9000){lens.unfocus();return}
     if(!focus&&!zoom)return
     if(focus){
       if(zoom===1&&Math.abs(lastTrack-t)<1000)return
@@ -82,6 +82,7 @@ export function cityLabels(lens){
         break
       }
     }
+    if(lens.focus?.tracking||lens.speaking){story.hidden=true;return}
     if(lens.focus&&zoom>.55){
       if(lens.focus.mail){
         const p=lens.focus.p

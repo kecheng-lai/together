@@ -46,7 +46,7 @@ export function dial(canvas) {
     return null;
   }
 
-  return function draw(t, now, overshoot, span) {
+  return function draw(t, now, overshoot, span, records=[], closed=new Set()) {
     const nowMs = finite(now, finite(t, Date.now()));
     const tMs = finite(t, nowMs);
     const over = clamp(finite(overshoot, 0), 0, 1);
@@ -155,6 +155,15 @@ export function dial(canvas) {
       ctx.restore();
     }
 
+    let prior=-20
+    for(const {t,d} of records){
+      const x=cx+shift+(t-tMs)*W/span
+      if(x<0||x>W||t>nowMs||x-prior<8)continue
+      prior=x
+      ctx.globalAlpha=1
+      ctx.fillStyle=closed.has(d)?'#525869':'#ffdb9d'
+      ctx.beginPath();ctx.arc(x,H*.15,2.3,0,Math.PI*2);ctx.fill()
+    }
     // ---------- 固定中央锚点 ----------
     ctx.globalCompositeOperation = 'source-over';
 

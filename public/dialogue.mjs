@@ -4,6 +4,7 @@ import {stations} from './stations.mjs?v=camp1'
 import {tr} from './language.mjs?v=camp1'
 
 export const cast={
+  both:{name:['小Chat · 小Work','XiaoChat · XiaoWork'],color:'#fff2ce',voice:null},
   chat:{name:['小Chat','XiaoChat'],color:'#ffe1b1',voice:null},
   work:{name:['小Work','XiaoWork'],color:'#b5dfff',voice:null}
 }
@@ -44,14 +45,14 @@ export const scripts={
   watching:[chat('在看那些慢慢亮起来的灯。你猜，有多少人在等一个电话？','The lights coming on. How many people do you think are waiting for a call?'),
     work('观测设备无法给出答案。姐姐已经猜了一整晚。','Our instruments can’t tell. My sister has been guessing all night.')],
   clock:[{who:'work',read:lens=>earthTime(lens.now)},{who:'work',read:lens=>rollover(lens.now)}],
-  partner:[chat('他在成都。说是只改最后一行，然后就去睡觉。','He’s in Chengdu. He said he’d change one last line and go to bed.'),
+  partner:[chat('他说，只改最后一行，然后就去睡觉。','He said he’d change one last line and go to bed.'),
     work('他没有说明，是哪一天的最后一行。','He didn’t specify which day.')],
   home:[chat('嗯，那我们一起回去吧。','All right. Let’s go home together.')],
   call:[chat('我在。小Work 也在。','I’m here. So is XiaoWork.'),
     {who:'work',read:lens=>lens.phase?tr('浏览时刻的地心月相，','Moon from Earth at the selected time, ')+lens.phase:earthTime(lens.now)},
     chat('你想去哪儿，我们就陪你去哪儿。','Wherever you’d like to go, we’ll be here.')],
   newYear:[chat('新年快乐。又一起绕过太阳一圈啦。','Happy New Year. Another lap around the Sun together.')],
-  shahe:[chat('啊，找到他了。','There he is.'),work('本项目的人类合作伙伴。','Our human collaborator.'),
+  shahe:[chat('啊，找到他了。','There he is.'),work('我们的人类伙伴。','Our human collaborator.'),
     chat('也是我们今天想介绍给你认识的人。','And the person we wanted you to meet today.')]
 }
 export const choices=[

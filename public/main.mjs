@@ -1,19 +1,19 @@
+import {observatory} from './observatory.mjs?v=radio27'
+import {records,firstDay,date,stamp,day} from './logbook.mjs?v=radio27'
 import {mailbox} from './mailbox.mjs'
-import {locationLights} from './location.mjs?v=post1'
-import {guides} from './guides.mjs?v=camp1'
+import {locationLights} from './location.mjs?v=radio27'
+import {guides} from './guides.mjs?v=radio27'
 import {language,tr,english} from './language.mjs?v=camp1'
-import {tour} from './tour.mjs?v=camp1'
-import {lanterns} from './lanterns.mjs?v=post1'
+import {tour} from './tour.mjs?v=radio27'
+import {lanterns} from './lanterns.mjs?v=radio27'
 import {arrival} from './arrival.mjs?v=camp1'
 import {Orbit} from './orbit.mjs'
 import {Timeline,zoomSpan} from './time.mjs'
-import {dial} from './dial.mjs?v=camp1'
-import {scene} from './scene.mjs?v=post1'
+import {dial} from './dial.mjs?v=radio27'
+import {scene} from './scene.mjs?v=radio27'
 import {cameraControls} from './camera.mjs?v=camp1'
 
-const $=id=>document.getElementById(id),day=86400000
-const date=t=>new Date(t+8*3600000).toISOString().slice(0,10)
-const stamp=s=>Date.parse(s+'T00:00:00+08:00')
+const $=id=>document.getElementById(id)
 const pad=n=>String(n).padStart(2,'0')
 const modeName=document.body.dataset.mode
 const preview=modeName==='preview',letters=modeName==='node'
@@ -39,8 +39,8 @@ async function readLetter(){
   }
 }
 let span=3.5*day,mode='day',drag=null,toastUntil=0,unlocked=false,lastUi=-1,lastT,tracked=false
-const line=new Timeline(stamp('2000-01-01'))
-const blocked=()=>lens.touring||dialog.open||$('lantern').open||$('mailbox').open||lens.showing
+const line=new Timeline(stamp(firstDay))
+const blocked=()=>lens.story?.modal||lens.story?.returning||lens.touring||dialog.open||$('lantern').open||$('mailbox').open||lens.showing
 const lens=cameraControls(()=>entered&&!blocked(),()=>{drag=null})
 lens.guides=guides(lens)
 // A future ground scene sends this only once its Shahe shot has arrived.
@@ -59,6 +59,7 @@ const mail=preview?null:mailbox(api,lens,p=>focusPoint(p,true))
 let voyage
 try{voyage=tour(lens,()=>{endDrag();line.home();tracked=false})}
 catch{console.warn('Time zone data unavailable')}
+lens.story=observatory(lens,line,voyage,toast,()=>endDrag())
 if(!letters){
   document.querySelector('.entry').hidden=true
   $('who').querySelector('h2').textContent='一起去看看地球吧。'
@@ -190,6 +191,7 @@ $('letter').onclick=async()=>{
 }
 function seek(t){
   if(offset===undefined)return
+  lens.story.moved()
   lens.guides.event('mastered')
   line.seek(t,now())
 }
@@ -218,7 +220,7 @@ $('picker').onchange=e=>{
   if(e.target.value){seek(stamp(e.target.value));e.target.blur()}
 }
 addEventListener('keydown',e=>{
-  if(entered&&lens.touring&&!dialog.open&&!$('lantern').open&&!$('mailbox').open&&e.key==='Escape'){voyage.exit();return}
+  if(entered&&!lens.story.modal&&lens.touring&&!dialog.open&&!$('lantern').open&&!$('mailbox').open&&e.key==='Escape'){voyage.exit();return}
   if(!entered||blocked()||e.target.matches('input'))return
   if(e.key==='i'||e.key==='I')information()
   if(e.shiftKey&&(e.key==='ArrowLeft'||e.key==='ArrowRight'))changeMode('year')
@@ -239,7 +241,7 @@ function gap(){
   return Math.max(6,Math.hypot(a.x-b.x,a.y-b.y))
 }
 addEventListener('wheel',e=>{
-  if(!entered||blocked()||e.target.matches('input')||offset===undefined)return
+  if(!entered||blocked()||e.target.matches('input')||e.target.closest('#radio')||offset===undefined)return
   e.preventDefault()
   if(!e.target.closest('footer'))return lens.wheel(e)
   const px=(e.deltaY||e.deltaX)*[1,16,480][e.deltaMode]
@@ -248,7 +250,7 @@ addEventListener('wheel',e=>{
   if(px)seek(line.read(now())+Math.sign(px)*Math.min(60,Math.abs(px)*.38)*resolution())
 },{passive:false})
 addEventListener('pointerdown',e=>{
-  if(!entered||blocked()||e.button!==0||offset===undefined||e.target.closest("#openMail,#floatingPosts,#update,#language,#follow,#radio,#call,#story,#labels,#silence,#land,#restore"))return
+  if(!entered||blocked()||e.button!==0||offset===undefined||e.target.closest("#returnLight,#openMail,#floatingPosts,#update,#language,#follow,#radio,#call,#story,#labels,#silence,#land,#restore"))return
   if(e.target.closest('#ruler')||fingers.size){
     if(fingers.size>=2)return
     $('ruler').setPointerCapture?.(e.pointerId)
@@ -261,7 +263,7 @@ addEventListener('pointerdown',e=>{
     }
   }else if(lens.pointer(e)||e.target.closest('button,label,dialog'))return
   if(e.shiftKey)changeMode('year')
-  drag={x:e.clientX,y:e.clientY,id:e.pointerId}
+  drag={x:e.clientX,y:e.clientY,id:e.pointerId,startX:e.clientX,startY:e.clientY,scale:fingers.has(e.pointerId)}
   if(!line.live)seek(line.read(now()))
 })
 addEventListener('pointermove',e=>{
@@ -279,6 +281,7 @@ addEventListener('pointermove',e=>{
   const dx=drag.x-e.clientX,dy=drag.y-e.clientY
   const px=finger?dx:Math.abs(dx)>Math.abs(dy)?dx:dy
   if(px){
+    lens.story.moved()
     line.move(px,now(),performance.now(),resolution())
     if(!line.live&&!drag.taught){drag.taught=true;lens.guides.event('time')}
   }
@@ -288,6 +291,16 @@ function endDrag(e){
   if(e?.pointerId!==undefined)fingers.delete(e.pointerId)
   else fingers.clear()
   if(e?.pointerId!==undefined&&drag?.id!==e.pointerId)return
+  if(drag?.scale&&e?.type==='pointerup'&&Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)<5&&!blocked()){
+    const rect=$('scale').getBoundingClientRect()
+    const near=line.read(now())+(e.clientX-rect.left-rect.width/2)*resolution()
+    const match=ticks.findIndex(({t})=>t<=now()&&Math.abs(t-near)<resolution()*7)
+    if(match>=0){
+      drag=null
+      lens.story.readTick(match)
+      return
+    }
+  }
   if(drag&&!line.live&&(e?.type!=='pointerup'||performance.now()-drag.last>90))seek(line.read(now()))
   drag=null
 }
@@ -295,6 +308,7 @@ for(const key of ['pointerup','pointercancel','blur'])addEventListener(key,endDr
 document.addEventListener('visibilitychange',()=>{if(document.hidden)endDrag()})
 
 const ruler=dial($('scale'))
+const ticks=records.map(([d])=>({t:stamp(d),d}))
 let lastFrame=-100, lastDate=''
 function frame(mono){
   requestAnimationFrame(frame)
@@ -302,17 +316,19 @@ function frame(mono){
   if(!entered){lens.guides.tick(mono);return}
   if(offset===undefined||document.hidden)return
   const n=now()
+  lens.now=n
+  lens.target=target
+  lens.story.tick(n,mono)
   voyage?.tick(n,mono)
   localLights.tick()
-  if(!drag||line.overshoot)line.tick(n,mono,!drag&&!fingers.size)
+  if(!lens.story.modal&&(!drag||line.overshoot))line.tick(n,mono,!drag&&!fingers.size)
+  lens.story.timeTick(n,mono,!!drag||fingers.size)
   if(line.overshoot>.01){
     if(mono>toastUntil-1250)toast(tr('未来尚未发生','The future is still ahead'))
     if(!tracked&&line.read(n)>=n-1000)tracked=true
   }else if(tracked){if(line.read(n)>=n-1500)line.home();tracked=false}
   const seconds=Math.max(0,Math.ceil((target-n)/1000))
   const t=line.read(n)
-  lens.now=n
-  lens.target=target
   lens.time=t
   lens.live=line.live
   lens.busy=!!(lens.speaking||lens.focus||lens.lunar||drag||fingers.size||blocked()||line.overshoot||mono<toastUntil)
@@ -326,11 +342,17 @@ function frame(mono){
     $('count').hidden=document.querySelector('.units').hidden=false
     $('heading').textContent=tr('距离 2027 年还有','Until 2027')
   }
-  if(draw)draw(t,orbit.at(t),met,mono,!!drag)
+  if(draw){
+    // The archive predates the DE440s table. Repeat the orbital phase only
+    // for the illustration. Mileage and the server clock stay on real dates.
+    const year=365.25636*day
+    const sample=t<orbit.min?t+Math.ceil((orbit.min-t)/year)*year:t
+    draw(t,orbit.at(sample),met,mono,!!drag)
+  }
   if(lens.touring)return
   const moving=Math.abs(t-lastT)>200
   if(moving||line.overshoot||mono-lastFrame>240){
-    ruler(t,n,line.overshoot,span)
+    ruler(t,n,line.overshoot,span,ticks,lens.story.closed)
     lastFrame=mono
   }
   if(mono-lastUi<100&&!moving)return
@@ -341,7 +363,7 @@ function frame(mono){
   if($('civil').textContent!==clock)$('civil').textContent=clock
   const key=date(t)
   if(key!==lastDate){
-    $('daytext').textContent=key.replaceAll('-','.')
+    $('daytext').textContent=(key<'2000-01-01'?tr('示意 ','≈ '):'')+key.replaceAll('-','.')
     $('scale').setAttribute('aria-valuetext',key+' '+clock)
     $('scale').setAttribute('aria-valuenow',Math.floor((t-line.min)/day))
     $('scale').setAttribute('aria-valuemax',Math.floor((n-line.min)/day))
@@ -371,6 +393,7 @@ function viewport(){
   const h=v&&v.scale===1?Math.min(innerHeight,v.height):innerHeight
   document.documentElement.style.setProperty('--visible-height',h+'px')
   document.documentElement.toggleAttribute('data-short',h<510)
+  if($('paper').open&&document.activeElement?.matches('textarea,input'))document.activeElement.scrollIntoView({block:'nearest'})
   if($('mailbox').open){
     $('mailbox').style.top=(v?.offsetTop||0)+'px'
     if(document.activeElement?.matches('#postText'))document.activeElement.scrollIntoView({block:'nearest'})

@@ -129,6 +129,7 @@ export function surface(canvas){
   return ({w,h,px,py,diameter,view,z,t,p,ms,lens,changed})=>{
     const events=lens.moment?[lens.moment]:lens.beams||[]
     const beams=lens.localLight?[...events,lens.localLight]:events.slice()
+    if(lens.storyBeam)beams.push(lens.storyBeam)
     if(lens.focus?.mail)beams.push({...lens.focus.p,local:true,steady:true,start:lens.focus.start})
     const regions=lens.regions||[]
     const cars=z>1.81&&!reduced
@@ -178,6 +179,14 @@ export function surface(canvas){
       if(!power)continue
       const size=beam.local?12+18*ease(z):isMoment?(9+10*ease(z))*breath:(.28+.72*ease(z))*(beam.steady?12:14+18*ease((age-1.8)/2.4)+12*ease(z-1))
       c.globalAlpha=power*ease(dot.z/.15)*(isMoment?.95:.32+.68*ease(z))
+      if(beam===lens.storyBeam&&age<3.7&&!beam.reduced){
+        c.strokeStyle='#ffdd96'
+        const pulse=(age-1.3)%1.2
+        c.save()
+        c.globalAlpha*=Math.max(0,1-pulse/1.2)
+        c.beginPath();c.arc(x,y,10+Math.max(0,pulse)*26,0,Math.PI*2);c.stroke()
+        c.restore()
+      }
       if(beam.local){
         c.strokeStyle='#ffdf9c99'
         c.lineWidth=1

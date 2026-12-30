@@ -103,7 +103,7 @@ export function lanterns(api,lens){
       if(!event?.id||!event.city)throw Error("Missing lamp confirmation")
       requestKey=null
       $('hint').textContent=tr('已选择'+chosen,'Selected '+cityName(chosen,true))
-      lens.guides?.event('lamp')
+      lens.guides?.event('lamp',event)
       modal.close()
       wish.value=activity.value=''
       if(lens.touring)lens.confirmLight?.(event.city)
