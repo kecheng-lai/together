@@ -55,7 +55,7 @@
 | 任务 | 先读 | 修改时注意 |
 |---|---|---|
 | 片头、姓名、匿名进入 | `public/index.html`、`arrival.mjs`、`arrival.css` | 统一入口，问候语不透露是否匹配私人信件 |
-| 帧循环、校时、拆信 | `public/main.mjs`、`server.mjs` | 真实时间控制倒计时和开信，浏览时间控制历史画面 |
+| 帧循环、校时、拆信 | `public/main.mjs`、`server/api.mjs`、`server/letters.mjs` | 真实时间控制倒计时和开信，浏览时间控制历史画面 |
 | 时间尺、轨道、里程 | `public/time.mjs`、`dial.mjs`、`orbit.mjs` | 保留过去可回看、未来回弹和星历插值，里程取累计弧长差 |
 | 镜头、投影、遮挡 | `public/camera.mjs`、`scene.mjs` | 镜头参数 z 从 0 到 2，依次为太阳系、地球、成都。保持拖动、双指缩放和返回路径 |
 | 月球、地心月相 | `public/moon.mjs`、`test/celestial.test.mjs` | 使用与地球相同的浏览时刻及惯性系，先计算受光再压缩距离 |
@@ -63,7 +63,9 @@
 | 地球、成都影像与天气 | `public/globe.mjs`、`public/chengdu/` | 影像分级加载。高低云、雾、极光、雷暴和灯光作息属于视觉模拟 |
 | 车流、访客光晕 | `public/surface.mjs`、`public/scene.mjs` | 与地球共用视角、球心和直径。投影深度 ≤ 0 时剔除，圆盘边缘裁剪 |
 | 点灯、回放、零点演出 | `public/lanterns.mjs`、`cities.mjs`、`style.css` | 分清自己的提交、历史回放和集体演出。普通点灯不移动镜头 |
-| 持久化、寄语、信件导入 | `server.mjs`、`tools/lights.mjs`、`review.mjs`、`contacts.mjs` | 点灯与信件分开存储。操作真实数据前先确认任务范围 |
+| Node 请求处理与静态资源 | `server.mjs`、`server/http.mjs`、`server/static.mjs` | 入口分派请求，HTTP 模块解析 JSON 并生成响应，静态资源同时检查请求路径和实际文件路径 |
+| 接口、同源校验与限流 | `server/api.mjs`、`server/access.mjs` | 路由表定义允许的方法。点灯限流使用真实时间，彩排可单独调整演出时钟 |
+| 持久化、寄语、信件导入 | `server/letters.mjs`、`tools/lights.mjs`、`review.mjs`、`contacts.mjs` | 点灯与信件分开存储。操作真实数据前先确认任务范围 |
 | 回归测试 | `test/*.test.mjs` | 改投影看 camera，改点灯看 lamps，改信件看 server 和 contacts，改星历看 data 和 time |
 
 表中同一目录内的后续文件省略目录前缀。界面参考见[桌面远景](docs/desktop.png)和[手机竖屏](docs/mobile.png)。

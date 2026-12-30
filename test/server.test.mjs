@@ -661,3 +661,49 @@ test('仅显式配置的本机代理按转发地址分别计算限额', async t=
   }
   assert.equal((await postJson(ctx.base,'/api/identify',{name:'月亮'},{'x-real-ip':'192.0.2.2'})).status,200);
 });
+
+test('JSON 请求上限按 UTF-8 字节计算，含查询参数的路径仍匹配原接口', async (t) => {
+  const { port } = await makeFixture(t);
+  const json = JSON.stringify({ name: '月亮' });
+  const body = json + ' '.repeat(4096 - Buffer.byteLength(json));
+  for (const [payload, status] of [[body, 200], [body + ' ', 413]]) {
+    const response = await rawRequest(port, {
+      method: 'POST',
+      path: '/api/identify?from=test',
+      headers: { 'content-type': 'application/json' },
+      body: payload,
+    });
+    assert.equal(response.status, status);
+    assertRawNoStore(response);
+  }
+});
+
+test('会话仅在签发实例有效，未到零点时无效会话也只返回锁定状态', async (t) => {
+  const first = await makeFixture(t);
+  const second = await makeFixture(t, { now: TARGET_MS - 1 });
+  const handle = await enter(first, '');
+  const locked = await postJson(second.base, '/api/letter', handle);
+  assert.equal(locked.status, 423);
+  assert.deepEqual(await locked.json(), { error: 'locked' });
+  second.clock.now = TARGET_MS;
+  const expired = await postJson(second.base, '/api/letter', handle);
+  assert.equal(expired.status, 401);
+  assert.deepEqual(await expired.json(), { error: 'expired' });
+  assert.equal((await postJson(first.base, '/api/letter', handle)).status, 200);
+});
+
+test('点灯接口和信件接口共用方法与请求错误格式，内部异常不返回文件信息', async (t) => {
+  const { base } = await makeFixture(t, { publicLetter: null });
+  const handle = await enter({ base }, '');
+  const cases = [
+    [await fetch(base + '/api/lights', { method: 'PUT' }), 405, 'method_not_allowed'],
+    [await postJson(base, '/api/lights', {}), 400, 'bad_request'],
+    [await postJson(base, '/api/letter', handle), 500, 'internal_error'],
+  ];
+  for (const [response, status, error] of cases) {
+    assert.equal(response.status, status);
+    assertNoStore(response);
+    assert.deepEqual(await response.json(), { error });
+  }
+  assert.equal(cases[0][0].headers.get('allow'), 'GET, POST');
+});
