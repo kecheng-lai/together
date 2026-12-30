@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'self' 'unsafe-inline';style-src 'self' 'unsafe-inline'">
+<title>小 Work · 月球观测站</title>
+<link rel="stylesheet" href="../Moon-motion/viewer.css">
+<main></main>
+<script src="work.js"></script>
+<script src="../Moon-motion/motion.js"></script>
+<script src="../Moon-motion/viewer.js"></script>
+<script>
+const WorkMotion=MoonMotion.forPortrait(WorkPortrait);
+showMoonPortrait(WorkMotion,'Work').catch(showMotionError);
+</script>
+</html>

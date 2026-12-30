@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="zh"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>同行 · 小Work · 月球观测站</title>
+<style>body{margin:0;background:#f9e4d0}canvas{display:block;margin:auto;width:min(100%,80vh)}</style>
+<body><script src="work.js"></script>
+<script>
+const options=new URLSearchParams(location.search);
+if(!options.has('batch'))document.body.append(WorkPortrait.render({paper:!options.has('transparent')}));
+</script>
+</body></html>

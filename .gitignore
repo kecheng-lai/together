@@ -17,3 +17,12 @@ node_modules/
 /wrangler.live.jsonc
 
 /.wrangler-release-*.jsonc
+
+# 角色素材的本地导出和 Windows 下载标记
+/Moon-*/**/*:Zone.Identifier
+/Moon-*/*.zip
+/Moon-*/*-motion.webm
+/Moon-*/*-motion.webp
+/Moon-*/Station-badge.png
+/Moon-Work/Work-original-tail.png
+/Moon-*/output/
