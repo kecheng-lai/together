@@ -1,5 +1,7 @@
 # 《同行》小Chat · 月球观测站正面基准
 
+[打开双人演出《初次连接》](../Moon-stage/index.html) · [动作接口与角色接入说明](../Moon-stage/README.md)
+
 ## 第一期动态预览
 
 双击 [Chat-motion-offline.html](Chat-motion-offline.html) 就能离线播放 12 秒的循环动画。开启系统的“减少动态效果”时，预览会等待手动播放。

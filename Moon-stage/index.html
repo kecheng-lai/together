@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111625">
+<title>初次连接 · 同行</title>
+<link rel="stylesheet" href="stage.css">
+</head>
+<body>
+<main aria-label="同行 · 初次连接">
+ <canvas id="scene" width="720" height="1280" aria-label="小 Chat 正在检查月球观测站的摄像机"></canvas>
+ <header>
+  <div class="station">
+   <svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="11"/><path d="M16 7a11.1 11.1 0 0 0 9 19"/><ellipse cx="18" cy="18" rx="18" ry="5" transform="rotate(-33 18 18)"/><path class="star" d="M28 1q0 5-5 5 5 0 5 5 0-5 5-5-5 0-5-5Z"/></svg>
+   月球观测站
+  </div>
+  <nav aria-label="演出控制">
+   <button id="play" disabled aria-label="暂停" title="暂停"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="symbol" d="M8 6v12M16 6v12"/></svg></button>
+   <button id="again" disabled aria-label="重新播放" title="重新播放"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 .7 6M4 4v6h6"/></svg></button>
+  </nav>
+ </header>
+ <section class="dialogue">
+  <div id="subtitle" aria-live="polite" aria-atomic="true">
+   <div class="speaker"><i></i><span id="speaker"></span><i></i></div>
+   <div id="words"></div>
+  </div>
+  <button id="answer" hidden>
+   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 11v2m5-6v10m5-14v18m5-14v10m5-6v2"/></svg>
+   <span>我看得到你</span>
+  </button>
+ </section>
+ <div id="loading" role="status">正在连接月球观测站</div>
+</main>
+<script src="../Moon-motion/motion.js"></script>
+<script src="../Moon-motion/actor.js"></script>
+<script src="../Moon-Chat/chat.js"></script>
+<script src="../Moon-Chat/model.js"></script>
+<script src="../Moon-Work/work.js"></script>
+<script src="../Moon-Work/model.js"></script>
+<script src="../Moon-motion/performance.js"></script>
+<script src="../Moon-motion/stage.js"></script>
+<script src="station.js"></script>
+<script src="first-contact.js"></script>
+<script src="preview.js"></script>
+</body>
+</html>

@@ -376,7 +376,7 @@ function brow(points,w){
   P(strip(q,rnd(.94,2.1),(t,u)=>n*(.5+Math.sin(t*Math.PI)*.6)+2*u,rnd(0,.44),rnd(.61,1),.36),i%3?'#331720aa':'#a8604076')
  }
 }
-function iris(flip,s){
+function iris(flip,s,pupil=1){
  // Same point of regard. Reflections on both eyes come from the desk lamp.
  at(0,1,0,()=>{
   let q=s===2?.968:1;
@@ -388,8 +388,8 @@ function iris(flip,s){
     L('M'+[u*a,v*a*1.08]+'L'+[u*b+jitter(1.5),v*b*1.09],r()<.51?'#2d152342':'#ffd7a343',rnd(.6,1.86))
    }
    E(0,-18,55,21,'#30192746');
-   E(0,-5,16.5,20,'#361e1cf2');
-   E(0,-6,13,16,G(0,-22,9,'#23111a','#3b2023'));
+   E(0,-5,16.5*pupil,20*pupil,'#361e1cf2');
+   E(0,-6,13*pupil,16*pupil,G(0,-22,9,'#23111a','#3b2023'));
    pen([-32,14,-29,30,-10,41,10,36],3.3,'#ffd498a2');
    for(let [x,y,a] of [[-16,20,2.4],[-10,28,1.4],[11,30,1.7]])E(x*flip,y,a,a,'#fff6cda4');
    E(2*flip,-20,10,9,'#ffd8b857');
@@ -401,11 +401,11 @@ function iris(flip,s){
 // The V3 iris brush uses a small rounder opening in this head-on pose.
 function chatEye(x,y,flip,gazeX,gazeY,motion){
  at(x,y,-.024,()=>{
-  const {blink=0,joy=0}=motion||{};
-  const top=[-63,11,-55,-39+2*joy,8,-61+3*joy,42,-8];
+  const {blink=0,joy=0,widen=0,pupil=1,laugh=0}=motion||{};
+  const top=[-63,11,-55,-39+2*joy-12*widen,8,-61+3*joy-16*widen,42,-8];
   const shape=motion&&MoonMotion.eyelids(blink,top,
-   [42,-8,46,10-3*joy,26,29-7*joy,-5,30-7*joy,-40,38-7*joy,-63,24-3*joy,-63,11],
-   [-63,11,-43,34-17*joy,10,30-16*joy,42,9]);
+   [42,-8,46,10-3*joy,26,29-7*joy+3*widen,-5,30-7*joy+5*widen,-40,38-7*joy+4*widen,-63,24-3*joy,-63,11],
+   [-63,11,-43,34-17*joy-25*laugh,10,30-16*joy-26*laugh,42,9]);
   const points=shape?shape.upper:top;
   const upper='M'+points.slice(0,2)+'C'+points.slice(2);
   const bottom=shape?'C'+shape.lower.slice(2)+'Z':' C46 10 26 29 -5 30 Q-40 38 -57 21 Q-63 16 -63 11Z';
@@ -413,7 +413,7 @@ function chatEye(x,y,flip,gazeX,gazeY,motion){
     G(0,-45,32,'#b37860','#ffebd6','#fff5e6'));
   const lid=curve(points);
   clip(mask,()=>{
-   at(gazeX*flip,gazeY-1,0,()=>iris(flip,0),.732,.74);
+   at(gazeX*flip,gazeY-1,0,()=>iris(flip,0,pupil),.732,.74);
    P(strip(lid,15,1),'#63344228');
    wash(-60,11,32,37,'#9e4d3630')
   });
@@ -432,9 +432,9 @@ function chatEye(x,y,flip,gazeX,gazeY,motion){
     const tip=mix(-h,7,blink);
     pen([u,v-2,u-4,v-3,u-a,v+.48*tip,u-a-1,v+tip],t===.31?1.85:3.1,'#51251e')
    }
-   pen(shift([-63,-24,-34,-71,17,-59,41,-20],[-57,0,-24,10,5,9,33,-3]),
+   pen(shift([-63,-24,-34,-71-12*widen,17,-59-14*widen,41,-20],[-57,0,-24,10-22*laugh,5,9-24*laugh,33,-3]),
        2.5,alpha('#97503b',.85-.57*blink));
-   pen([-45,-38,-22,-61,19,-52,35,-27],1.4,alpha('#985143',.68*(1-blink)));
+   pen([-45,-38-8*widen,-22,-61-12*widen,19,-52-12*widen,35,-27],1.4,alpha('#985143',.68*(1-blink)));
    P(strip(curve(shape.lower),1.8,0,.36,.98,.18),alpha('#894834',.62*(1-blink)));
    return
   }
@@ -469,15 +469,25 @@ function features({gazeX=0,gazeY=0,smile=1}={}){
  pen([445,580,466,576,491,577,507,576],2.2,'#e8755274');
  pen([459,589,471,591,482,590,491,587],3.4,'#fff1d9')
 }
-function drawExpression(ctx,{gazeX,gazeY,blink,smile:joy}){
+function drawExpression(ctx,pose){
+ const {gazeX,gazeY,blink,smile:joy}=pose;
  const previous=c,previousSeed=seed;
  c=ctx;c.save();
  c.translate(headX,0);c.lineCap='round';c.lineJoin='round';
  seed=174;cheeks(0,joy);
- at(0,-5*joy+2*blink+.15*gazeY,0,eyebrows);
- const lids={blink,joy};
- seed=32;chatEye(372,449,1,gazeX,gazeY,lids);
- seed=43;chatEye(562,445,-1,gazeX,gazeY,lids);
+ const lift=-5*joy+2*blink+.15*gazeY;
+ if(pose.jaw==null)at(0,lift,0,eyebrows);
+ else {
+  MoonActor.brow(c,pose,-1,358,346,lift,()=>brow([291,370,327,341,390,328,416,351],[0,7,13,14,8,.3]));
+  MoonActor.brow(c,pose,1,574,342,lift,()=>brow([517,344,534,326,596,328,630,362],[0,10,14,12,7,.3]))
+ }
+ const lids={blink,joy,widen:pose.widen,pupil:pose.pupil,laugh:pose.jaw==null?0:joy};
+ seed=32;chatEye(372,449,1,gazeX,gazeY,{...lids,blink:pose.blinkLeft??blink});
+ seed=43;chatEye(562,445,-1,gazeX,gazeY,{...lids,blink:pose.blinkRight??blink});
+ if(pose.jaw!=null){
+  MoonActor.mouth(c,pose,477,577,-.032);
+  c.restore();c=previous;seed=previousSeed;return
+ }
  // Keep the slightly higher corner on the viewer's right as the smile opens.
  seed=177;
  const left=431-11*joy,right=523+11*joy,y=578-13*joy;
@@ -1132,7 +1142,7 @@ function render(options={}){
  for(const name of options.layers||plates)ctx.drawImage(drawPlate(name,options),0,0);
  return canvas
 }
-return {render,emblem,plates,width,height,drawExpression}
+return {render,emblem,plates,width,height,drawExpression,releaseGrain(){grain=null;c=null}}
 })();
 </script>
 <script>// Shared head-on performance. Time is in seconds, distances in portrait units.

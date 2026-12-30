@@ -329,11 +329,11 @@ function face(){
 function workEye(x,y,flip,gazeX=0,gazeY=0,motion){
  at(x,y,-.055,()=>{
   // Arched lid, a single flick at the outer corner and an open lower edge.
-  const {blink=0,joy=0}=motion||{};
+  const {blink=0,joy=0,widen=0,pupil=1,laugh=0}=motion||{};
   const shape=motion&&MoonMotion.eyelids(blink,
-   [-68,15,-66,-20+2*joy,-5,-55+2*joy,36,-6],
-   [36,-6,40,23-3*joy,16,17-6*joy,-16,24-6*joy,-44,30-6*joy,-66,34-3*joy,-68,15],
-   [-68,14,-46,33-15*joy,6,26-14*joy,36,10]);
+   [-68,15,-66,-20+2*joy-12*widen,-5,-55+2*joy-16*widen,36,-6],
+   [36,-6,40,23-3*joy,16,17-6*joy+3*widen,-16,24-6*joy+5*widen,-44,30-6*joy+5*widen,-66,34-3*joy,-68,15],
+   [-68,14,-46,33-15*joy-24*laugh,6,26-14*joy-22*laugh,36,10]);
   const lid=shape?shape.upper:[-68,15,-66,-20,-5,-55,36,-6];
   const upper='M'+lid.slice(0,2)+'C'+lid.slice(2);
   const row=curve(lid);
@@ -350,7 +350,7 @@ function workEye(x,y,flip,gazeX=0,gazeY=0,motion){
        r()<.56?'#3916243a':'#ffcb7f36',rnd(.65,1.5))
      }
      E(0,-12,36,17,'#32191352');
-     E(0,-3,14.2,15.7,G(0,-20,14,'#211415','#361c17','#52291f'));
+     E(0,-3,14.2*pupil,15.7*pupil,G(0,-20,14,'#211415','#361c17','#52291f'));
      wash(-3,15,21,11,'#ffc28273');
      pen([-19,13,-10,21,7,18,16,11],[0,3,4,2,0],'#ffc78777');
      for(let i=0;i<9;i++){
@@ -374,7 +374,7 @@ function workEye(x,y,flip,gazeX=0,gazeY=0,motion){
    pen(shift([-91,10,-73,9,-69,-2,-55,-13],[-89,9,-75,15,-65,15,-52,19-joy*4]),[0,5,9,10,0],'#3e201c');
    pen(shift([-81,-17,-75,-9,-68,-12,-50,-19],[-78,25,-66,25,-62,21,-52,17-joy*3]),[0,2.1,3.5,5,0],'#4e2920');
    pen(shift([-67,-2,-74,10,-69,21,-60,26],[-68,13,-65,17,-61,18,-57,19]),[3,7,4,0],alpha('#40241e',1-blink));
-   line(shift([-56,-31,-30,-53,11,-50,33,-25],[-62,3,-30,11,1,10,29,0]),2.15,alpha('#965532',.72-.45*blink));
+   line(shift([-56,-31,-30,-53-12*widen,11,-50-14*widen,33,-25],[-62,3,-30,11-21*laugh,1,10-22*laugh,29,0]),2.15,alpha('#965532',.72-.45*blink));
    P(strip(curve(shape.lower),1.55,0,.53,.92,.16),alpha('#945035',.54*(1-blink)));
    return
   }
@@ -410,22 +410,30 @@ function features({gazeX=0,gazeY=0,smile=1}={}){
 }
 // Local coordinates follow the original plate. Re-seed every feature so
 // individual pencil marks stay registered as the expression changes.
-function drawExpression(ctx,{gazeX=0,gazeY=0,blink=0,smile=0}={}){
+function drawExpression(ctx,pose={}){
+ const {gazeX=0,gazeY=0,blink=0,smile=0}=pose;
  const previous=c,previousSeed=seed;
  c=ctx;c.save();
  c.lineCap='round';c.lineJoin='round';
  const joy=Math.min(1,Math.max(0,smile));
- const lids={blink:Math.min(1,Math.max(0,blink)),joy};
+ const lids={blink:Math.min(1,Math.max(0,blink)),joy,widen:pose.widen,pupil:pose.pupil,laugh:pose.jaw==null?0:joy};
  const lift=-5*joy+2*lids.blink+.15*gazeY;
  seed=843;
- at(0,lift,0,()=>{
-  brow([277,400,311,385,375,361,401,387],[0,7,13,14,9,.3]);
-  brow([476,381,498,354,557,367,607,389],[0,11,14,12,7,.3])
- });
- seed=901;workEye(362,468,1,gazeX,gazeY,lids);
- seed=423;workEye(531,457,-1,gazeX,gazeY,lids);
+ const leftArch=()=>brow([277,400,311,385,375,361,401,387],[0,7,13,14,9,.3]);
+ const rightArch=()=>brow([476,381,498,354,557,367,607,389],[0,11,14,12,7,.3]);
+ if(pose.jaw==null)at(0,lift,0,()=>{leftArch();rightArch()});
+ else {
+  MoonActor.brow(c,pose,-1,339,380,lift,leftArch);
+  MoonActor.brow(c,pose,1,542,375,lift,rightArch)
+ }
+ seed=901;workEye(362,468,1,gazeX,gazeY,{...lids,blink:pose.blinkLeft??blink});
+ seed=423;workEye(531,457,-1,gazeX,gazeY,{...lids,blink:pose.blinkRight??blink});
  seed=784;
  for(const [x,y] of [[338,532],[559,523]])wash(x,y-6*joy,86,45,alpha('#f27953',.15*joy),-.07);
+ if(pose.jaw!=null){
+  MoonActor.mouth(c,pose,454,586,-.026);
+  c.restore();c=previous;seed=previousSeed;return
+ }
  const y=586-15*joy,left=410-11*joy,right=498+11*joy;
  wash(455,590-3*joy,58,14,'#f8905e40');
  pen([left,y,424,587+8*joy,482,587+7*joy,right,y-3],[1,3.5,1.8,2,4,1],'#723329');
@@ -1075,5 +1083,5 @@ function render(options={}){
  for(const name of options.layers||plates)ctx.drawImage(drawPlate(name,options),0,0);
  return canvas
 }
-return {render,emblem,plates,width,height,drawExpression}
+return {render,emblem,plates,width,height,drawExpression,releaseGrain(){grain=null;c=null}}
 })();
