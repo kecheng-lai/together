@@ -52,7 +52,7 @@ function theatre(t){
   return {lens,story,radio,line,frame,choose,advance,$,voyage,session,local}
 }
 
-test('first connection waits, all five questions reveal a readable sonnet, then depart',t=>{
+test('first connection waits, all six questions reveal a readable sonnet, then depart',t=>{
   const {radio,choose,advance,$}=theatre(t)
   let count=0
   radio.connect(()=>count++)
@@ -170,4 +170,39 @@ test('37 midnight broadcasts, no countdown on the empty islands and a finite end
   assert.equal(lens.touring,false)
   assert.equal(records.length,17)
   for(const block of Object.values(stationLines))for(const l of block)assert.ok(l.text.every(Boolean))
+})
+
+test('first-contact replay keeps the historical date and releases the camera on exit',t=>{
+  const {story,radio,choose,advance,$,line,lens}=theatre(t)
+  const past=stamp('2002-01-01')
+  line.seek(past,lens.now)
+  radio.begin()
+  story.menu()
+  choose('replay')
+  assert.equal(lens.inStation,true)
+  assert.equal(radio.cue,'opening')
+  $('respond').onclick()
+  advance()
+  choose('where')
+  assert.match($('speech').lastElementChild.textContent,/月球观测站/)
+  advance()
+  choose('origin')
+  advance()
+  advance()
+  $('skipLine').onclick()
+  assert.equal(line.read(lens.now),past)
+  assert.equal(lens.inStation,false)
+  assert.equal(radio.active,false)
+})
+
+test('window questions resume the film once, without restarting the arrival flow',t=>{
+  const {radio,lens,choose,advance}=theatre(t)
+  let resumed=0
+  radio.windowQuestions(()=>resumed++)
+  choose('who')
+  advance()
+  assert.equal(resumed,0)
+  choose('earth')
+  assert.equal(resumed,1)
+  assert.equal(lens.inStation,false)
 })

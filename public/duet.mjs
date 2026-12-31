@@ -64,7 +64,8 @@ export function performancePair(){
       const ask=score.asking&&speaks?pulse(t,0,470,score.tail+710):0
       const quiet=['again','carry','ready','afterPoem','summer'].includes(cue)
       // Let the joke land. Chat glances at her sister before the reply.
-      const aside=cue==='moonhouse'&&index===3
+      const aside=cue==='moonhouse'&&index===3||cue==='who'&&index===2
+      const windowLook=cue==='where'&&(index===1||index===2)?pulse(t,80,650,score.tail+400):0
       const surprise=cue==='company'&&index===1&&!i?pulse(t,380,730,1530):0
       const wry=aside?pulse(t,140,680,1870):0
       const tilt=dir*(.95+2.6*listen+1.9*ask+1.6*wry+happy*2.1)
@@ -72,8 +73,8 @@ export function performancePair(){
       const look=dir*(listen*7.4+1.2*wry)
       const target={
         breath:.48+air*.37,side:dir*(.035+.115*listen)+.018*drift,
-        gazeX:look+drift*.6,gazeY:-listen+1.65*nod+1.6*wry+.34*air,
-        yaw:dir*.44*listen+.032*drift,pitch:.57*nod+.052*drift-.22*surprise,
+        gazeX:look+drift*.6+9*windowLook,gazeY:-listen+1.65*nod+1.6*wry+.34*air,
+        yaw:dir*.44*listen+.032*drift+.45*windowLook,pitch:.57*nod+.052*drift-.22*surprise,
         roll:tilt+.84*drift-.9*nod,lean:(speaks?.18:-.02)+.17*happy+.1*nod,
         smile:(quiet?.15:i?.24:.49)+.36*happy+.09*listen-.18*surprise+(i?-.18:.16)*wry,
         widen:.13*ask+.49*surprise-.18*happy-.15*wry-.06*listen,
@@ -171,5 +172,59 @@ export function duet(canvas,reduced){
     pending=0
     paintPair(ctx,actors,step({...line,score,dt:delta}),delta)
     canvas.classList.add('live')
+  }
+}
+
+// Match Moon-stage's 900 × 1600 final shot. The original desk occludes
+// the lower edge of both portraits. Keep the actors alive between answers.
+let roomPromise
+function stationRoom(){
+  roomPromise??=new Promise((resolve,reject)=>{
+    const script=document.createElement('script')
+    script.src='./window/station.js?v=station2'
+    script.onload=()=>resolve(drawObservatory())
+    script.onerror=reject
+    document.head.append(script)
+  })
+  return roomPromise
+}
+const resting=phrasing('')
+export function stationDuet(canvas,reduced){
+  const ctx=canvas?.getContext?.('2d')
+  if(!ctx)return ()=>{}
+  const step=performancePair()
+  let stage,pending=0,loading=false,still=false
+  return (score,line,dt)=>{
+    if(!loading){
+      loading=true
+      sharedPair??=loadPair()
+      Promise.all([sharedPair,stationRoom()]).then(value=>{stage=value}).catch(()=>{})
+    }
+    if(!stage||still)return
+    pending+=dt
+    if(pending<33)return
+    const delta=Math.min(90,pending)
+    pending=0
+    const [actors,room]=stage
+    const poses=step(reduced||!line
+      ?{who:'both',score:resting,elapsed:2000,dt:delta}
+      :{...line,score,dt:delta})
+    ctx.setTransform(canvas.width/900,0,0,canvas.height/1600,0,0)
+    ctx.drawImage(room.wall,-90,-45)
+    for(const i of [1,0]){
+      const actor=actors[i],p=poses[i]
+      const [ex,ey]=actor.model.eyes
+      const size=i?.78:.84
+      ctx.save()
+      ctx.translate(i?737:277,(i?670:706)+p.y)
+      ctx.scale(size,size)
+      ctx.translate(-ex,-ey)
+      actor.draw(ctx,{...p,side:p.side+(i?-.72:-.12),lean:p.lean+(i?.4:.07),
+        roll:p.roll+(i?-7:1)},delta/1000)
+      ctx.restore()
+    }
+    ctx.drawImage(room.desk,-90,1116)
+    canvas.classList.add('live')
+    still=reduced
   }
 }

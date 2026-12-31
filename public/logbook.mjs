@@ -6,6 +6,7 @@ export const firstDay='1956-06-01'
 export const lastMidnight=Date.parse('2027-01-01T12:00Z')
 export const questions=[
  ['who','你们是谁？','Who are you?'],
+ ['where','这是哪里？','Where are we?'],
  ['origin','你们是怎么来到这里的？','How did you get here?'],
  ['moonhouse','为什么住在月球上？','Why live on the Moon?'],
  ['duty','你们在这里做什么？','What are you doing here?'],

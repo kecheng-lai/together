@@ -3,8 +3,8 @@ import {english,tr} from './language.mjs?v=camp1'
 import {localTime} from './moments.mjs?v=camp1'
 import {cities} from './cities.mjs?v=camp1'
 import {newYear,START} from './voyage.mjs?v=camp1'
-import {C,W,together,stationLines as lines} from './station-lines.mjs?v=radio27'
-import {questions,unlocked,records,memories,day,date,stamp,nextOpen,lampPhase,lastMidnight} from './logbook.mjs?v=radio27'
+import {C,W,together,stationLines as lines} from './station-lines.mjs?v=station2'
+import {questions,unlocked,records,memories,day,date,stamp,nextOpen,lampPhase,lastMidnight} from './logbook.mjs?v=station2'
 import {sonnet} from './sonnet.mjs?v=radio27'
 
 const $=id=>document.getElementById(id)
@@ -30,7 +30,11 @@ export function observatory(lens,line,tour,toast,stopDrag){
   let lastClosed='',nearby,launch=false
   const speak=(key,done,manual=false)=>radio.say(key,lines[key],done,manual)
   const choose=(key,options,done)=>radio.choose(key,options,done)
-  const quit=()=>arriving?depart():radio.close()
+  function quit(){
+    radio.station(false)
+    if(arriving)depart()
+    else radio.close()
+  }
   function sheet(title,note,ok,cancel,accept,leave){
     radio.close()
     body.replaceChildren()
@@ -58,6 +62,7 @@ export function observatory(lens,line,tour,toast,stopDrag){
     paper.scrollTop=0
   }
   function ask(){
+    radio.station(true)
     const opts=questions.map(([key,zh,en])=>[key,zh,en,()=>{
       asked.add(key)
       speak(key,()=>key==='origin'?record(0,ask):ask())
@@ -65,7 +70,7 @@ export function observatory(lens,line,tour,toast,stopDrag){
     if(unlocked(asked))opts.unshift(['maker','是谁创造了你们？','Who created you?',()=>speak('maker',()=>choose('poem',[
       ['read','我可以看看吗？','May I read it?',poem],['back','回到观测台','Back',ask]
     ],ask))])
-    opts.push(['earth','我想看看地球','Let’s see Earth',arriving?depart:earth])
+    opts.push(['earth','我想看看地球','Let’s see Earth',()=>{radio.station(false);if(arriving)depart();else earth()}])
     choose('ask',opts,quit)
   }
   function poem(){
@@ -87,12 +92,12 @@ export function observatory(lens,line,tour,toast,stopDrag){
   function record(i,back=history){
     const [d,zh,en,c,ce,w,we]=records[i]
     if(closed.has(d)){toast(tr('那一天呀……我们已经去过了。','We’ve already been to that day.'));return back()}
-    if(!arriving&&stamp(d)<=lens.now)jump(stamp(d))
+    if(!arriving&&!lens.inStation&&stamp(d)<=lens.now)jump(stamp(d))
     const head=tr(zh,en)
     const list=[C(head+'　·　'+c,head+' · '+ce),W(w,we)]
     if(i===0)list.push(...lines.summer)
     radio.say('record',list,()=>{
-      if(!arriving)line.home()
+      if(!arriving&&!lens.inStation)line.home()
       back()
     },true)
   }
@@ -141,8 +146,14 @@ export function observatory(lens,line,tour,toast,stopDrag){
     jump(instants[i])
     lens.archive.visit(i)
   }
+  function replay(){
+    lens.archive?.clear()
+    radio.station(true)
+    speak('opening',skip=>skip?quit():ask())
+  }
   function menu(){
     choose('station',[
+      ['replay','回望月球 · 初次连接','Replay first contact',replay],
       ['ask','想问你们几个问题','A few questions',ask],
       ['archive','共同编年史','Station log',history],
       ['album','翻翻观测站相册','Station album',()=>radio.say('album',[
@@ -443,10 +454,16 @@ export function observatory(lens,line,tour,toast,stopDrag){
       }
     }
   }
-  return {menu,lit,tick,timeTick,closed,
+  return {menu,replay,lit,tick,timeTick,closed,
     get busy(){return dialogOpen},
-    readTick:visit,archive:()=>history(()=>{}),
+    canVisit:i=>!locked(i),readTick:visit,archive:()=>history(()=>{}),
+    windowQuestions(done){
+      arriving=true
+      depart=()=>{arriving=false;done()}
+      ask()
+    },
     connect(done){
+      radio.station(true)
       arriving=true
       depart=()=>{done()}
       speak('opening',skip=>{skipped=skip;if(skip)depart();else ask()})

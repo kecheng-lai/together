@@ -154,6 +154,7 @@ export function lunarControls(lens){
   $('fromEarth').onclick=()=>{if(returning)return cancel();lift(false);select(true)}
   $('earthrise').onclick=()=>{if(returning)cancel();else lift(!rising)}
   function adjust(factor){
+    if(factor>1&&lens.archive?.approach())return
     if(returning)return cancel()
     if(approach||rising&&!landed)cancel()
     if(rising){if(factor<1)lift(false);return}
@@ -169,7 +170,7 @@ export function lunarControls(lens){
     if(e.button||points.size>=2)return
     cancel()
     pad.setPointerCapture(e.pointerId)
-    points.set(e.pointerId,{x:e.clientX,y:e.clientY})
+    points.set(e.pointerId,{x:e.clientX,y:e.clientY,originY:e.clientY})
     if(points.size===2)distance=gap()
   }
   pad.onpointermove=e=>{
@@ -178,6 +179,10 @@ export function lunarControls(lens){
     const dx=e.clientX-last.x,dy=e.clientY-last.y
     last.x=e.clientX;last.y=e.clientY
     if(points.size===2){const d=gap();adjust(d/distance);distance=d;return}
+    if(lens.archive?.selected&&last.y<last.originY-32){
+      points.clear()
+      return lens.archive.approach()
+    }
     if(rising||!frame)return
     const k=2.9/Math.min(innerWidth,innerHeight)/zoom
     geo=false

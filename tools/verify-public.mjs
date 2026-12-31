@@ -22,22 +22,18 @@ async function get(path, expected = 200) {
 async function check() {
   const page = await (await get('')).text();
   if (page !== html) throw Error('Cloudflare HTML differs from the public build');
-  for (const path of [entry,'guides.css','voices.webp','duet.mjs','guides.mjs','dialogue.mjs','observatory.mjs',
+  const files = [entry,'guides.css','voices.webp','duet.mjs','guides.mjs','dialogue.mjs','observatory.mjs',
       'station-lines.mjs','logbook.mjs','sonnet.mjs','airtime.mjs','night-shift.mjs','tour.mjs',
-      'dial.mjs','lanterns.mjs','city-labels.mjs','scene.mjs','globe.mjs','canvas-earth.mjs','clouds.webp','surface.mjs','mailbox.mjs','sky-posts.mjs','location.mjs','mail.css','places/0.bin',
+      'dial.mjs','time.mjs','timeline-input.mjs','camera.mjs','lunar-camera.mjs','window/station.js','lanterns.mjs','city-labels.mjs','scene.mjs','globe.mjs','canvas-earth.mjs','clouds.webp','surface.mjs','mailbox.mjs','sky-posts.mjs','location.mjs','mail.css','places/0.bin',
       'motion-v4/controls.js','motion-v4/show.js','motion-v4/arms.js','motion-v4/cast.js',
       ...['badge','uniform','chat-back','chat-face','chat-glasses','chat-hair','chat-star','work-back','work-face','work-hair'].map(key=>'motion-v4/'+key+'.webp'),
       'motion-v4/demo.mp4','window/opening.mjs','window/start.jpg','window/opening.mp4',
       'motion-v5/pencil.js','motion-v5/portrait.js','motion-v5/hands.js','motion-v5/scene.js',
       'motion-v5/controls.js','motion-v5/poses.webp',
       ...['chat-back','chat-face','chat-hair','chat-star','chat-glasses','work-back','work-face',
-        'work-hair'].map(key=>'motion-v5/heads/'+key+'.png')]) {
-    const local = await readFile(new URL(path, root));
-    const live = await (await get(path)).arrayBuffer();
-    if (hash(local) !== hash(new Uint8Array(live))) throw Error('Asset mismatch ' + path);
-  }
+        'work-hair'].map(key=>'motion-v5/heads/'+key+'.png')];
   // Include external glTF buffers and map fragments. Bound request concurrency.
-  const assets = ['credits.txt','moon.mjs',...(await readdir(new URL('museum/',root),{recursive:true}))
+  const assets = [...files,'credits.txt','moon.mjs',...(await readdir(new URL('museum/',root),{recursive:true}))
     .filter(file=>/\.(bin|jpg|webp|mjs|css|gltf|txt)$/.test(file))
     .map(file=>'museum/'+file.replaceAll('\\','/'))]
   for (let i=0;i<assets.length;i+=4) {
@@ -72,7 +68,7 @@ async function check() {
 for (let attempt = 1; ; attempt++) {
   try { await check(); break; }
   catch (error) {
-    if (attempt >= 4) throw error;
+    if (attempt >= 7) throw error;
     console.warn('Rechecking after propagation delay', error.message);
     await pause(5000 * attempt);
   }

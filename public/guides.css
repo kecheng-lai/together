@@ -185,3 +185,26 @@ body:not([data-mode=node]) #anonymous{font:22px var(--serif);letter-spacing:.2em
  #flight.surface #radio.inPerson:not(.menu){width:min(68vw,450px);--pair:min(34%,112px)}
  #flight.surface #radio.inPerson #speech{--pair:min(34%,112px)}
 }
+
+/* A fixed two-shot. The dialogue changes in a separate lower third. */
+:is(#arrival,#flight) #radio.station:is(.menu,:not(.menu)){
+  position:fixed;inset:0;transform:none;width:100%;max-height:none;overflow:hidden;
+  z-index:12;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;
+  background:#050d1c;padding:0 0 max(env(safe-area-inset-bottom),2vh);border-radius:0;animation:none}
+#radio.station #stationView{position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 50% 26%,#25384e,#050d1c 76%)}
+#stationView canvas{display:block;margin:auto;width:min(100%,56.25vh);height:auto;background:center 42%/95% auto no-repeat url(voices.webp?v=duet1)}
+#stationView canvas.live{background:none}
+#stationView:after{content:'';position:absolute;inset:0;background:linear-gradient(transparent 53%,#061023c7 70%,#050d1c 93%)}
+#stationView small{position:absolute;top:max(3%,env(safe-area-inset-top));left:50%;transform:translateX(-50%);white-space:nowrap;font-size:12px;color:#efe2c2;letter-spacing:.12em}
+#radio.station #pair,#flight #radio.station:before{display:none}
+:is(#flight,#arrival) #radio.station #speech:not([hidden]){
+  width:min(91vw,520px);align-items:center;text-align:center;padding:0;min-height:15vh;font-size:clamp(16px,2.2vh,21px)}
+#radio.station #answers{width:min(92vw,510px);max-height:38vh;overflow:auto;touch-action:pan-y;overscroll-behavior:contain;background:linear-gradient(transparent,#040d1dbd 18%)}
+#radio.station #answers button{min-height:clamp(38px,5.7vh,52px);font-size:clamp(13px,1.9vh,16px)}
+:is(#arrival,#flight) #radio.station #radioTools{padding:0;justify-content:center;margin:0}
+#radio.station #respond{color:#ffddac;min-height:42px}
+@media(min-aspect-ratio:5/4){
+  :is(#arrival,#flight) #radio.station:is(.menu,:not(.menu)){padding-left:45vw;justify-content:center}
+  #radio.station #stationView{right:55vw}
+  #radio.station #answers,:is(#flight,#arrival) #radio.station #speech:not([hidden]){width:min(49vw,460px);max-height:72vh}
+}

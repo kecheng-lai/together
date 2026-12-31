@@ -9,7 +9,7 @@ export function aimAtEarth(lens,time){
   lens.go(1)
 }
 
-export function windowOpening({direct,enter}){
+export function windowOpening({direct,enter,questions}){
   const overlay=document.getElementById('arrival')
   overlay.dataset.phase='window'
   for(const child of overlay.children)child.hidden=true
@@ -19,6 +19,7 @@ export function windowOpening({direct,enter}){
   root.innerHTML=`
     <style>
     :host{position:fixed;inset:0;display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse at top,#203349,#050e1f 74%);color:#fff1db;touch-action:none}
+    :host([hidden]){display:none}
     .screen{position:relative;width:min(100vw,56.25vh);width:min(100vw,56.25dvh);aspect-ratio:9/16;touch-action:none}
     video{display:block;width:100%;height:100%;pointer-events:none;transform-origin:50% 42%}
     button{cursor:pointer;color:inherit;border:0;background:transparent;font:inherit;touch-action:none;-webkit-tap-highlight-color:transparent}
@@ -49,6 +50,7 @@ export function windowOpening({direct,enter}){
   const earth=$('.earth'),hint=$('.hint'),mute=$('.mute'),skip=$('.skip'),status=$('.loading')
   const cleanup=new AbortController(),opts={signal:cleanup.signal}
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+  let asked=false
   let phase='start',answered=false,frame,leaving=false
   function controls(){
     const ready=answered&&v.currentTime>=27.2
@@ -63,12 +65,32 @@ export function windowOpening({direct,enter}){
     action.setAttribute('aria-label',aria)
     controls()
   }
+  function seekIfBuffered(time){
+    // A host without byte-range support may rewind an unseekable video to zero.
+    const ranges=v.seekable
+    for(let i=0;i<ranges.length;i++){
+      if(ranges.start(i)<=time&&ranges.end(i)>=time){v.currentTime=time;break}
+    }
+  }
   function tick(){
     if(phase!=='playing'||leaving)return
     if(!answered&&v.currentTime>=9.25){
       state('waiting','','看得到！')
       v.pause()
-      v.currentTime=9.25
+      seekIfBuffered(9.25)
+      return
+    }
+    // The two-shot has settled. Hand the scene to the live actors before
+    // the film turns towards the window. Keep the video gesture-resumable.
+    if(answered&&!asked&&questions&&v.currentTime>=15.92){
+      asked=true
+      state('questions','','提问')
+      v.pause()
+      host.hidden=true
+      questions(()=>{
+        host.hidden=false
+        if(!leaving)play()
+      })
       return
     }
     if(!earth.hidden||v.currentTime>=27.2)controls()
@@ -85,12 +107,13 @@ export function windowOpening({direct,enter}){
     if(phase==='error')return depart()
     if(!answered&&(phase==='waiting'||v.currentTime>=8.08)){
       answered=true
-      v.currentTime=9.48
+      seekIfBuffered(9.48)
     }else if(phase==='playing'){
       state('pause','继续')
       v.pause()
       return
     }else if(phase==='end'){
+      asked=false
       answered=false
       v.currentTime=0
     }

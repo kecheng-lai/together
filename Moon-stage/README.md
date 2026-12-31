@@ -48,7 +48,7 @@ MoonStage.clear()
 
 ## 改台词、演出或角色
 
-[演出配置](first-contact.js) 是一个可序列化为 JSON 的对象。改台词和动作只需改这个文件。角色名、选角、点击区域和字幕在 [preview.js](preview.js)。[station.js](station.js) 将现有 Moon-v3 的舷窗、地球、仪表和日志重排为竖屏场景，前景观测台另作一层。摄像机和演出时钟分别在 [stage.js](../Moon-motion/stage.js) 与 [performance.js](../Moon-motion/performance.js)。
+[演出配置](first-contact.js) 是一个可序列化为 JSON 的对象。改台词和动作只需改这个文件。角色名、选角、点击区域和字幕在 [preview.js](preview.js)。[station.js](../public/window/station.js) 将现有 Moon-v3 的舷窗、地球、仪表和日志重排为竖屏场景，前景观测台另作一层。摄像机和演出时钟分别在 [stage.js](../Moon-motion/stage.js) 与 [performance.js](../Moon-motion/performance.js)。
 
 | 段落 | 时长 | 演出及触发 |
 |---|---|---|

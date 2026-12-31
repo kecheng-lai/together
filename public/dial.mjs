@@ -11,8 +11,8 @@ const INK = {
   day: '#b4bcc7',
   half: '#a7b0bb',
   label: '#c8ced7',
-  white: '#ffffff',
-  hair: '#f4f6f8',
+  white: '#ffe2b0',
+  hair: '#f8daa4',
 };
 
 const ALPHA = {
@@ -66,7 +66,7 @@ export function dial(canvas) {
     sized = true;
     const W = pw / dpr;
     const H = ph / dpr;
-    const lineDev = Math.max(1, Math.round(dpr*.79)); // 1 CSS px 的刻度线（设备像素）
+    const lineDev = Math.max(1, Math.round(dpr*.62)); // 1 CSS px 的刻度线（设备像素）
     const lineCss = lineDev / dpr;
     const cx = (Math.round(pw / 2 - lineDev / 2) + lineDev / 2) / dpr;
     const shift = -OVERSCROLL_PX * over;
@@ -90,9 +90,16 @@ export function dial(canvas) {
     };
     const snapped = x => (Math.round(x * dpr - lineDev / 2) + lineDev / 2) / dpr;
 
-    const majorLen = H * 0.38;
-    const minorDayLen = H * 0.19;
-    const minorHalfLen = H * 0.139;
+    // A quiet baseline with a warm fixed needle and cool event beacons.
+    const baseline=ctx.createLinearGradient(0,0,W,0)
+    baseline.addColorStop(0,'#8ab6dc00')
+    baseline.addColorStop(.5,'#bfdcf34a')
+    baseline.addColorStop(1,'#8ab6dc00')
+    ctx.fillStyle=baseline
+    ctx.fillRect(0,Math.round(ph*.5)/dpr,W,1/dpr)
+    const majorLen = H * 0.31;
+    const minorDayLen = H * 0.16;
+    const minorHalfLen = H * 0.095;
     const labelY = H * 0.88;
     const labelSize = clamp(H * 0.143, 10, 14);
     const labelFont = '320 ' + labelSize.toFixed(2) + 'px Inter, "Helvetica Neue", Arial, sans-serif';
@@ -105,7 +112,7 @@ export function dial(canvas) {
     function tick(ms,major,label,mid=false){
       const x=cx+(ms-tMs)*px+shift
       if(x<0||x>W)return
-      tickAt(x,major?majorLen:mid?minorDayLen:minorHalfLen,major?INK.major:INK.half,(major?.94:.59)*dim(ms))
+      tickAt(x,major?majorLen:mid?minorDayLen:minorHalfLen,major?INK.major:INK.half,(major?.86:.46)*dim(ms))
       if(major){
         ctx.globalAlpha=ALPHA.label*dim(ms)
         ctx.fillStyle=INK.label
@@ -178,8 +185,11 @@ export function dial(canvas) {
     const hairLeft = Math.round(pw / 2 - lineDev);
     ctx.globalAlpha = ALPHA.hair;
     ctx.fillStyle = INK.hair;
+    ctx.shadowBlur=6
+    ctx.shadowColor='#ffca8080'
     ctx.fillRect(hairLeft / dpr, hairTop / dpr, 2 * lineCss, (hairBottom - hairTop) / dpr);
 
+    ctx.shadowBlur=0
     // 朝下的细三角形，位于中心线上方。
     const hairTopCss = hairTop / dpr;
     const triHeight = clamp(H * 0.05, 5, 7.8);

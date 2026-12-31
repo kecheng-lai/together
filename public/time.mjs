@@ -58,6 +58,14 @@ export class Timeline {
     return this;
   }
 
+  // Exponential coast covers v0 × friction ms. Bound it in screen pixels.
+  limitCoast(pixels) {
+    const max = Math.max(0, pixels) / FRICTION_MS;
+    this._vel = clamp(this._vel, -max, max);
+  }
+
+  get coasting() { return this._vel !== 0; }
+
   home() {
     this.live = true;
     this._vel = 0;

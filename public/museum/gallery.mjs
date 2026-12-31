@@ -2,7 +2,7 @@ import {approach} from './approach.mjs'
 import {atSite} from './events.mjs'
 import {gate,intervention} from './actions.mjs'
 import {tr,english} from '../language.mjs?v=camp1'
-import {duet,phrasing} from '../duet.mjs?v=museum1'
+import {duet,phrasing} from '../duet.mjs?v=station2'
 
 export function gallery(box,item,leave,complete,anchor,setDay){
   box.classList.add('approaching')

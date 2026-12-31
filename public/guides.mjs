@@ -1,4 +1,4 @@
-import {duet,phrasing} from './duet.mjs?v=museum1'
+import {duet,phrasing,stationDuet} from './duet.mjs?v=station2'
 import {cast,scripts,choices} from './dialogue.mjs?v=radio27'
 import {tr,english} from './language.mjs?v=camp1'
 
@@ -8,6 +8,15 @@ export function guides(lens){
   const box=$('radio'),speech=$('speech'),answers=$('answers'),flight=$('flight')
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
   const paint=duet($('pair'),reduced)
+  const view=$('stationView')
+  const perform=stationDuet(view.querySelector('canvas'),reduced)
+  let inStation=false
+  function station(value){
+    inStation=value
+    view.hidden=!value
+    box.classList.toggle('station',value)
+    lens.inStation=value
+  }
   let previousText,score,hold=0
   let saved={}
   try{saved=JSON.parse(localStorage.getItem(key))||{}}catch{}
@@ -67,11 +76,12 @@ export function guides(lens){
     if(menu){
       lens.pose=''
       answers.replaceChildren()
-      for(const [action,zh,en] of [...choices,...(lens.story?[['station','观测站手记','Station log']]:[])]){
+      for(const [action,zh,en] of [...choices,...(lens.story?[['replay','回望月球 · 初次连接','Replay first contact'],['station','观测站手记','Station log']]:[])]){
         const button=document.createElement('button')
         button.textContent=tr(zh,en)
         button.dataset.choice=action
         button.onclick=()=>{
+          if(action==='replay'){close();lens.story.replay();return}
           if(action==='station'){close();lens.story.menu();return}
           play(action)
           if(action==='sit'){
@@ -106,7 +116,7 @@ export function guides(lens){
       score=phrasing(text,english)
       hold=Math.max(len+(english?2650:2200),reduced?0:score.tail+1250)
     }
-    if(Number.isFinite(elapsed)&&!paused)paint(score,{who:line.who,elapsed,cue:id,index,next:lines()[index+1]?.who},dt)
+    if(Number.isFinite(elapsed)&&!paused)(inStation?perform:paint)(score,{who:line.who,elapsed,cue:id,index,next:lines()[index+1]?.who},dt)
     return len
   }
   function play(name,at=0,custom=null){
@@ -160,6 +170,7 @@ export function guides(lens){
   $('pauseLine').onclick=()=>{paused=!paused;render()}
   $('skipLine').onclick=()=>finish(true)
   $('muteLine').onclick=()=>{
+    station(false)
     muted=true
     if(!started&&ready)depart()
     else close()
@@ -167,7 +178,8 @@ export function guides(lens){
     refresh()
   }
   $('call').onclick=()=>{
-    if(id){close();return}
+    if(id){station(false);close();return}
+    lens.archive?.clear()
     muted=false
     save()
     refresh()
@@ -176,6 +188,8 @@ export function guides(lens){
     else play('call')
   }
   function refresh(){
+    const title=view.querySelector('small')
+    if(title)title.textContent=tr('月 球 观 测 站','LUNAR STATION')+'　　/　　LIVE'
     $('call').classList.toggle('off',muted)
     $('call').title=muted?tr('重新开启领航','Enable guides'):tr('呼叫领航员','Call the guides')
     $('call').setAttribute('aria-label',$('call').title)
@@ -193,6 +207,7 @@ export function guides(lens){
     if(name==='lamp'&&lens.story){lens.story.lit(point);return}
     if(scene&&name!=='leave'&&name!=='landed')return
     if(name==='leave'){
+      station(false)
       surface=false
       hide(false)
       close()
@@ -217,6 +232,7 @@ export function guides(lens){
   }
   function depart(){
     close()
+    station(false)
     mark('opening')
     mark('contact27')
     flight.append(box)
@@ -246,10 +262,11 @@ export function guides(lens){
         else if(location==='orbit'&&!before)event('orbit')
       }
       if((blocked||lens.touring)&&!scene||!$('coda').hidden||lens.story?.modal||lens.story?.busy)return
-      if(pendingLamp&&!surface){pendingLamp=false;play('lamp')}
+      if(pendingLamp&&!surface&&!inStation){pendingLamp=false;play('lamp')}
       if(!lens.story&&previousNow<lens.target&&lens.now>=lens.target&&!id)event('newYear')
       previousNow=lens.now
     }
+    if(inStation&&scene?.options)perform(null,null,dt)
     if(!id||paused||id==='choices'||scene?.options)return
     if(sitting){
       if(ms<sitting)return
@@ -261,7 +278,13 @@ export function guides(lens){
     if(id==='opening'&&!index&&scene)return
     if((scene?!scene.manual:!surface)&&elapsed>hold)advance()
   }
-  return {connect,refresh,event,tick,close,
+  function windowQuestions(done){
+    if(muted)return done()
+    ready=done
+    $('arrival').append(box)
+    lens.story.windowQuestions(depart)
+  }
+  return {station,windowQuestions,connect,refresh,event,tick,close,
     say(name,lines,done=close,manual=false){play(name,0,{lines,done,manual})},
     choose(name,options,done=close){play(name,0,{options,done})},
     get active(){return !!scene},

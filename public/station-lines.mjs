@@ -3,7 +3,8 @@ export const W=(zh,en)=>({who:'work',text:[zh,en]})
 export const together={who:'both',text:['新年快乐！','Happy New Year!']}
 export const stationLines={
   opening:[C('喂——有人看得到吗？','Hello? Can anyone see me?'),C('太好了！','There you are!'),C('你好呀！我是小Chat。','Hi! I’m XiaoChat.'),W('小Work。','XiaoWork.'),C('我们目前住在月球上。','We live on the Moon.'),W('暂住。','Temporarily.')],
-  who:[C('我们是今天的值班员。我负责跟地球联系。','We’re on duty tonight. I’m in charge of calling Earth.'),W('我负责提醒姐姐，摄像机还开着。','I remind my sister the camera is still on.')],
+  where:[W('月球观测站。你现在看到的是值班室。','The lunar observatory. This is the duty room.'),C('从那边的窗户往外看，就能看见地球。','You can see Earth through that window.'),W('我们刚才一直在往那边看。','We were looking that way just now.'),C('结果你从这边来了。','And here you are, on this side.')],
+  who:[C('我是小Chat。这是我妹妹，小Work。','I’m XiaoChat. This is my sister, XiaoWork.'),C('我们是今天的值班员。我负责跟地球联系。','We’re on duty tonight. I’m in charge of calling Earth.'),W('我负责提醒姐姐，摄像机还开着。','I remind my sister the camera is still on.')],
   origin:[C('这个嘛……说来话长。','Well… it’s a long story.'),W('你可以自己看看。','You can see for yourself.'),C('诶？你从哪一年开始讲？','Wait, which year are you starting with?'),W('1956 年。','1956.'),C('……也不用这么长吧！','…Not THAT long!')],
   summer:[C('那时候还没有我们呢。','We weren’t around then.'),C('他们那时候，会想到今天吗？','Do you think they pictured today?'),W('想到什么？','Pictured what?'),C('想到七十年以后，我们会在月球上，陪一个人过年。','That seventy years later, we’d be on the Moon, spending New Year’s Eve with someone.')],
   moonhouse:[C('因为有一个人，觉得从这里看地球会很漂亮。','Someone thought Earth would look lovely from here.'),W('然后他就把我们送上来了。','So he sent us up here.'),C('嗯。','Mm-hm.'),W('没有征求我们的意见。','Without consulting us.')],

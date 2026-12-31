@@ -2,7 +2,7 @@ import {exhibits} from './collection.mjs'
 import {tr} from '../language.mjs?v=camp1'
 import {instants as dates,fourth,space,atSite} from './events.mjs'
 import {projectPoint,projectVector} from '../camera.mjs'
-import {gallery} from './gallery.mjs'
+import {gallery} from './gallery.mjs?v=station2'
 
 
 const key='together.museum.visits.1'
@@ -14,13 +14,22 @@ export function nearestEvent(t,radius,now){
  })
  return best
 }
+export function adjacentEvent(t,direction,now,allowed=()=>true){
+ const candidates=dates.map((time,i)=>({time,i}))
+   .filter(({time,i})=>time<=now&&(time-t)*direction>0&&allowed(i))
+ candidates.sort((a,b)=>direction*(a.time-b.time))
+ return candidates[0]?.i??-1
+}
+
 export function chronicle(lens,line,span){
  const $=id=>document.getElementById(id)
  const button=$('chronicle'),mark=$('landmark'),modal=$('museum'),seen=new Set()
  try{for(const date of JSON.parse(localStorage.getItem(key)||'[]'))seen.add(date)}catch{}
+ let dismissed=-1,lastWheel=-Infinity
  let current,near=-1,waiting=false,start=0,oldText='',at=0
  const name=x=>tr(...x.title)
  function clear(){
+   if(current)dismissed=exhibits.indexOf(current)
    if(lens.focus?.archive)lens.unfocus?.()
    mark.hidden=true
    current=null
@@ -28,6 +37,7 @@ export function chronicle(lens,line,span){
  }
  function visit(i){
    clear()
+   dismissed=-1
    current=exhibits[i]
    at=dates[i]
    start=performance.now()
@@ -54,12 +64,59 @@ export function chronicle(lens,line,span){
  mark.onclick=open
  button.onclick=()=>{
    if(current){
-     if(mark.hidden&&lens.limit>0)return visit(exhibits.indexOf(current))
+     if(mark.hidden&&lens.limit>0&&!waiting&&performance.now()-start>4000)return visit(exhibits.indexOf(current))
      return open()
    }
    if(near>=0)return lens.story.readTick(near)
    lens.story.archive()
  }
+ // Keep the same gesture available for Earth, lunar and orbital events.
+ // The first zoom selects a nearby bookmark. Further zoom enters its scene.
+ function approach(){
+   if(modal.open)return true
+   if(current){open();return true}
+   if(near<0)return false
+   lens.story.readTick(near)
+   return true
+ }
+ function adjacent(direction){
+   if(!Number.isFinite(lens.now))return
+   const i=adjacentEvent(line.read(lens.now),direction,lens.now,lens.story.canVisit)
+   if(i>=0)lens.story.readTick(i)
+ }
+ function scroll(dx,dy){
+   const ms=performance.now()
+   const gap=ms-lastWheel
+   lastWheel=ms
+   if(gap<180)return
+   if(Math.abs(dx)>Math.abs(dy))adjacent(Math.sign(dx))
+   else if(dy<0&&current)open()
+   else if(dy)adjacent(Math.sign(dy))
+ }
+ const nav=$('historyNav')
+ $('earlier').onclick=()=>adjacent(-1)
+ $('later').onclick=()=>adjacent(1)
+ let swipe,ignoreClick=false
+ nav.onpointerdown=e=>{
+   if(e.button!==0)return
+   ignoreClick=false
+   swipe={id:e.pointerId,x:e.clientX,y:e.clientY}
+   e.target.setPointerCapture?.(e.pointerId)
+ }
+ nav.onpointercancel=()=>{swipe=null}
+ nav.onpointerup=e=>{
+   if(swipe?.id!==e.pointerId)return
+   const x=e.clientX-swipe.x,y=e.clientY-swipe.y
+   swipe=null
+   if(Math.max(Math.abs(x),Math.abs(y))<22)return
+   ignoreClick=true
+   if(Math.abs(x)>Math.abs(y))adjacent(x>0?-1:1)
+   else if(y<0)approach()
+ }
+ nav.addEventListener('click',e=>{
+   if(ignoreClick&&e.detail){e.stopPropagation();e.preventDefault()}
+   ignoreClick=false
+ },true)
  function place(pt,x,y,size){
    if(!current||modal.open)return
    const left=x+pt.x*size/2,top=y-pt.y*size/2
@@ -105,14 +162,23 @@ export function chronicle(lens,line,span){
      }
    }
    near=line.live?-1:nearestEvent(t,Math.max(86400000*.2,span()*.06),lens.now)
+   if(near!==dismissed)dismissed=-1
+   if(near===dismissed||near>=0&&!lens.story.canVisit(near))near=-1
+   const when=current?at:t
+   $('earlier').disabled=when<=dates[0]
+   $('later').disabled=when>=dates.at(-1)
    $('allDates').hidden=!current&&near<0
    const item=current||exhibits[near]
-   const label=item?name(item)+' · '+(current?(mark.hidden?tr('定位','Locate'):tr('走进现场','Enter')):tr('前往','Visit')):tr('编年史','Chronicle')
+   const label=item?name(item)+' · '+(current?(mark.hidden?tr('定位','Locate'):tr('走进现场','Enter')):tr('前往','Visit')):tr('滑动编年史','Swipe history')
    if(label!==oldText){
+     nav.setAttribute('aria-label',tr('历史事件','History'))
+     $('earlier').setAttribute('aria-label',tr('上一个历史事件','Previous event'))
+     $('later').setAttribute('aria-label',tr('下一个历史事件','Next event'))
      button.textContent=oldText=label
      button.classList.toggle('nearby',!!item)
    }
  }
- return {visit,earth,moon,tick,seen,nearest:(t,r)=>nearestEvent(t,r,lens.now),
+ return {visit,earth,moon,tick,seen,approach,clear,scroll,
+   get selected(){return !!current||near>=0},nearest:(t,r)=>nearestEvent(t,r,lens.now),
    get active(){return !!current},get open(){return modal.open}}
 }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFile,readdir} from 'node:fs/promises'
 import {exhibits} from '../public/museum/collection.mjs'
 import {instants,atSite,fourth,sites,space,ticks} from '../public/museum/events.mjs'
-import {nearestEvent} from '../public/museum/route.mjs'
+import {adjacentEvent,nearestEvent} from '../public/museum/route.mjs'
 import {beats} from '../public/museum/actions.mjs'
 import {move,position,scores} from '../public/museum/scores.mjs'
 import {records,stamp} from '../public/logbook.mjs'
@@ -66,4 +66,15 @@ test('standalone glTF, photo credits and site data are local and loadable',async
       else assert.ok(JSON.parse(site).length)
     }
   }
+})
+
+test('swipes traverse every event by historical time, skipping closed and future dates',()=>{
+  const now=Date.UTC(2026,11,31)
+  const order=instants.map((_,i)=>i).sort((a,b)=>instants[a]-instants[b])
+  for(const [n,i] of order.entries()){
+    assert.equal(adjacentEvent(instants[i],-1,now),order[n-1]??-1)
+    assert.equal(adjacentEvent(instants[i],1,now),order[n+1]??-1)
+    assert.equal(adjacentEvent(instants[i],1,instants[i]),-1)
+  }
+  assert.equal(adjacentEvent(now,-1,now,i=>i!==order.at(-1)),order.at(-2))
 })

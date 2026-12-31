@@ -45,10 +45,10 @@ export function projectPoint(point,view){
   return projectVector({x:r*Math.cos(d),y:r*Math.sin(d),z:Math.sin(a)},view.frame??axes(view))
 }
 
-export function observer(t,base,lens){
+export function observer(t,base,lens,offset=0){
   // Zoom alone never changes the camera direction before the city flight.
   const k=ease((lens.z-.62)/.32),aim=ease((lens.z-1)/.32)
-  const ra=base.lon+wrap(lens.lon-base.lon)*k
+  const ra=base.lon+wrap(lens.lon-base.lon)*k+offset
   const lat=base.lat+(lens.lat-base.lat)*k
   const angle=sidereal(t)
   const lon=wrap(ra-angle)
@@ -82,7 +82,12 @@ export function cameraControls(active,cancelTimeline){
   }
   state.go=to=>{points.clear();go(to)}
   state.freeze=()=>{points.clear();interrupt()}
-  function back(){if(state.unfocus?.())return;if(state.lunar)return state.scope.exit();go(state.z>1.001?1:0)}
+  function back(){
+    if(state.archive?.active)return state.archive.clear()
+    if(state.unfocus?.())return
+    if(state.lunar)return state.scope.exit()
+    go(state.z>1.001?1:0)
+  }
   $('back').onclick=back
   $('approach').onclick=()=>{if(!dragged)go(1)}
   $('locate').onclick=()=>go(2)
@@ -91,6 +96,7 @@ export function cameraControls(active,cancelTimeline){
     if(!active())return
     if(e.key==='Escape'){back();return}
     if(e.target.matches('input'))return
+    if(['+','='].includes(e.key)&&state.archive?.approach())return
     if(state.lunar&&['+','='].includes(e.key))return state.scope.adjust(1.25)
     if(e.key==='+'||e.key==='=')go(state.z<.99?1:2)
     if(e.key==='-')back()
@@ -102,6 +108,7 @@ export function cameraControls(active,cancelTimeline){
     velocity=vx=vy=0
   }
   function zoom(delta){
+    if(delta>0&&state.archive?.approach())return
     state.unfocus?.()
     if(flight)interrupt()
     let next=clamp(target+delta,0,state.limit)
@@ -118,11 +125,15 @@ export function cameraControls(active,cancelTimeline){
     return Math.hypot(a.x-b.x,a.y-b.y)
   }
   state.pointer=e=>{
-    if(state.lunar)return !e.target.closest('footer')
+    if(state.lunar&&!e.target.closest('#landmark'))return !e.target.closest('footer')
     if(!active()||e.button!==0||e.target.closest('#moonTarget,#phase,footer,dialog,#locate,#back,#about,#letter'))return false
     const orbit=state.z<.01&&!flight&&target===0
-    points.set(e.pointerId,{x:e.clientX,y:e.clientY})
+    points.set(e.pointerId,{x:e.clientX,y:e.clientY,originX:e.clientX,originY:e.clientY})
     if(points.size===1)dragged=false
+    if(state.archive?.selected){
+      if(points.size===2){cancelTimeline();prevDistance=distance();dragged=true}
+      return true
+    }
     if(points.size===2){
       cancelTimeline()
       interrupt()
@@ -145,6 +156,11 @@ export function cameraControls(active,cancelTimeline){
       const d=distance()
       if(d>5&&prevDistance>5)zoom(Math.log(d/prevDistance)*.94)
       prevDistance=d
+    }else if(state.archive?.selected){
+      if(pt.y<pt.originY-32&&Math.abs(pt.x-pt.originX)<pt.originY-pt.y){
+        points.clear()
+        state.archive.approach()
+      }
     }else if(state.z>=.94&&state.z<1.32&&points.size===1){
       const k=145/Math.min(innerWidth,innerHeight)
       const r=(state.roll??0)*rad
@@ -220,4 +236,43 @@ export function cameraControls(active,cancelTimeline){
     }
   }
   return state
+}
+
+// During a time scrub, compensate fast sidereal motion with the observer.
+// Earth-fixed points, sunlight and the Moon still use one physical instant.
+export function scrubCamera(){
+  let previous,offset=0,release=0
+  return (lens,t,ms,dt)=>{
+    const elapsed=t-(previous??t)
+    previous=t
+    const before=offset
+    if(lens.focus||lens.lunar||lens.z>1||lens.touring){
+      offset=0
+      release=0
+    }else{
+      const active=lens.scrubbing||lens.story?.returning
+      const seconds=Math.min(64,dt)/1000
+      if(active){
+        // Use unwrapped elapsed time: a ten-day flick must not alias into
+        // a backwards turn, even when frames are dropped.
+        const rotation=spin(elapsed)
+        const limit=32*seconds
+        const excess=rotation-clamp(rotation,-limit,limit)
+        offset=wrap(offset+excess)
+        release=ms+150
+      }
+      if(lens.z>=.94&&offset){
+        // Keep the new viewpoint at globe distance. No catch-up rotation.
+        lens.lon=wrap(lens.lon+offset)
+        lens.revision++
+        offset=0
+      }else if(!active&&ms>release&&offset){
+        // The orbital overview has a fixed camera. Return by the short arc.
+        const step=seconds*Math.min(68,4*Math.abs(offset)+1)
+        offset-=clamp(offset,-step,step)
+      }
+    }
+    if(before!==offset)lens.revision++
+    return offset
+  }
 }

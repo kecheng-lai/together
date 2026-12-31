@@ -1,11 +1,11 @@
 import {cityLabels} from './city-labels.mjs?v=radio27'
-import {lunarControls} from './lunar-camera.mjs?v=camp1'
+import {lunarControls} from './lunar-camera.mjs?v=station2'
 import {life} from './life.mjs?v=post1'
 import {districtFrame} from './district.mjs'
 import {worldAt} from './world.mjs'
 import {surface} from "./surface.mjs?v=radio27"
 import {sunlight,starBeams,solarWeather} from './sunlight.mjs'
-import {city,ease,framing,projectPoint,axes,systemCamera,projectVector,equatorial,observer} from './camera.mjs'
+import {city,ease,framing,projectPoint,axes,systemCamera,projectVector,equatorial,observer,scrubCamera} from './camera.mjs?v=station2'
 import {lunarScene} from './moon.mjs?v=museum1'
 const tau=2*Math.PI,au=149597870.7
 const $=id=>document.getElementById(id)
@@ -120,6 +120,7 @@ export function scene(orbit,met,lens){
       setup()
     })
   }
+  const steady=scrubCamera()
   let lastWorld,previousMs=0,calm=1
   let step=matchMedia('(pointer:coarse)').matches?1000/20:1000/24
   return (t,p,meeting,ms,dragging=false)=>{
@@ -135,12 +136,13 @@ export function scene(orbit,met,lens){
     const seconds=world.solar
     const short=world.seconds
     labels.tick(ms,t)
+    const offset=steady(lens,t,ms,dt)
     const moving=previousT===undefined||Math.abs(t-previousT)>10000||span>dt*2
     const ready=lens.blocksReady?ease((ms-lens.blocksReady)/1550):0
     const changed=moving||revision!==lens.revision||ready!==lens.districtReady
     lens.districtReady=ready
     const {z}=lens,follow=ease(z)
-    let view=observer(t,base,lens)
+    let view=observer(t,base,lens,offset)
     lens.roll=view.roll
     const baseDiameter=labels.scale*framing(w,h,z,size*.145)
     lens.district=z>1.57&&ready?districtFrame(w,h,baseDiameter,z,ready):null

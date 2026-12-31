@@ -4,11 +4,11 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="preload" href="inter.woff2" as="font" type="font/woff2" crossorigin>
 <title>同行 · 2027</title>
-<link rel="stylesheet" href="style.css?v=camp1"><link rel="stylesheet" href="arrival.css?v=camp1"><link rel="stylesheet" href="guides.css?v=duet1"><link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css?v=camp1"><link rel="stylesheet" href="arrival.css?v=camp1"><link rel="stylesheet" href="guides.css?v=station2"><link rel="icon" href="data:,">
 <link rel="stylesheet" href="location.css?v=here1">
 <link rel="stylesheet" href="mail.css?v=post1">
-<link rel="stylesheet" href="museum/gallery.css?v=1">
-<script type="module" src="main.mjs?v=controls1"></script>
+<link rel="stylesheet" href="museum/gallery.css?v=station2">
+<script type="module" src="main.mjs?v=station2"></script>
 </head>
 <body data-mode="node">
 <button id="language" type="button">EN</button>
@@ -72,6 +72,7 @@
 <button id="restore" hidden aria-label="显示界面"></button>
 <button id="story" hidden><small></small><span></span></button>
 <section id="radio" hidden>
+  <div id="stationView" hidden><canvas width="720" height="1280" aria-hidden="true"></canvas><small>月 球 观 测 站　　/　　LIVE</small></div>
   <button id="speech"><canvas id="pair" aria-hidden="true" width="478" height="338"></canvas><small></small><span></span></button>
   <button id="respond" hidden></button>
   <div id="answers" hidden></div>
@@ -104,7 +105,11 @@
 
 <footer>
   <button id="allDates" hidden aria-label="编年史">☷</button>
-  <button id="chronicle" aria-haspopup="dialog">编年史</button>
+  <nav id="historyNav" aria-label="历史事件">
+    <button id="earlier" aria-label="上一个历史事件">‹</button>
+    <button id="chronicle" aria-haspopup="dialog">编年史</button>
+    <button id="later" aria-label="下一个历史事件">›</button>
+  </nav>
   <div id="ahead"></div>
   <div class="bar">
     <span id="elapsed"></span>
