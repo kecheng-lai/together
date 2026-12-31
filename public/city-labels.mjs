@@ -1,3 +1,4 @@
+import {pan} from './passage.mjs?v=tide1'
 import {beacons} from './museum/beacons.mjs'
 import {projectPoint,ease,sidereal,wrap} from './camera.mjs'
 import {localTime,scenes,imagine} from './moments.mjs?v=camp1'
@@ -42,7 +43,7 @@ export function cityLabels(lens){
       lastFocus=focus
       lastTrack=t
       const {p,lon,lat,start}=focus
-      const k=reduced?1:focus.clock?.progress??ease((ms-start)/1620)
+      const k=reduced?1:focus.clock?pan(focus.clock.passage?.u??1,wrap(p.lon-focus.groundLon)):ease((ms-start)/1620)
       // Interpolate in Earth coordinates. During a decades-long rewind the
       // inertial longitude wraps thousands of times.
       lens.lon=focus.archive

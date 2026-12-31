@@ -164,3 +164,13 @@ body:has(#museum[open]) #space :is(button,#labels,#moonPad){visibility:hidden}
 #labels .historyDot small{position:absolute;top:-1px;right:0;color:#bfecff;font:11px Inter,sans-serif;text-shadow:0 0 4px #000,0 1px 2px #001025}
 #labels .historyDot:is(:hover,:focus-visible):before{background:white;box-shadow:0 0 14px 6px #58bffe}
 @media(prefers-reduced-motion:reduce){#labels .historyDot:after{animation:none}}
+
+/* Keep navigation and the ruler live throughout the exposure. */
+#flight.timePassage :is(#labels,#phase,#moon,#moonRock,#moment,#trace,#floatingPosts,#pin,#locate){
+  opacity:var(--exposure) !important;pointer-events:none
+}
+#flight.timePassage :is(#moonTarget,#labels button){pointer-events:none}
+@media(prefers-reduced-motion:no-preference){
+  #flight.visiting #landmark{animation:siteArrival .34s ease-out}
+  @keyframes siteArrival{from{opacity:0}to{opacity:1}}
+}

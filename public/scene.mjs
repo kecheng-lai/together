@@ -1,11 +1,12 @@
-import {cityLabels} from './city-labels.mjs?v=glide4'
+import {cityLabels} from './city-labels.mjs?v=tide1'
 import {lunarControls} from './lunar-camera.mjs?v=contact3'
 import {life} from './life.mjs?v=post1'
 import {districtFrame} from './district.mjs'
+import {passage} from './passage.mjs?v=tide1'
 import {worldAt} from './world.mjs'
 import {surface} from "./surface.mjs?v=radio27"
 import {sunlight,starBeams,solarWeather} from './sunlight.mjs'
-import {city,ease,framing,projectPoint,axes,systemCamera,projectVector,equatorial,observer,scrubCamera} from './camera.mjs?v=glide4'
+import {wrap,sidereal,city,ease,framing,projectPoint,axes,systemCamera,projectVector,equatorial,observer,scrubCamera} from './camera.mjs?v=tide1'
 import {lunarScene} from './moon.mjs?v=museum1'
 const tau=2*Math.PI,au=149597870.7
 const $=id=>document.getElementById(id)
@@ -103,8 +104,8 @@ export function scene(orbit,met,lens){
     import('./star.mjs').then(m=>m.star(starCanvas,staticSun)).then(fn=>{drawStar=fn}).catch(staticSun)
   else staticSun()
   const renderer=earth.getContext('webgl2',{alpha:true,antialias:false})
-    ?import('./globe.mjs?v=duet1').then(m=>m.globe(earth,staticEarth))
-    :import('./canvas-earth.mjs?v=duet1').then(m=>m.canvasEarth(earth))
+    ?import('./globe.mjs?v=tide1').then(m=>m.globe(earth,staticEarth))
+    :import('./canvas-earth.mjs?v=tide1').then(m=>m.canvasEarth(earth))
   renderer.then(fn=>{drawGlobe=fn;lens.revision++}).catch(staticEarth)
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
   // Three rebuilds its GL state on restore. Keep the original draw closures
@@ -120,13 +121,24 @@ export function scene(orbit,met,lens){
       setup()
     })
   }
-  const steady=scrubCamera()
+  const steady=scrubCamera(),crossing=passage(orbit)
+  let lastView,inPassage=false
   let lastWorld,previousMs=0,calm=1
   let step=matchMedia('(pointer:coarse)').matches?1000/20:1000/24
   return (t,p,meeting,ms,dragging=false)=>{
     if(meeting!==met){met=meeting;orbitPath()}
-    const [x,y]=project(p)
-    const world=worldAt(t)
+    const clock=lens.passage
+    const orbital=lens.archive?.orbital||(!lens.archive?.active&&lens.z<.94)
+    const end=clock&&orbital?observer(clock.to,base,{...lens,z:lens.archive?.orbital?0:lens.z}):null
+    const shot=crossing(clock,lastView??observer(clock?.from??t,base,lens),lens.archive?.destination,end)
+    const [x,y]=project(shot?.p??p)
+    const world=shot?.sample.world??worldAt(t)
+    const boundary=inPassage&&!shot
+    if(shot||boundary){
+      $('flight').classList.toggle('timePassage',!!shot)
+      $('flight').style.setProperty('--exposure',shot?.opacity??1)
+    }
+    inPassage=!!shot
     const dt=Math.min(250,Math.max(1,ms-previousMs))
     const span=Math.abs(t-(lastWorld??t))
     const target=dragging?0:1-ease((span/dt-1)/60)
@@ -139,16 +151,23 @@ export function scene(orbit,met,lens){
     const offset=steady(lens,t,ms,dt)
     const moving=previousT===undefined||Math.abs(t-previousT)>10000||span>dt*2
     const ready=lens.blocksReady?ease((ms-lens.blocksReady)/1550):0
-    const changed=moving||revision!==lens.revision||ready!==lens.districtReady
+    const changed=!!shot||boundary||moving||revision!==lens.revision||ready!==lens.districtReady
     lens.districtReady=ready
     const {z}=lens,follow=ease(z)
-    let view=observer(t,base,lens,offset)
+    let view=shot?.view??observer(t,base,lens,offset)
+    lastView=view
+    if(shot&&z>=.94&&z<=1&&!orbital){
+      // Store the displayed pose so that a finger can take over mid-shot.
+      lens.lon=wrap(view.lon+sidereal(t))
+      lens.lat=view.lat
+    }
     lens.roll=view.roll
-    const baseDiameter=labels.scale*framing(w,h,z,size*.145)
+    const baseDiameter=labels.scale*framing(w,h,z,size*.145)*(shot?.scale??1)
     lens.district=z>1.57&&ready?districtFrame(w,h,baseDiameter,z,ready):null
     let diameter=lens.district?12742000*Math.max(w,h)/lens.district.span:baseDiameter
     let px=x+(w/2-x)*follow,py=y+(h/2-y)*follow
-    const lunar=moon(t,p,{view,diameter,px,py},z,w,h,ms,changed)
+    const sample=shot?.sample??{t,p}
+    const lunar=moon(sample.t,sample.p,{view,diameter,px,py},z,w,h,ms,changed&&shot?.opacity!==0)
     if(lunar)({view,px,py,diameter}=lunar.earth)
     if(!lunar&&lens.archive?.active)lens.archive.earth(view,px,py,diameter)
     const width=z>1?w:diameter/.9,height=z>1?h:width
@@ -181,13 +200,13 @@ export function scene(orbit,met,lens){
           Object.assign(event,pulse)
           event.flash*=2*k-1
         }else event.flash*=1-2*k
-        drawStar(seconds,t,event,short,k)
+        drawStar(seconds,sample.t,event,short,k)
         beams.draw(seconds+.55*k*Math.sin(short*.63),event.flash)
       }catch{staticSun()}
       if(drawStar)prev=ms
     }
-    const frame={w,h,px,py,diameter,view,z,t,p,ms,lens,changed}
-    labels.draw(frame)
+    const frame={w,h,px,py,diameter,view,z,t:sample.t,p:sample.p,ms,lens,changed}
+    if(shot?.opacity!==0)labels.draw(frame)
     if(drawGlobe){
       lens.drawMail?.(frame)
       moments(frame)
@@ -195,7 +214,7 @@ export function scene(orbit,met,lens){
     }else $('moment').hidden=true
     const cadence=drawGlobe?.cpu?1000:z>1.7?135:Math.max(67,step)
     if(drawGlobe&&(!prevEarth||changed||drawGlobe.loading()||(!reduced&&ms-prevEarth>=cadence))){
-      try{drawGlobe(t,p,{lens,view,width,height,diameter,ms})}catch(error){console.error(error);staticEarth()}
+      try{drawGlobe(sample.t,sample.p,{lens,view,width,height,diameter,ms,wave:shot?.wave})}catch(error){console.error(error);staticEarth()}
       prevEarth=ms
     }
   }

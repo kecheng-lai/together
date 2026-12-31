@@ -252,12 +252,13 @@ export function cameraControls(active,cancelTimeline){
 // During a time scrub, compensate fast sidereal motion with the observer.
 // Earth-fixed points, sunlight and the Moon still use one physical instant.
 export function scrubCamera(){
-  let previous,offset=0,release=0
+  let previous,offset=0,release=0,wasTravelling=false
   return (lens,t,ms,dt)=>{
-    const elapsed=t-(previous??t)
+    const elapsed=wasTravelling?0:t-(previous??t)
+    wasTravelling=!!lens.passage
     previous=t
     const before=offset
-    if(lens.focus||lens.lunar||lens.z>1||lens.touring){
+    if(lens.passage||lens.focus||lens.lunar||lens.z>1||lens.touring){
       offset=0
       release=0
     }else{

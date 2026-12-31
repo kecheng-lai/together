@@ -42,21 +42,25 @@ export class Timeline {
     return this._time;
   }
 
-  // One clock drives the calendar, orbit, lights and Moon. Retarget from
-  // the last displayed instant, never from the previous destination.
+  // Retarget the calendar from its displayed instant. The renderer shares
+  // the duration, but blends only the two endpoint skies.
   glideTo(ms, nowMs, monoMs, reduced = false, fromSpan = 0) {
     const from = this.read(nowMs);
     const to = clamp(ms, this.min, this._top(nowMs));
     const distance = Math.abs(to - from);
     if (reduced || distance < 1000) return this.seek(to, nowMs);
     this.seek(from, nowMs);
-    const duration = clamp(420 + 190 * Math.log1p(distance / DAY_MS), 420, 2400);
+    const duration = clamp(950 + 240 * Math.log1p(distance / DAY_MS), 950, 3000);
     this._glide = {from, to, duration, fromSpan, last: monoMs, elapsed: 0, progress: 0};
     return this;
   }
 
   get gliding() { return !!this._glide; }
   get progress() { return this._glide?.progress ?? 1; }
+  get passage() {
+    const g = this._glide;
+    return g && {key: g, from: g.from, to: g.to, u: g.elapsed / g.duration};
+  }
   stopGlide() { this._glide = null; }
 
   // Pull back to years during long journeys, then restore the user's scale.

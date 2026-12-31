@@ -37,9 +37,11 @@ export async function canvasEarth(canvas){
     {name:'plain',km:136,start:1.54,end:1.91,limit:1.54}
   ]
   let refresh=0,settle=0,previousZ
-  function draw(t,p,{view,lens,width,height,diameter,ms}){
-    const z=lens.z,L=projectPoint(sunPosition(t,p),view)
-    const wind=worldAt(t).cloud*.00014
+  function draw(t,p,{view,lens,width,height,diameter,ms,wave}){
+    const z=lens.z,L=projectPoint(wave?.a.sun??sunPosition(t,p),view)
+    const wind=(wave?.a.world??worldAt(t)).cloud*.00014
+    const next=wave&&projectPoint(wave.b.sun,view),origin=wave?.origin
+    const nextWind=wave&&wave.b.world.cloud*.00014
     const [a,b,d,e,f,g,h,i,j]=view.frame
     lens.available=2
     for(const layer of layers){
@@ -69,7 +71,15 @@ export async function canvasEarth(canvas){
         const x=((2*col+1)/w-1)*width/diameter,r2=x*x+y*y
         if(r2>1.18)continue
         const depth=Math.sqrt(Math.max(0,1-r2))
-        const light=x*L.x+y*L.y+depth*L.z
+        let light=x*L.x+y*L.y+depth*L.z,k=0,crest=0
+        if(wave){
+          const dot=(x*origin.x+y*origin.y+depth*origin.z)/Math.max(1,Math.sqrt(r2))
+          const chord=Math.sqrt(Math.max(0,2-2*dot)),d=wave.radius-chord
+          k=ease((d+.23)/.46)
+          light+=k*(x*next.x+y*next.y+depth*next.z-light)
+          crest=wave.glow*ease(depth/.27)*(61*(1-ease(Math.abs(d)/.018))+29*(1-ease(Math.abs(d)/.14))
+            +158*(1-ease((chord-.009)/.023))+41*(1-ease(chord/.095)))
+        }
         const rim=Math.exp(-Math.abs(1-r2)*22)*(.12+.88*ease((light+.32)/.85))
         if(r2>1){
           out[n]=74;out[n+1]=154;out[n+2]=255;out[n+3]=210*rim*(1-ease((r2-1.09)/.09))
@@ -94,13 +104,15 @@ export async function canvasEarth(canvas){
         }
         const day=ease((light+.095)/.24)
         const shine=day*(.46+.8*Math.sqrt(Math.max(0,light)))
-        const mist=cloudSample(cloud,u-wind,v)/255*cover
+        let mist=k===1?0:cloudSample(cloud,u-wind,v)
+        if(k>0)mist+=k*(cloudSample(cloud,u-nextWind,v)-mist)
+        mist*=cover/255
         const clouds=mist*(21+201*shine)
         const glow=(1-day)*lights*(1-.5*mist)
         const sun=shine*(1-.72*mist)
-        out[n]=3+red*(sun+.045)+glow+clouds+rim*48
-        out[n+1]=9+green*(sun+.07)+.68*glow+clouds+rim*105
-        out[n+2]=18+blue*(sun+.12)+.31*glow+clouds+rim*172
+        out[n]=3+red*(sun+.045)+glow+clouds+rim*48+crest*.36
+        out[n+1]=9+green*(sun+.07)+.68*glow+clouds+rim*105+crest*.8
+        out[n+2]=18+blue*(sun+.12)+.31*glow+clouds+rim*172+crest
         out[n+3]=255
       }
     }

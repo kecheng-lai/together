@@ -18,7 +18,7 @@ test('interpolate both ways, accelerate then coast to the exact second and resto
     line.seek(start,now).glideTo(end,now,0)
     const samples=[0]
     let wide=0
-    for(let ms=16;line.gliding&&ms<3000;ms+=16){
+    for(let ms=16;line.gliding&&ms<=3020;ms+=16){
       line.tick(now,ms,false)
       wide=Math.max(wide,line.displaySpan(day))
       const fraction=(line.read(now)-start)/(end-start)
@@ -85,7 +85,7 @@ test('Seoul and Baikonur remain draggable from the globe, marker and city labels
   for(const [i,id] of [[go,'flight'],[sputnik,'landmark'],[go,'labels']]){
     lens.story.readTick(i)
     let lon=wrap(lens.lon-sidereal(line.read(now)))
-    for(let f=0;f<165;f++){
+    for(let f=0;f<192;f++){
       step(1)
       const next=wrap(lens.lon-sidereal(line.read(now)))
       assert.ok(Math.abs(wrap(next-lon))<4,'avoid wrap jumps')
@@ -140,11 +140,23 @@ test('swipe again while moving, then interrupt from the map or the ruler',t=>{
 test('a short ruler drag away from the selected event does not snap back',t=>{
   const {line,lens,step,pointer}=theatre(t)
   lens.story.readTick(go)
-  step(160)
+  step(192)
   pointer('pointerdown','ruler',180)
   pointer('pointermove','ruler',187)
   pointer('pointerup','ruler',187)
   step(1)
   assert.ok(line.read(now)<instants[go])
   assert.ok(!line.gliding&&!lens.archive.active)
+})
+
+test('date picker glides at globe distance and accepts manual takeover',t=>{
+  const {line,step,pointer,$}=theatre(t)
+  $('picker').onchange({target:{value:'1957-10-04',blur(){}}})
+  step(60)
+  assert.ok(line.gliding&&line.read(now)<now)
+  const midway=line.read(now)
+  pointer('pointerdown','ruler',180)
+  assert.equal(line.passage,null)
+  assert.equal(line.read(now),midway)
+  pointer('pointerup','ruler',180)
 })

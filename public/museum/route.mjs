@@ -195,5 +195,7 @@ export function chronicle(lens,line,span){
  return {visit,earth,moon,tick,seen,approach,clear,scroll,
    get index(){return current?exhibits.indexOf(current):near},
    get selected(){return !!current||near>=0},nearest:(t,r)=>nearestEvent(t,r,lens.now),
+   get destination(){return current&&!current.lunar&&!space.has(current.id)?current:null},
+   get orbital(){return !!current&&space.has(current.id)},
    get active(){return !!current},get open(){return modal.open}}
 }

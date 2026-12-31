@@ -304,6 +304,7 @@ export function observatory(lens,line,tour,toast,stopDrag){
           returning.phase=1
           radio.say('changed',[W('我们得回去了。','Time to head back.')],undefined,true)
         }
+        returning.u=u
         const k=u*u*(3-2*u)
         line.seek(reduced?n:returning.t+(n-returning.t)*k,n)
       }
@@ -480,6 +481,9 @@ export function observatory(lens,line,tour,toast,stopDrag){
       if(lamp?.local){lamp=null;personal=false;lens.storyBeam=null;$('chime').hidden=true}
     },
     get personal(){return personal},
+    get passage(){
+      return returning&&!reduced?{key:returning,from:returning.t,to:lens.now,u:returning.u??0}:null
+    },
     get returning(){return !!returning},
     get hold(){return !!(lens.archive?.active||personal||returning||paper.open||radio.active&&radio.cue!=='air'||waiting&&!lens.touring)},
     get modal(){return paper.open||!!lens.archive?.open}

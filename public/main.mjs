@@ -1,6 +1,6 @@
 import {soundtrack} from './sound.mjs?v=contact3'
-import {chronicle} from './museum/route.mjs?v=glide4'
-import {observatory} from './observatory.mjs?v=glide4'
+import {chronicle} from './museum/route.mjs?v=tide1'
+import {observatory} from './observatory.mjs?v=tide1'
 import {ticks} from './museum/events.mjs'
 import {firstDay,date,stamp,day} from './logbook.mjs?v=radio27'
 import {mailbox} from './mailbox.mjs'
@@ -11,11 +11,12 @@ import {tour} from './tour.mjs?v=radio27'
 import {lanterns} from './lanterns.mjs?v=radio27'
 import {arrival} from './arrival.mjs?v=camp1'
 import {Orbit} from './orbit.mjs'
-import {Timeline} from './time.mjs?v=glide4'
-import {timelineInput} from './timeline-input.mjs?v=glide4'
-import {dial} from './dial.mjs?v=glide4'
-import {scene} from './scene.mjs?v=glide4'
-import {cameraControls} from './camera.mjs?v=glide4'
+import {Timeline} from './time.mjs?v=tide1'
+import {timelineInput} from './timeline-input.mjs?v=tide1'
+import {dial} from './dial.mjs?v=tide1'
+import {position} from './passage.mjs?v=tide1'
+import {scene} from './scene.mjs?v=tide1'
+import {cameraControls} from './camera.mjs?v=tide1'
 
 const $=id=>document.getElementById(id)
 const pad=n=>String(n).padStart(2,'0')
@@ -273,11 +274,8 @@ function frame(mono){
   }
   lens.archive.tick(t)
   if(draw&&!lens.archive.open){
-    // The archive predates the DE440s table. Repeat the orbital phase only
-    // for the illustration. Mileage and the server clock stay on real dates.
-    const year=365.25636*day
-    const sample=t<orbit.min?t+Math.ceil((orbit.min-t)/year)*year:t
-    draw(t,orbit.at(sample),met,mono,input.dragging)
+    lens.passage=line.passage??lens.story.passage
+    draw(t,position(orbit,t),met,mono,input.dragging)
   }
   if(lens.touring)return
   const moving=Math.abs(t-lastT)>200

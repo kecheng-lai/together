@@ -41,20 +41,11 @@ vec3 encode(vec3 c){
   c=clamp(c,vec3(0.),vec3(24.));
   return pow(max(vec3(0.),1.-exp(-c*1.12)),vec3(.45455));
 }
-void main(){
-  vec2 q=(v-.5)*extent;
-  float b=length(q);
-  float edge=max(fwidth(b),extent.x/side);
-  float z=sqrt(max(0.,1.-b*b));
-  vec3 N=vec3(q,z);
-  vec3 g=normalize(frame*N);
-  vec2 uv=uvMap(g);
-  // Evaluate derivatives before any fragment exits. The longitude seam
-  // must not turn a small texture footprint into a full-width sample.
-  vec2 dx=dFdx(uv),dy=dFdy(uv);
-  dx.x-=round(dx.x);
-  dy.x-=round(dy.x);
-  if(b>1.11)discard;
+uniform vec3 nextLight,origin;
+uniform vec4 passage; // next drift, next hour, chord radius, luminous edge
+vec4 expose(vec3 N,vec3 g,vec2 uv,vec2 dx,vec2 dy,float b,float edge,vec3 L,float drift,float hour){
+  float z=N.z;
+  vec2 q=N.xy;
   float ndl=dot(N,L),aa=1.-smoothstep(1.-edge,1.+edge,b);
   // Local mosaics have the same WGS84 anchor. Keep their UVs fixed on
   // the globe and fade out each tile before the sampler reaches its rim.
@@ -110,7 +101,7 @@ void main(){
     vec3 c=encode(scatter)*(1.-smoothstep(1.055,1.108,b));
     float a=max(c.b,max(c.r,c.g));
     air=vec4(c,a);
-    if(aa<=0.){gl_FragColor=air;return;}
+    if(aa<=0.)return air;
   }
   vec3 raw=textureGrad(land,uv,dx*.85,dy*.85).rgb;
   if(detail.x>0.)raw=mix(raw,textureGrad(globeMap,uv,dx,dy).rgb,detail.x);
@@ -226,7 +217,34 @@ void main(){
   float haze=exp(-(1.-b)/(1.4*thickness))+.18*pow(rim,2.4);
   color+=blue*density*haze*(1.+.42*approach);
   color+=vec3(1.,.84,.65)*mie*pow(rim,3.);
-  gl_FragColor=mix(air,vec4(encode(color),1.),aa);
+  return mix(air,vec4(encode(color),1.),aa);
+}
+void main(){
+  vec2 q=(v-.5)*extent;
+  float b=length(q);
+  float edge=max(fwidth(b),extent.x/side);
+  float z=sqrt(max(0.,1.-b*b));
+  vec3 N=vec3(q,z);
+  vec3 g=normalize(frame*N);
+  vec2 uv=uvMap(g);
+  // Evaluate derivatives before any fragment exits. The longitude seam
+  // must not turn a small texture footprint into a full-width sample.
+  vec2 dx=dFdx(uv),dy=dFdy(uv);
+  dx.x-=round(dx.x);
+  dy.x-=round(dy.x);
+  if(b>1.11)discard;
+  // The chord is measured on the sphere, so the wave follows coastlines
+  // around the limb. Only the soft edge needs both weather samples.
+  float chord=distance(normalize(N),origin);
+  float d=passage.z-chord;
+  float k=smoothstep(-.23,.23,d);
+  vec4 ink=vec4(0.);
+  if(k<1.)ink=expose(N,g,uv,dx,dy,b,edge,L,drift,hour);
+  if(k>0.)ink=mix(ink,expose(N,g,uv,dx,dy,b,edge,nextLight,passage.x,passage.y),k);
+  float crest=.24*(1.-smoothstep(.0,.018,abs(d)))+.115*(1.-smoothstep(.0,.14,abs(d)));
+  crest+=.62*(1.-smoothstep(.009,.032,chord))+.16*(1.-smoothstep(.0,.095,chord));
+  ink.rgb+=vec3(.36,.8,1.)*passage.w*crest*ink.a*smoothstep(0.,.27,z);
+  gl_FragColor=ink;
 }`
 
 export async function globe(canvas,lost){
@@ -256,7 +274,8 @@ export async function globe(canvas,lost){
   const frame=new T.Matrix3(),L=new T.Vector3()
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
 
-  const u={localPhase:{value:0},still:{value:1},hour:{value:0},storm:{value:new T.Vector3()},flash:{value:0},land,lights,cloud,drift:{value:0},frame:{value:frame},L:{value:L},side:{value:0},
+  const u={nextLight:{value:new T.Vector3()},origin:{value:new T.Vector3()},
+    passage:{value:new T.Vector4()},localPhase:{value:0},still:{value:1},hour:{value:0},storm:{value:new T.Vector3()},flash:{value:0},land,lights,cloud,drift:{value:0},frame:{value:frame},L:{value:L},side:{value:0},
     streetExposure:{value:0},approach:{value:0},descent:{value:0},extent:{value:new T.Vector2()},detail:{value:new T.Vector4(0,0,0,0)}}
   const layers=[
     {at:.02,start:.17,end:.96,files:{globeMap:'globe'}},
@@ -305,7 +324,7 @@ export async function globe(canvas,lost){
   const resolve=new T.ShaderMaterial({vertexShader,uniforms:{image:{value:target.texture}},
     fragmentShader:'varying vec2 v; uniform sampler2D image; void main(){gl_FragColor=texture2D(image,v);}'})
   let oldW,oldH,loadingCity,blocks
-  function draw(t,p,{lens,view,width,height,diameter,ms}){
+  function draw(t,p,{lens,view,width,height,diameter,ms,wave}){
     const {z}=lens
     detail(z,ms,lens)
     if(z>1.01&&!loadingCity){
@@ -336,12 +355,17 @@ export async function globe(canvas,lost){
     u.extent.value.set(2*width/diameter,2*height/diameter)
     frame.fromArray(view.frame)
     const approach=ease((z-.12)/.85)
-    const sunGeo=sunPosition(t,p)
+    const sunGeo=wave?.a.sun??sunPosition(t,p)
+    if(wave){
+      u.nextLight.value.copy(projectPoint(wave.b.sun,view))
+      u.origin.value.copy(wave.origin)
+      u.passage.value.set(wave.b.world.cloud,wave.b.world.hour,wave.radius,wave.glow)
+    }else u.passage.value.set(0,0,-1,0)
     L.copy(projectPoint(sunGeo,view))
     u.approach.value=approach
     u.descent.value=ease((z-1.01)/.48)
     u.streetExposure.value=lens.district?ease((94000-lens.district.span)/76000):0
-    const world=worldAt(t)
+    const world=wave?.a.world??worldAt(t)
     const still=reduced?0:(lens.still??1)
     u.still.value=still
     u.localPhase.value=(world.seconds%90)/90
@@ -349,7 +373,7 @@ export async function globe(canvas,lost){
     u.hour.value=world.hour
     const event=lightning(world.seconds,sunGeo.lon)
     u.storm.value.set(event.x,event.y,event.z)
-    u.flash.value=event.flash*still
+    u.flash.value=wave?0:event.flash*still
     quad.material=material
     if(!far){
       const f=lens.district

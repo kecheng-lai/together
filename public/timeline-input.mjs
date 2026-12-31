@@ -34,13 +34,16 @@ export function timelineInput({line,lens,now,blocked,information,entered,ready,e
       lens.story.readTick(match)
     }else if(!line.coasting)pendingSnap=false
   }
-  function seek(t){
+  function seek(t,animate=false){
     pendingSnap=false
     if(!ready())return
     if(lens.archive.active)lens.archive.clear()
     lens.story.moved()
     lens.guides.event('mastered')
-    line.seek(t,now())
+    if(animate&&!lens.lunar&&lens.z<=1){
+      lens.unfocus?.()
+      line.glideTo(t,now(),performance.now(),matchMedia('(prefers-reduced-motion: reduce)').matches)
+    }else line.seek(t,now())
   }
   function changeMode(m){
     if(mode===m)return
@@ -56,7 +59,7 @@ export function timelineInput({line,lens,now,blocked,information,entered,ready,e
   }
   $('home').onclick=()=>{line.home();clearToast()}
   $('picker').onchange=e=>{
-    if(e.target.value){seek(stamp(e.target.value));e.target.blur()}
+    if(e.target.value){seek(stamp(e.target.value),true);e.target.blur()}
   }
   addEventListener('keydown',e=>{
     if(entered()&&!lens.story.modal&&lens.touring&&!document.querySelector('dialog').open&&!$('lantern').open&&!$('mailbox').open&&e.key==='Escape'){escapeTour();return}
@@ -95,6 +98,7 @@ export function timelineInput({line,lens,now,blocked,information,entered,ready,e
   addEventListener('pointerdown',e=>{
     if(!entered()||blocked()||e.button!==0||!ready()||e.target.closest("#allDates,#historyNav,#returnLight,#openMail,#floatingPosts,#update,#sound,#language,#follow,#radio,#call,#story,#silence,#land,#restore"))return
     pendingSnap=false
+    if(line.gliding&&!lens.archive.active)line.stopGlide()
     if(e.target.closest('#ruler')||fingers.size){
       if(fingers.size>=2)return
       if(!fingers.size){
