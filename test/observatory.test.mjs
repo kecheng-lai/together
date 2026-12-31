@@ -45,12 +45,21 @@ function theatre(t,reduced=true,previousGuides){
     assert.ok(item,'missing '+key+' in '+radio.cue)
     item.onclick()
   }
+  let clock=performance.now()
+  function tick(){radio.tick(clock+=100)}
+  function nextLine(){
+    const cue=radio.cue,copy=$('speech').lastElementChild.textContent
+    for(let i=0;i<160&&radio.cue===cue&&$('speech').lastElementChild.textContent===copy;i++)tick()
+  }
   function advance(){
     const cue=radio.cue
-    for(let i=0;i<30&&radio.cue===cue;i++)$('speech').onclick()
+    for(let i=0;i<1800&&radio.cue===cue;i++){
+      tick()
+      if(!$('nextLine').hidden)$('nextLine').onclick()
+    }
     assert.notEqual(radio.cue,cue)
   }
-  return {lens,story,radio,line,frame,choose,advance,$,voyage,session,local}
+  return {lens,story,radio,line,frame,choose,advance,nextLine,tick,$,voyage,session,local}
 }
 
 test('first connection waits, all six questions reveal a readable sonnet, then depart',t=>{
@@ -81,7 +90,7 @@ test('first connection waits, all six questions reveal a readable sonnet, then d
 })
 for(const windowShot of [false,true])for(const muted of [false,true]){
   test(`returning visitor sees the full opening before departure (window=${windowShot}, muted=${muted})`,t=>{
-    const {radio,choose,advance,$,lens,local}=theatre(t,true,{muted,seen:['opening','contact27']})
+    const {radio,choose,advance,nextLine,$,lens,local}=theatre(t,true,{muted,seen:['opening','contact27']})
     let departures=0
     radio.connect(()=>departures++,windowShot)
     for(let ms=0;ms<15000;ms+=100)radio.tick(ms)
@@ -91,7 +100,7 @@ for(const windowShot of [false,true])for(const muted of [false,true]){
       assert.equal(radio.cue,'opening')
       assert.equal($('speech').lastElementChild.textContent,line.text[0])
       if(i===0)$('respond').onclick()
-      else $('speech').onclick()
+      else nextLine()
     }
     assert.equal(radio.cue,'ask')
     choose('who')
@@ -106,15 +115,24 @@ for(const windowShot of [false,true])for(const muted of [false,true]){
   })
 }
 
-test('skipping is explicit and only skips this opening',t=>{
-  const {radio,$,lens}=theatre(t)
+test('menu shortcuts, mute and call never advance the opening',t=>{
+  const {radio,$,lens,advance,choose}=theatre(t)
   let departures=0
   radio.connect(()=>departures++)
-  $('skipLine').onclick()
-  assert.equal(departures,1)
-  assert.equal(lens.inStation,false)
-  radio.connect(()=>departures++)
-  assert.equal(radio.cue,'opening')
+  const shortcuts=()=>{
+    for(const key of ['nextLine','leaveMenu','muteLine']){
+      assert.equal($(key).hidden,true)
+      $(key).onclick()
+    }
+    $('call').onclick()
+    assert.equal(departures,0)
+    assert.equal(lens.inStation,true)
+  }
+  shortcuts()
+  $('respond').onclick()
+  advance()
+  shortcuts()
+  choose('earth')
   assert.equal(departures,1)
 })
 
@@ -229,7 +247,7 @@ test('first-contact replay keeps the historical date and releases the camera on 
   choose('origin')
   advance()
   advance()
-  $('skipLine').onclick()
+  $('leaveMenu').onclick()
   assert.equal(line.read(lens.now),past)
   assert.equal(lens.inStation,false)
   assert.equal(radio.active,false)
@@ -247,42 +265,33 @@ test('window questions resume the film once, without restarting the arrival flow
   assert.equal(lens.inStation,false)
 })
 
-test('tap the image to finish one line, tap again to advance, no pause or extra keystrokes',t=>{
-  const {radio,$,lens,choose}=theatre(t,false)
-  let keys=0,starts=0,pans=0
-  lens.sound={key(){keys++},start(){starts++},station(){}}
+test('inspection runs to completion before a response and pause freezes dialogue',t=>{
+  const {radio,$,lens,tick,advance,choose}=theatre(t,false)
+  let starts=0,pans=0
+  lens.sound={key(){},start(){starts++},station(){}}
   radio.connect(()=>pans++,true)
-  const tap=()=>$('radio').onclick({target:{closest:()=>null}})
-  const text=()=>$('speech').lastElementChild.textContent
-  tap()
-  assert.equal(text(),'喂——有人看得到吗？')
+  assert.equal($('radio').onclick,undefined)
+  assert.equal($('speech').onclick,undefined)
+  for(let i=0;i<55;i++)tick()
+  assert.equal($('speech').lastElementChild.textContent,'喂——有人看得到吗？')
+  assert.equal($('respond').hidden,true)
+  $('respond').onclick()
   assert.equal(starts,0)
-  tap()
+  for(let i=0;i<12;i++)tick()
+  assert.equal($('respond').hidden,false)
+  $('respond').onclick()
+  $('respond').onclick()
   assert.equal(starts,1)
-  tap()
-  assert.equal(text(),'太好了！')
-  tap()
-  assert.equal(radio.cue,'opening')
-  for(const line of stationLines.opening.slice(2)){
-    tap()
-    assert.equal(text(),line.text[0])
-    tap()
-  }
+  $('pauseLine').onclick()
+  for(let i=0;i<140;i++)tick()
+  assert.equal($('speech').lastElementChild.textContent,'')
+  $('pauseLine').onclick()
+  for(let i=0;i<70;i++)tick()
+  assert.equal($('speech').lastElementChild.textContent,'太好了！')
+  advance()
   choose('who')
-  const ms=performance.now()
-  radio.tick(ms+90)
-  assert.ok(keys>0&&text().length>0&&text().length<stationLines.who[0].text[0].length)
-  const count=keys
-  $('speech').onclick()
-  assert.equal(text(),stationLines.who[0].text[0])
-  radio.tick(ms+260)
-  assert.equal(keys,count)
-  assert.equal($('pauseLine').textContent,'暂停')
-  tap()
-  tap()
-  assert.equal(text(),stationLines.who[1].text[0])
-  $('skipLine').onclick()
+  advance()
+  assert.equal(pans,0)
   choose('earth')
   assert.equal(pans,1)
-  assert.equal(starts,1)
 })

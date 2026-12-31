@@ -2,7 +2,7 @@ import {exhibits} from './collection.mjs'
 import {tr} from '../language.mjs?v=camp1'
 import {instants as dates,fourth,space,atSite} from './events.mjs'
 import {projectPoint,projectVector,sidereal,wrap} from '../camera.mjs'
-import {gallery} from './gallery.mjs?v=station2'
+import {gallery} from './gallery.mjs?v=story5'
 
 
 const key='together.museum.visits.1'

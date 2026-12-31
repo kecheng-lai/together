@@ -86,7 +86,7 @@ function skyArtwork(){
 export function arrival(identify,onDepart,connect){
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
   const overlay=$('arrival'), form=$('who'), input=$('visitor'), hello=$('hello')
-  const credits=$('credits'),skip=$('skipCredits'),cards=[...credits.children]
+  const credits=$('credits'),cards=[...credits.children]
   const holds=[2350,3000,3800,2450]
   let busy=false,frame,index=0,elapsed=0,previous
   function ask(){
@@ -94,7 +94,7 @@ export function arrival(identify,onDepart,connect){
     cancelAnimationFrame(frame)
     document.removeEventListener('visibilitychange',pause)
     overlay.dataset.phase='ask'
-    credits.hidden=skip.hidden=true
+    credits.hidden=true
     if(connect)connect(()=>form.hidden=false)
     else form.hidden=false
   }
@@ -104,7 +104,6 @@ export function arrival(identify,onDepart,connect){
     elapsed=0
     previous=undefined
     cards.forEach((card,j)=>card.hidden=i!==j)
-    credits.setAttribute('aria-label',cards[i].textContent.trim()+tr('。轻触进入下一幕','. Tap for next scene'))
     cards[i].style.opacity=reduced?1:0
   }
   function pause(){previous=undefined}
@@ -120,8 +119,6 @@ export function arrival(identify,onDepart,connect){
     }
     if(overlay.dataset.phase==='credit')frame=requestAnimationFrame(play)
   }
-  credits.onclick=()=>{if(elapsed>300)show(index+1)}
-  skip.onclick=ask
   document.addEventListener('visibilitychange',pause)
   show(0)
   frame=requestAnimationFrame(play)

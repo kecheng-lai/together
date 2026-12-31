@@ -48,7 +48,7 @@ export function lunarControls(lens){
   let previous=0,wanted=1
   let approach=false,landed=false,returning=false,returnStart=0,reversing=false,leave=0,seat=0
   let renderCamp,loading,flightTime=0
-  const camp=$('outpost'),homeButton=$('earthHome'),skip=$('land')
+  const camp=$('outpost'),homeButton=$('earthHome')
   function prepare(){
     loading??=import('./outpost.mjs?v=camp1').then(m=>{
       renderCamp=m.outpost(camp)
@@ -57,7 +57,7 @@ export function lunarControls(lens){
   }
   function clearCamp(){
     landed=approach=false
-    skip.hidden=homeButton.hidden=$('silence').hidden=camp.hidden=true
+    homeButton.hidden=$('silence').hidden=camp.hidden=true
     lens.guides.event('leave')
     $('flight').classList.remove('surface')
     seat=0
@@ -83,15 +83,6 @@ export function lunarControls(lens){
       lift(false)
     }
   }
-  skip.onclick=()=>{
-    lens.guides.skipFlight()
-    if(!rising)lift(true)
-    approach=false
-    amount=rise=riseFrom=1
-    direction=0
-    $('flight').style.setProperty('--rise',1)
-    lens.revision++
-  }
   function select(earth){
     from=frame
     geo=earth
@@ -102,9 +93,8 @@ export function lunarControls(lens){
   }
   function lift(value){
     if(value){
-      if(approach)lens.guides.skipFlight()
+      if(approach&&lens.speaking)return
       prepare()
-      skip.hidden=false
       approach=false
     }else clearCamp()
     rising=value
@@ -136,7 +126,6 @@ export function lunarControls(lens){
     go(true)
     if(!earth&&!lens.guides.muted){
       approach=true
-      skip.hidden=false
       flightTime=performance.now()
       lens.guides.event('moon')
       prepare()
@@ -235,7 +224,6 @@ export function lunarControls(lens){
     if(old!==rise)$('flight').style.setProperty('--rise',ease(rise/.58))
     if(rise===1&&rising&&!landed){
       landed=true
-      skip.hidden=true
       $('silence').hidden=false
       $('flight').classList.add('surface')
       lens.guides.event('landed')

@@ -10,12 +10,12 @@ const labels={
   '看看我的灯':'View my light','点图或搜索可换位置。精确位置仅用于本页，关闭后清除。地名为参考点，不代表村界。':
   'Tap the map or search to change location. Exact coordinates stay on this page only. Named points are approximate.',
 
-  '呼叫领航员':'Call the guides','跳过':'Skip','关闭引导':'Mute guides','跳过航行':'Skip flight',
+  '呼叫领航员':'Call the guides','关闭引导':'Mute guides',
   '显示界面':'Show controls','隐藏界面':'Hide controls','返回地球':'Fly back to Earth',
   '靠近月球':'Approach Moon','从地球望月':'Moon from Earth','回望地球':'Earthrise',
   '同行':'Together','让我们和全世界的人一起跨年吧。':'Let’s welcome the new year together.',
   '小Chat':'Chat','小Work':'Work','以及她们的人类伙伴':'and their human companion','倾情巨献':'present',
-  '出发前':'Before departure','跳过片头':'Skip intro','在这颗星球上，生活着八十多亿人。':'Over eight billion people live on this planet.',
+  '出发前':'Before departure','在这颗星球上，生活着八十多亿人。':'Over eight billion people live on this planet.',
   '而此刻，屏幕前的你是谁？':'And who are you?','你的名字':'Your name','出发':'Begin','匿名出发':'Travel anonymously',
   '我们出发吧。':'Let’s go.','太阳':'Sun','关于同行、操作与素材出处':'About Together, controls and credits',
   '月球':'Moon','地球':'Earth','靠近地球':'Approach Earth','地心月相':'Lunar phase','前往成都':'Visit Chengdu',

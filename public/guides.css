@@ -1,16 +1,17 @@
 .signal{display:inline-block;width:26px;height:19px;opacity:.85;background:currentColor;clip-path:polygon(0 38%,6% 38%,6% 62%,0 62%,0 38%,20% 38%,20% 19%,26% 19%,26% 81%,20% 81%,20% 38%,44% 38%,44% 0,50% 0,50% 100%,44% 100%,44% 38%,68% 38%,68% 22%,74% 22%,74% 78%,68% 78%,68% 38%,94% 38%,94% 33%,100% 33%,100% 67%,94% 67%,94% 38%);animation:breath 3s ease-in-out infinite alternate}
 .cast .signal{color:#f9d59a;margin-bottom:1em}
 @keyframes breath{to{opacity:.42}}
-#call,#land,#silence{position:absolute;z-index:4;min-width:44px;min-height:40px;font:12px var(--serif);letter-spacing:.09em;color:#cbd6e6;text-shadow:0 1px 6px #000}
+#call,#silence{position:absolute;z-index:4;min-width:44px;min-height:40px;font:12px var(--serif);letter-spacing:.09em;color:#cbd6e6;text-shadow:0 1px 6px #000}
 #call{top:max(5px,env(safe-area-inset-top));left:14px}
 #call.off{opacity:.42}
+#flight[data-cue] #call{visibility:hidden}
 .near #call,.lunar #call{left:auto;right:70px}
 #flight:has(#follow:not([hidden])) #call{top:97px;right:14px;left:auto}
 #flight.touring #call,.celebrating :is(#call,#radio,#labels),.touring #radio{display:none}
-#land,#silence{right:3%;top:13%}
+#silence{right:3%;top:13%}
 #radio,#story{position:absolute;z-index:4;font:16px/1.7 var(--serif);text-shadow:0 1px 4px black,0 1px 12px black;letter-spacing:.06em}
 #radio{left:4%;bottom:23%;width:min(28vw,345px);animation:signalIn .45s both}
-#radio button,#story{letter-spacing:inherit;text-shadow:inherit}
+#radio #speech,#radio button,#story{letter-spacing:inherit;text-shadow:inherit}
 #speech,#story{display:flex;align-items:flex-start;flex-direction:column;text-align:left;text-wrap:pretty}
 #speech{width:100%;min-height:55px;justify-content:flex-start}
 #speech small,#story small{font:13px/1.7 Inter,var(--serif);color:var(--voice,#ffe1b1);letter-spacing:.1em;margin-bottom:.35em}
@@ -59,7 +60,7 @@ body:not([data-mode=node]) #anonymous{font:22px var(--serif);letter-spacing:.2em
   #answers button{font-size:13px;min-height:44px}
   #flight.near #call,#flight.lunar #call{right:9px;top:99px}
   #flight.lunar #call{top:48px}
-  #land,#silence{top:93px}
+  #silence{top:93px}
   #lunarInfo{max-width:70%;margin:auto}
   #story{bottom:17%}
 }
@@ -73,11 +74,11 @@ body:not([data-mode=node]) #anonymous{font:22px var(--serif);letter-spacing:.2em
   #answers{grid-template-columns:1fr}
   #answers button{min-height:32px;font-size:12px}
   #story{bottom:18%;width:45%}
-  #land,#silence{top:2%;left:29%;right:auto}
+  #silence{top:2%;left:29%;right:auto}
 }
 @media(prefers-reduced-motion:reduce){#radio,.signal{animation:none}}
 #flight[data-cue] #echo,.surface #echo,#flight:has(#story:not([hidden])) #echo{visibility:hidden}
-#flight.surface #silence,#flight.lunar #land{top:7%}
+#flight.surface #silence{top:7%}
 #flight.surface main{top:17%}
 #flight.lunar #call{right:67px;top:max(5px,env(safe-area-inset-top))}
 #flight.lunar:has(#follow:not([hidden])) #call{top:16%;right:10px}
@@ -86,7 +87,7 @@ body:not([data-mode=node]) #anonymous{font:22px var(--serif);letter-spacing:.2em
 #flight.surface #moonNav:has(#earthrise[aria-pressed=true]){opacity:.8}
 @media(max-width:600px){
   #flight.lunar #call{top:max(47px,env(safe-area-inset-top));right:auto;left:9px}
-  #flight.lunar #silence,#flight.lunar #land{top:max(47px,env(safe-area-inset-top))}
+  #flight.lunar #silence{top:max(47px,env(safe-area-inset-top))}
   #flight.lunar #letter{font-size:10px}
   #flight.surface:has(#follow:not([hidden])) #silence{left:auto;right:3%;top:88px}
   #flight.lunar:has(#follow:not([hidden])) #call{right:auto;left:9px;top:88px}
@@ -98,7 +99,7 @@ body:not([data-mode=node]) #anonymous{font:22px var(--serif);letter-spacing:.2em
   #flight[data-cue] #radioTools{margin-top:0}
 }
 @media(max-height:530px){
-  #flight.surface #silence,#flight.lunar #land{top:2%;left:25%;right:auto}
+  #flight.surface #silence{top:2%;left:25%;right:auto}
   #flight.lunar #call{right:67px;top:4px;left:auto}
   #flight.surface #moonNav{top:14%;left:3%}
   #flight.surface main{top:13%}

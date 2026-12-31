@@ -1,3 +1,4 @@
+import {FirstContact} from './window/contact.mjs'
 import {duet,phrasing,stationDuet} from './duet.mjs?v=contact3'
 import {cast,scripts,choices} from './dialogue.mjs?v=radio27'
 import {tr,english} from './language.mjs?v=camp1'
@@ -10,7 +11,7 @@ export function guides(lens){
   const paint=duet($('pair'),reduced)
   const view=$('stationView')
   const perform=stationDuet(view.querySelector('canvas'),reduced)
-  let inStation=false,complete=false
+  let inStation=false
   perform.prepare?.()
   function station(value){
     inStation=value
@@ -25,7 +26,10 @@ export function guides(lens){
   const seen=new Set(Array.isArray(saved.seen)?saved.seen:[])
   let muted=!!saved.muted,id='',index=0,elapsed=0,last=0,paused=false,ready,started=false
   let scene=null
-  const respond=$('respond')
+  const respond=$('respond'),next=$('nextLine'),leave=$('leaveMenu'),mute=$('muteLine')
+  const menuOpen=()=>id==='choices'||!!scene?.options
+  const manual=()=>scene?scene.manual:surface
+  const waiting=()=>id==='opening'&&index===0
   const lines=()=>scene?.lines??scripts[id]
   let surface=false,quiet=false,prior='',pendingLamp=false,previousNow,sitting=0
   function save(){
@@ -41,7 +45,7 @@ export function guides(lens){
   $('silence').onclick=()=>hide(true)
   function close(){
     scene=null
-    respond.hidden=true
+    respond.hidden=next.hidden=leave.hidden=mute.hidden=true
     id=''
     paused=false
     box.hidden=true
@@ -53,16 +57,18 @@ export function guides(lens){
   }
   function render(){
     if(!id)return
-    const menu=id==='choices'||!!scene?.options
+    const menu=menuOpen()
     answers.hidden=!menu
     speech.hidden=menu
     $('pauseLine').hidden=menu
     $('pauseLine').textContent=paused?tr('继续','Resume'):tr('暂停','Pause')
-    $('skipLine').textContent=menu?tr('离开对话','Leave'):tr('跳过','Skip')
+    leave.hidden=mute.hidden=!menu||!started
+    leave.textContent=tr('离开对话','Leave')
+    next.textContent=tr('继续','Continue')
+    next.hidden=respond.hidden=true
     box.classList.toggle('inPerson',surface)
     box.classList.toggle('menu',menu)
     view.classList.toggle('inspect',id==='opening'&&index===0&&!reduced)
-    respond.hidden=!(id==='opening'&&index===0)
     respond.textContent=tr('我看得到你','I can see you')
     if(scene?.options){
       answers.replaceChildren()
@@ -111,9 +117,10 @@ export function guides(lens){
     const len=duration(text)
     const first=id==='opening'&&index<2&&!reduced
     const age=elapsed-(first?(index===0?3350:1510):0)
-    const copy=complete||age>=len?text:text.slice(0,Math.ceil(text.length*Math.max(0,age)/len))
-    if(dt&&copy.length>(speech.lastElementChild.textContent||"").length&&!complete&&!reduced&&copy.trimEnd().length===copy.length)lens.sound?.key()
-    if(first&&index===0)respond.hidden=copy!==text
+    const copy=age>=len?text:text.slice(0,Math.ceil(text.length*Math.max(0,age)/len))
+    if(dt&&copy.length>(speech.lastElementChild.textContent||"").length&&!reduced&&copy.trimEnd().length===copy.length)lens.sound?.key()
+    // Only release the user interaction after the inspect shot has played.
+    respond.hidden=!waiting()||paused||copy!==text||(!reduced&&elapsed<FirstContact.cues[0].duration*1000)
     if(speech.lastElementChild.textContent!==copy||text!==previousText){
       speech.lastElementChild.textContent=copy
       speech.lastElementChild.setAttribute?.('data-rest',text.slice(copy.length))
@@ -121,19 +128,18 @@ export function guides(lens){
     if(text!==previousText){
       previousText=text
       score=phrasing(text,english)
-      hold=first&&index===1?8440:Math.max(len+(english?2650:2200),reduced?0:score.tail+1250)
+      hold=first&&index===1?FirstContact.cues[2].duration*1000:Math.max(len+(english?2650:2200),reduced?0:score.tail+1250)
     }
     if(Number.isFinite(elapsed)&&!paused)(inStation?perform:paint)(score,{who:line.who,elapsed,cue:id,index,next:lines()[index+1]?.who},dt)
-    return copy===text
+    next.hidden=!manual()||waiting()||paused||elapsed<hold||copy!==text
   }
   function play(name,at=0,custom=null){
     // The opening is a story, independent of saved in-flight hints.
-    if(muted&&(started||!inStation))return
+    if(muted&&(started||(!inStation&&name!=='opening')))return
     close()
     scene=custom
     id=name
     index=at
-    complete=false
     previousText=undefined
     elapsed=0
     last=performance.now()
@@ -148,13 +154,13 @@ export function guides(lens){
       if(!reduced)speech.lastElementChild.animate?.([{opacity:.35},{opacity:1}],{duration:155})
     }
   }
-  function finish(skip=false){
+  function finish(){
     const old=id,callback=scene?.done
     close()
-    if(callback){callback(skip);return}
+    if(callback){callback();return}
     mark(old)
     if(old==='opening'){
-      if(!skip&&document.body.dataset.mode!=='node'){
+      if(document.body.dataset.mode!=='node'){
         const invitation=document.createElement('div')
         const line=scripts.opening.at(-1)
         invitation.id='invitation'
@@ -165,34 +171,33 @@ export function guides(lens){
       ready()
     }else if(old==='home')lens.scope.home()
     else if(surface&&old!=='choices'&&!muted)play('choices')
-    else if(old==='orbit'&&!skip&&!seen.has('time')&&!seen.has('hint'))play('hint')
+    else if(old==='orbit'&&!seen.has('time')&&!seen.has('hint'))play('hint')
     else if(surface){saved.resume=null;save()}
   }
   function advance(){
-    if(!id||paused||id==='choices'||scene?.options)return
-    if(!write()){complete=true;write();return}
-    if(id==='opening'&&index===0)lens.sound?.start()
     if(index+1<lines().length)play(id,index+1,scene)
     else finish()
   }
-  respond.onclick=()=>{paused=false;complete=true;advance()}
-  // Leave controls and menus alone. The whole station is a dialogue target.
-  box.onclick=e=>{
-    if(inStation&&!e.target.closest('button')&&!document.querySelector('dialog[open]'))advance()
+  respond.onclick=()=>{
+    if(!waiting()||respond.hidden||paused)return
+    lens.sound?.start()
+    advance()
   }
-  speech.onclick=advance
-  $('pauseLine').onclick=()=>{paused=!paused;render()}
-  $('skipLine').onclick=()=>finish(true)
-  $('muteLine').onclick=()=>{
+  next.onclick=()=>{
+    if(id&&!next.hidden&&manual()&&!paused&&!menuOpen()&&elapsed>=hold)advance()
+  }
+  $('pauseLine').onclick=()=>{if(id&&!menuOpen()){paused=!paused;render()}}
+  leave.onclick=()=>{if(started&&menuOpen())finish()}
+  mute.onclick=()=>{
+    if(!started||!menuOpen())return
     station(false)
     muted=true
-    if(!started&&ready)depart()
-    else close()
+    close()
     save()
     refresh()
   }
   $('call').onclick=()=>{
-    if(id){station(false);close();return}
+    if(!started||id)return
     lens.archive?.clear()
     muted=false
     save()
@@ -253,7 +258,6 @@ export function guides(lens){
   function connect(done,windowShot=false){
     ready=done
     refresh()
-    if(!lens.story&&(muted||seen.has('opening')))return ready()
     $('arrival').append(box)
     if(lens.story)lens.story.connect(depart,windowShot)
     else play('opening')
@@ -287,11 +291,9 @@ export function guides(lens){
     }
     elapsed+=dt
     write(dt)
-    if(id==='opening'&&!index&&scene)return
-    if((scene?!scene.manual:!surface)&&elapsed>hold)advance()
+    if(!waiting()&&!manual()&&elapsed>=hold)advance()
   }
   function windowQuestions(done){
-    if(muted)return done()
     ready=done
     $('arrival').append(box)
     lens.story.windowQuestions(depart)
@@ -301,7 +303,6 @@ export function guides(lens){
     choose(name,options,done=close){play(name,0,{options,done})},
     get active(){return !!scene},
     get cue(){return id},
-    skipFlight(){if(id==='moon')finish(true)},
     begin(){started=true;lens.sound?.start()},
     get muted(){return muted}
   }

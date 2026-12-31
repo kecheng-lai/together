@@ -160,7 +160,7 @@ export function timelineInput({line,lens,now,blocked,information,entered,ready,e
     if(px)seek(line.read(now())+Math.sign(px)*Math.min(60,Math.abs(px)*.38)*resolution())
   },{passive:false})
   addEventListener('pointerdown',e=>{
-    if(!entered()||blocked()||e.button!==0||!ready()||e.target.closest("#allDates,#historyNav,#returnLight,#openMail,#floatingPosts,#update,#sound,#language,#follow,#radio,#call,#story,#silence,#land,#restore"))return
+    if(!entered()||blocked()||e.button!==0||!ready()||e.target.closest("#allDates,#historyNav,#returnLight,#openMail,#floatingPosts,#update,#sound,#language,#follow,#radio,#call,#story,#silence,#restore"))return
     pendingSnap=false
     if(line.gliding&&!lens.archive.active&&!e.target.closest('#home'))line.stopGlide()
     if(e.target.closest('#ruler')||fingers.size){

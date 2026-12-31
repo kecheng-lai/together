@@ -34,15 +34,21 @@ test('opening and rehearsal use the same camera, actor positions, cues and wait'
   const source=await readFile(new URL('../Moon-stage/first-contact.js',import.meta.url),'utf8')
   assert.deepEqual(FirstContact,JSON.parse(vm.runInNewContext(source+';JSON.stringify(FirstContact)')))
 })
-test('window subtitles can be completed instantly without spilling into the next line',()=>{
-  for(const at of [.21,2.92,7.11,10.05]){
-    const part=windowLine(at)
-    assert.ok(!part.full)
-    const line=windowLine(at,part.index)
-    assert.ok(line.full&&line.copy.startsWith(part.copy))
-    const next=windowLine(line.next,line.index)
-    if(next)assert.ok(!next.full&&next.index===line.index+1)
+test('window captions follow playback time and expose no seek target',()=>{
+  for(const [index,at] of [.21,2.92,7.11,10.05].entries()){
+    const part=windowLine(at),full=windowLine(at,true)
+    assert.equal(part.index,index)
+    assert.ok(full.copy.startsWith(part.copy)&&part.copy.length<full.copy.length)
+    assert.equal(part.next,undefined)
   }
+  assert.equal(windowLine(14),null)
+})
+test('the public launch flow has no bypass controls or timeline seek handlers',async()=>{
+  const source=name=>readFile(new URL('../public/'+name,import.meta.url),'utf8')
+  assert.doesNotMatch(await source('index.html'),/skipCredits|skipLine|id="land"|轻触进入下一幕/)
+  assert.doesNotMatch(await source('main.mjs'),/opening===['"]earth/)
+  assert.doesNotMatch(await source('window/opening.mjs'),/直接进入游戏|currentTime=line|class="skip"/)
+  assert.doesNotMatch(await source('museum/gallery.mjs'),/bar.oninput|type="range"/)
 })
 test('Earth beacons respect date, visibility, closed days and collocated launches',()=>{
   const all=(view,t,allowed=()=>true)=>clusters(view,180,320,300,t,allowed)

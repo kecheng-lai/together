@@ -4,18 +4,18 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="preload" href="inter.woff2" as="font" type="font/woff2" crossorigin>
 <title>同行 · 2027</title>
-<link rel="stylesheet" href="style.css?v=camp1"><link rel="stylesheet" href="arrival.css?v=camp1"><link rel="stylesheet" href="guides.css?v=glide4"><link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css?v=camp1"><link rel="stylesheet" href="arrival.css?v=story5"><link rel="stylesheet" href="guides.css?v=story5"><link rel="icon" href="data:,">
 <link rel="stylesheet" href="location.css?v=here1">
 <link rel="stylesheet" href="mail.css?v=post1">
-<link rel="stylesheet" href="museum/gallery.css?v=helm1">
-<script type="module" src="main.mjs?v=contact4"></script>
+<link rel="stylesheet" href="museum/gallery.css?v=story5">
+<script type="module" src="main.mjs?v=story5"></script>
 </head>
 <body data-mode="node">
 <button id="sound" type="button" aria-label="静音" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9H7L12 5V19L7 15H3Z"/><path class="on" d="M16 9Q19 12 16 15M19 6Q25 12 19 18"/><path class="off" d="M16 10L21 15M16 15L21 10"/></svg></button>
 <button id="language" type="button">EN</button>
 <section id="arrival" aria-label="出发前" data-phase="credit">
   <canvas id="sky" aria-hidden="true"></canvas>
-  <button id="credits" type="button" aria-label="同行。轻触进入下一幕">
+  <div id="credits" aria-live="polite">
     <span class="filmTitle">同行</span>
     <span class="invitation" hidden>让我们和全世界的人一起跨年吧。</span>
     <span class="cast" hidden>
@@ -24,8 +24,7 @@
       <small class="companion">以及她们的人类伙伴</small>
     </span>
     <span class="present" hidden>倾情巨献</span>
-  </button>
-  <button id="skipCredits" type="button">跳过片头</button>
+  </div>
   <form id="who" class="centerpiece" autocomplete="off" hidden>
     <p>在这颗星球上，生活着八十多亿人。</p>
     <h2>而此刻，屏幕前的你是谁？</h2>
@@ -68,16 +67,15 @@
   <div id="lunarInfo" hidden></div>
 </section>
 <button id="call" aria-label="呼叫领航员" title="呼叫领航员"><i class="signal"></i></button>
-<button id="land" hidden>跳过航行</button>
 <button id="silence" hidden>隐藏界面</button>
 <button id="restore" hidden aria-label="显示界面"></button>
 <button id="story" hidden><small></small><span></span></button>
 <section id="radio" hidden>
   <div id="stationView" hidden><canvas width="720" height="1280" aria-hidden="true"></canvas><small>月 球 观 测 站　　/　　LIVE</small></div>
-  <button id="speech"><canvas id="pair" aria-hidden="true" width="478" height="338"></canvas><small></small><span></span></button>
+  <div id="speech" aria-live="polite"><canvas id="pair" aria-hidden="true" width="478" height="338"></canvas><small></small><span></span></div>
   <button id="respond" hidden></button>
   <div id="answers" hidden></div>
-  <div id="radioTools"><button id="pauseLine"></button><button id="skipLine">跳过</button><button id="muteLine">关闭引导</button></div>
+  <div id="radioTools"><button id="pauseLine"></button><button id="nextLine" hidden></button><button id="leaveMenu" hidden></button><button id="muteLine" hidden>关闭引导</button></div>
 </section>
 <button id="follow" hidden>自由探索</button>
 <section id="itinerary">

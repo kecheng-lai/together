@@ -1,21 +1,21 @@
 import {soundtrack} from './sound.mjs?v=contact3'
-import {chronicle} from './museum/route.mjs?v=helm1'
-import {observatory} from './observatory.mjs?v=contact4'
+import {chronicle} from './museum/route.mjs?v=story5'
+import {observatory} from './observatory.mjs?v=story5'
 import {ticks} from './museum/events.mjs'
 import {firstDay,date,stamp,day} from './logbook.mjs?v=radio27'
 import {mailbox} from './mailbox.mjs'
 import {locationLights} from './location.mjs?v=radio27'
-import {guides} from './guides.mjs?v=contact4'
+import {guides} from './guides.mjs?v=story5'
 import {language,tr,english} from './language.mjs?v=camp1'
 import {tour} from './tour.mjs?v=radio27'
 import {lanterns} from './lanterns.mjs?v=radio27'
-import {arrival} from './arrival.mjs?v=camp1'
+import {arrival} from './arrival.mjs?v=story5'
 import {Orbit} from './orbit.mjs'
 import {Timeline} from './time.mjs?v=helm1'
-import {timelineInput} from './timeline-input.mjs?v=helm1'
+import {timelineInput} from './timeline-input.mjs?v=story5'
 import {dial} from './dial.mjs?v=tide1'
 import {position} from './passage.mjs?v=helm1'
-import {scene} from './scene.mjs?v=helm1'
+import {scene} from './scene.mjs?v=story5'
 import {cameraControls} from './camera.mjs?v=helm1'
 
 const $=id=>document.getElementById(id)
@@ -150,10 +150,10 @@ async function init(){
 const sceneReady=init()
 const opening=new URLSearchParams(location.search).get('opening')
 const standardArrival=()=>arrival(letters?identify:async()=>{},depart,lens.guides.connect)
-if(opening==='window'||opening==='earth'){
-  $('credits').hidden=$('skipCredits').hidden=true
-  import('./window/opening.mjs?v=contact3').then(({windowOpening,aimAtEarth})=>{
-    windowOpening({direct:opening==='earth',connect:done=>lens.guides.connect(done,true),sound:lens.sound,async enter(){
+if(opening==='window'){
+  $('credits').hidden=true
+  import('./window/opening.mjs?v=story5').then(({windowOpening,aimAtEarth})=>{
+    windowOpening({connect:done=>lens.guides.connect(done,true),sound:lens.sound,async enter(){
       await sceneReady
       if(!draw)throw Error('Orbit unavailable')
       if(letters)await identify('')
@@ -175,7 +175,7 @@ if(opening==='window'||opening==='earth'){
       await waitFor(()=>lens.limit===0||(lens.z===1&&!$('locate').hidden))
     }})
   }).catch(()=>{
-    $('credits').hidden=$('skipCredits').hidden=false
+    $('credits').hidden=false
     standardArrival()
   })
 }else standardArrival()

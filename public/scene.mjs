@@ -1,5 +1,5 @@
 import {cityLabels} from './city-labels.mjs?v=helm1'
-import {lunarControls} from './lunar-camera.mjs?v=contact3'
+import {lunarControls} from './lunar-camera.mjs?v=story5'
 import {life} from './life.mjs?v=post1'
 import {districtFrame} from './district.mjs'
 import {passage} from './passage.mjs?v=helm1'

@@ -15,9 +15,9 @@ export function gallery(box,item,leave,complete,anchor,setDay){
     <header><button class="exit">←　${tr('返回地标','Back to beacon')}</button>
       <h2 id="exhibitTitle"></h2><p></p><small></small></header>
     <button class="resetView">⟳　${tr('复位','Reset view')}</button>
-    <button class="narrator"><canvas width="478" height="338"></canvas><span><b></b><em></em></span></button>
+    <div class="narrator"><canvas width="478" height="338"></canvas><span><b></b><em></em></span></div>
     <section class="transport">
-      <button class="play"></button><input type="range" min="0" max="1000" step="1">
+      <button class="play"></button><progress max="1000" value="0"></progress>
       <button class="browse">${tr('查看档案','Archive')}　↗</button>
     </section>
     <div class="cue"></div><div class="action" hidden role="group"></div>
@@ -29,7 +29,7 @@ export function gallery(box,item,leave,complete,anchor,setDay){
   text('h2',tr(...item.title))
   text('header p',atSite(item)+'　·　'+tr(...item.place))
   text('header small',tr('现场示意　/　拖动环绕，双指或滚轮缩放','Reconstruction　/　Drag to orbit, pinch or scroll to zoom'))
-  const canvas=el('.display'),panel=el('aside'),bar=el('input'),play=el('.play')
+  const canvas=el('.display'),panel=el('aside'),bar=el('progress'),play=el('.play')
   canvas.setAttribute('aria-label',tr('现场，方向键旋转，加减键缩放','3D scene. Arrow keys rotate, plus and minus zoom.'))
   bar.setAttribute('aria-label',tr('历史重现进度','Reenactment progress'))
   let page=0,frame,model,stopped=false,progress=0,playing=true,last=0
@@ -38,11 +38,11 @@ export function gallery(box,item,leave,complete,anchor,setDay){
   function wait(){
     waiting=true
     run(false)
-    play.disabled=bar.disabled=true
+    play.disabled=true
     intervention(action,item,model,step,()=>{
       step++
       waiting=false
-      play.disabled=bar.disabled=false
+      play.disabled=false
       if(step===gates.length){complete();talk(1);auto=true}
       run(true)
     })
@@ -57,7 +57,6 @@ export function gallery(box,item,leave,complete,anchor,setDay){
     score=phrasing(msg,english)
   }
   talk(0)
-  el('.narrator').onclick=()=>talk(1-speaker)
   function run(state){
     playing=state
     play.textContent=playing?'Ⅱ':progress>=1?'↺':'▶'
@@ -113,12 +112,6 @@ export function gallery(box,item,leave,complete,anchor,setDay){
     leave()
   }
   bar.value=progress*1000
-  bar.oninput=()=>{
-    progress=Math.min(bar.valueAsNumber/1000,gates[step]??1)
-    bar.value=progress*1000
-    run(false)
-    if(model&&progress===gates[step])wait()
-  }
   run(playing)
   play.onclick=()=>{
     if(progress>=1){progress=0;step=0;model?.change(0);talk(0)}
@@ -164,7 +157,7 @@ export function gallery(box,item,leave,complete,anchor,setDay){
       flight.enter()
       console.warn('Museum exhibit',err)
       text('.status',tr('现场暂不可用，仍可阅读档案。','3D unavailable. The archive is still open.'))
-      play.disabled=bar.disabled=el('.resetView').disabled=true
+      play.disabled=el('.resetView').disabled=true
       read()
     })
 }

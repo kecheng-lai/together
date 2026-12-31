@@ -55,7 +55,7 @@
 .narrator em{color:white}
 .transport{bottom:max(2.8%,env(safe-area-inset-bottom));left:26%;right:4%;display:flex;gap:18px;align-items:center}
 #museum .play{font:18px Inter;width:40px}
-.transport input{accent-color:#efc28b;flex:1;min-width:30px;height:34px;cursor:ew-resize;margin-right:13vw}
+.transport progress{accent-color:#efc28b;flex:1;min-width:30px;height:4px;margin-right:13vw}
 .cue,.status{left:50%;transform:translateX(-50%);text-align:center;bottom:9%;text-shadow:0 0 6px black;pointer-events:none}
 .status{top:45%;bottom:auto}
 #museum aside{position:absolute;right:0;top:0;height:100%;width:min(440px,42vw);overflow:auto;padding:4vh clamp(22px,3vw,52px);background:#08121df5;border-left:1px solid #a3c5e72a;box-shadow:-30px 0 90px #0007;touch-action:pan-y;overscroll-behavior:contain;user-select:text}
@@ -74,7 +74,7 @@
  #museum .narrator{width:85%;bottom:11%;left:5%}
  .narrator canvas{max-width:118px;width:30%}
  .transport{left:3%;gap:8px}
- .transport input{margin-right:8px}
+ .transport progress{margin-right:8px}
  #museum aside{width:100%;top:auto;bottom:0;height:78%;border-top:1px solid #a3c5e72a}
  #museum .cue{bottom:24%;width:90%}
  #museum button,#chronicle{font-size:13px}

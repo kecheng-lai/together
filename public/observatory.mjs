@@ -24,7 +24,7 @@ export function observatory(lens,line,tour,toast,stopDrag){
     for(const d of JSON.parse(sessionStorage.getItem(sessionKey)||'[]'))
       if(typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d))closed.add(d)
   }catch{}
-  let depart,arriving=false,skipped=false,dialogOpen=false,returning,writing=false,idle=0,invited=false,previous,firstMove
+  let depart,arriving=false,dialogOpen=false,returning,writing=false,idle=0,invited=false,previous,firstMove
   let lamp,waiting,personal=false,savedWish=false,proposed,seenNotice=false
   let lastPage=''
   let lastClosed='',nearby,launch=false
@@ -152,7 +152,7 @@ export function observatory(lens,line,tour,toast,stopDrag){
   function replay(){
     lens.archive?.clear()
     radio.station(true)
-    speak('opening',skip=>skip?quit():ask())
+    speak('opening',ask)
   }
   function menu(){
     choose('station',[
@@ -178,7 +178,7 @@ export function observatory(lens,line,tour,toast,stopDrag){
   }
   function earth(){
     focus()
-    speak('depart',skip=>skip?radio.close():choose('location',[
+    speak('depart',()=>choose('location',[
       ['city','告诉你一座城市','Choose a city',selectCity],
       ['secret','暂时保密','Keep it a secret',()=>speak('secret',offer)]
     ]))
@@ -195,9 +195,9 @@ export function observatory(lens,line,tour,toast,stopDrag){
     for(const p of cities)select.add(new Option(name(p),p.city))
     body.append(select)
   }
-  function offer(skip){
-    if(skip||lamp)return
-    speak('light',skipped=>{if(!skipped)choose('lightOptions',[
+  function offer(){
+    if(lamp)return
+    speak('light',()=>choose('lightOptions',[
       ['light','点亮一盏灯','Light a lamp',()=>{
         $('light').click()
         if(nearby&&!$('lampModes').hidden){
@@ -208,17 +208,17 @@ export function observatory(lens,line,tour,toast,stopDrag){
         }
       }],
       ['plan','先去航行','Sail first',plan]
-    ])})
+    ]))
   }
   function plan(){
-    speak('plan',skip=>{if(!skip)choose('sailing',[
+    speak('plan',()=>choose('sailing',[
       ['free','自由航行','Explore freely',()=>tour?.exit()],
       ['follow','随新年航行','Follow New Year',()=>speak('sail',()=>{
         tour?.join()
         if(lens.now<START-180000)toast(tr('北京时间 17:57 启航，先自由看看吧。','Departure at 17:57 Beijing time. Explore until then.'))
         if(lens.now>=lastMidnight)toast(tr('地球已经进入 2027 年啦。','All of Earth has reached 2027.'))
       })]
-    ])})
+    ]))
   }
   function remember(){
     choose('memory',[...memories.map(([zh,en],i)=>['page'+i,zh,en,()=>pickDay(i)]),
@@ -325,7 +325,7 @@ export function observatory(lens,line,tour,toast,stopDrag){
     if(lens.archive?.active||paper.open||radio.active||lens.touring||document.querySelector('dialog[open]')){idle=ms;return}
     if(!invited&&!radio.muted&&firstMove&&ms-idle>850&&n-t>60000){
       invited=true
-      radio.say('again',[...(n-t>90*day?lines.fast:[]),...lines.again],skip=>{if(!skip)remember()})
+      radio.say('again',[...(n-t>90*day?lines.fast:[]),...lines.again],remember)
     }
     if(ms-idle>45000)rewind(t,false)
   }
@@ -354,7 +354,7 @@ export function observatory(lens,line,tour,toast,stopDrag){
       radio.say('late',[W('这里已经过零点了。','It’s already past midnight here.'),together])
     }else{
       const others=lens.places?.some(q=>q.city!==p.city)||lens.regions?.length>0
-      radio.say('lamp',[...lines.lamp,...(others?[C('原来今晚，有这么多人和我一起。','So many of us are here together tonight.')]:[W('这下，我们也有人陪着跨年了。','Now we have someone to spend New Year with.')])],skip=>{if(!skip)plan()})
+      radio.say('lamp',[...lines.lamp,...(others?[C('原来今晚，有这么多人和我一起。','So many of us are here together tonight.')]:[W('这下，我们也有人陪着跨年了。','Now we have someone to spend New Year with.')])],plan)
     }
   }
   function confirmLamp(p){
@@ -390,8 +390,8 @@ export function observatory(lens,line,tour,toast,stopDrag){
     const left=lamp.at-lens.now
     const intro=left>240000?[W('距离这里进入新年，还有五分钟。','Five minutes to go here.'),C('啊……这么快啊。','Oh… already?')]:
       [W('就是这一盏。我们回来啦。','That’s the one. We’re back.')]
-    radio.say('ready',[...intro,...(left>35000?lines.ready:[])],skip=>{
-      if(!skip&&lamp.at-lens.now>10000)choose('answer',[
+    radio.say('ready',[...intro,...(left>35000?lines.ready:[])],()=>{
+      if(lamp.at-lens.now>10000)choose('answer',[
         ['done','嗯，已经没有遗憾了','I’m ready',()=>speak('done')],
         ['again','还有一件事','One more thing',()=>radio.say('more',[W('还有时间。','There’s still time.'),C('去吧。我们在这里等你。','Go on. We’ll wait here.')],remember)],
         ['carry','我想带着它们一起走','I’ll take them with me',()=>speak('carry')]
@@ -403,7 +403,7 @@ export function observatory(lens,line,tour,toast,stopDrag){
     dialogOpen=!!document.querySelector('dialog[open]')
     if(!launch){
       launch=true
-      if(arriving&&!skipped&&!radio.muted&&!lens.localLight&&!$('lightHere').checked)earth()
+      if(arriving&&!radio.muted&&!lens.localLight&&!$('lightHere').checked)earth()
       arriving=false
     }
     if(lens.storyBeam&&ms-lens.storyBeam.start>9000&&!personal)lens.storyBeam=null
@@ -471,7 +471,7 @@ export function observatory(lens,line,tour,toast,stopDrag){
       radio.station(true)
       arriving=true
       depart=()=>{if(windowShot)arriving=false;done()}
-      speak('opening',skip=>{skipped=skip;if(skip)depart();else ask()})
+      speak('opening',ask)
     },
     moved(){firstMove=true},
     clearLocal(){

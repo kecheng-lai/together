@@ -46,10 +46,10 @@ test('成都立体建筑和车流数据可解析，三角形索引和分类有�
   assert.equal(roads.length,1261)
   assert.ok(roads.every(r=>r.length>0&&r.rank>=4&&r.pts.at(-1).s===r.length))
 })
-test('片头四幕按可见帧推进，轻触只翻一幕，独立跳过，后台和长帧不跳页',t=>{
+test('片头四幕按可见帧推进，触碰不会翻页，后台和长帧不跳页',t=>{
   const cards=Array.from({length:4},(_,i)=>({style:{},textContent:String(i)}))
   const els={arrival:{dataset:{}},credits:{children:cards,setAttribute(){},querySelector:()=>({})},
-    skipCredits:{},who:{},anonymous:{}}
+    who:{},anonymous:{}}
   let frame,ms=0,pause
   globalThis.document={getElementById:id=>els[id],addEventListener:(_,fn)=>pause=fn,removeEventListener(){}}
   globalThis.requestAnimationFrame=fn=>frame=fn
@@ -58,22 +58,19 @@ test('片头四幕按可见帧推进，轻触只翻一幕，独立跳过，后�
   function advance(n){for(let j=0;j<n&&frame;j++)frame(ms+=100)}
   for(const reduced of [false,true]){
     globalThis.matchMedia=()=>({matches:reduced})
-    for(const mode of ['auto','tap','skip']){
-      els.arrival.dataset.phase='credit';els.credits.hidden=els.skipCredits.hidden=false;els.who.hidden=true
-      arrival(()=>{},()=>{})
-      for(let i=0;i<cards.length;i++){
-        advance(8)
-        assert.equal(cards[i].style.opacity,1)
-        document.hidden=true;pause();advance(80)
-        document.hidden=false;pause();frame(ms+=10000);frame(ms+=8000)
-        assert.deepEqual(cards.map(c=>!c.hidden),cards.map((_,j)=>i===j))
-        if(mode==='skip'&&i===2){els.skipCredits.onclick();break}
-        if(mode==='tap')els.credits.onclick()
-        else for(let j=0;j<40&&frame&&!cards[i].hidden;j++)advance(1)
-      }
-      assert.ok(els.credits.hidden&&els.skipCredits.hidden&&!els.who.hidden)
-      assert.equal(els.arrival.dataset.phase,'ask')
-      assert.equal(frame,null)
+    els.arrival.dataset.phase='credit';els.credits.hidden=false;els.who.hidden=true
+    arrival(()=>{},()=>{})
+    for(let i=0;i<cards.length;i++){
+      advance(8)
+      assert.equal(cards[i].style.opacity,1)
+      document.hidden=true;pause();advance(80)
+      document.hidden=false;pause();frame(ms+=10000);frame(ms+=8000)
+      assert.deepEqual(cards.map(c=>!c.hidden),cards.map((_,j)=>i===j))
+      assert.equal(els.credits.onclick,undefined)
+      for(let j=0;j<40&&frame&&!cards[i].hidden;j++)advance(1)
     }
+    assert.ok(els.credits.hidden&&!els.who.hidden)
+    assert.equal(els.arrival.dataset.phase,'ask')
+    assert.equal(frame,null)
   }
 })
