@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {Orbit} from '../public/orbit.mjs'
-import {axes,city,observer,sidereal,systemCamera,sunPosition,projectPoint,projectVector,equatorial,wrap} from '../public/camera.mjs'
+import {axes,city,globeLight,observer,sidereal,systemCamera,sunPosition,projectPoint,projectVector,equatorial,wrap} from '../public/camera.mjs'
 import {moonAt,lunarOrbit,lunarProjection} from '../public/moon.mjs'
 import {Matrix3,Vector3} from '../public/three.module.min.js'
 
@@ -101,4 +101,29 @@ test('2000 至 2030 年抽样地月距离、同步自转、天平动和前后遮
     if(point.front)front++;else back++
   }
   assert.ok(east>.1&&west<-.1&&front&&back)
+})
+
+test('远景亮面全年朝轨道外侧，时间切换和相机补偿不改变方向，中景恢复物理日照',()=>{
+  for(let i=0;i<366;i++){
+    const t=Date.UTC(2026,0,1,0)+i*86400000
+    const p=orbit.at(t),ray=projectVector(equatorial(p),axes(base))
+    const physical=projectPoint(sunPosition(t,p),viewAt(t,0))
+    for(const v of [physical,{x:-1,y:0,z:0},{x:0,y:1,z:0}]){
+      for(const z of [0,.4,.62]){
+        const light=globeLight(v,ray,z)
+        close(length(light),1)
+        const dot=light.x*ray.x+light.y*ray.y
+        close(dot/(Math.hypot(light.x,light.y)*Math.hypot(ray.x,ray.y)),1)
+        close(light.z,physical.z)
+      }
+      for(const z of [.94,1,2])assert.equal(globeLight(v,ray,z),v)
+    }
+    let previous=globeLight(physical,ray,.62)
+    for(let n=1;n<=64;n++){
+      const light=globeLight(physical,ray,.62+n*.005)
+      close(length(light),1)
+      assert.ok(Math.hypot(light.x-previous.x,light.y-previous.y,light.z-previous.z)<.08)
+      previous=light
+    }
+  }
 })

@@ -1,6 +1,6 @@
 // Low-resolution orthographic fallback for WebViews without WebGL 2.
 // Sample the same textures, camera basis and simulation clock as the GPU.
-import {city,ease,projectPoint,sunPosition} from './camera.mjs'
+import {globeLight,city,ease,projectPoint,sunPosition} from './camera.mjs?v=helm1'
 import {worldAt} from './world.mjs'
 
 async function pixels(src,limit=1536){
@@ -37,10 +37,10 @@ export async function canvasEarth(canvas){
     {name:'plain',km:136,start:1.54,end:1.91,limit:1.54}
   ]
   let refresh=0,settle=0,previousZ
-  function draw(t,p,{view,lens,width,height,diameter,ms,wave}){
-    const z=lens.z,L=projectPoint(wave?.a.sun??sunPosition(t,p),view)
+  function draw(t,p,{view,lens,width,height,diameter,ms,orbitRay,wave}){
+    const z=lens.z,L=globeLight(projectPoint(wave?.a.sun??sunPosition(t,p),view),orbitRay,z)
     const wind=(wave?.a.world??worldAt(t)).cloud*.00014
-    const next=wave&&projectPoint(wave.b.sun,view),origin=wave?.origin
+    const next=wave&&globeLight(projectPoint(wave.b.sun,view),orbitRay,z),origin=wave?.origin
     const nextWind=wave&&wave.b.world.cloud*.00014
     const [a,b,d,e,f,g,h,i,j]=view.frame
     lens.available=2

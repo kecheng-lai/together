@@ -3,7 +3,7 @@
 // Day/night blending and view-angle haze follow the Three.js Earth example.
 import {worldAt,lightning} from './world.mjs'
 import * as T from './three.module.min.js'
-import {city,ease,sunPosition,projectPoint} from './camera.mjs'
+import {globeLight,city,ease,sunPosition,projectPoint} from './camera.mjs?v=helm1'
 const fragment=`
 varying vec2 v;
 uniform sampler2D land,lights,cloud;
@@ -324,7 +324,7 @@ export async function globe(canvas,lost){
   const resolve=new T.ShaderMaterial({vertexShader,uniforms:{image:{value:target.texture}},
     fragmentShader:'varying vec2 v; uniform sampler2D image; void main(){gl_FragColor=texture2D(image,v);}'})
   let oldW,oldH,loadingCity,blocks
-  function draw(t,p,{lens,view,width,height,diameter,ms,wave}){
+  function draw(t,p,{lens,view,width,height,diameter,ms,orbitRay,wave}){
     const {z}=lens
     detail(z,ms,lens)
     if(z>1.01&&!loadingCity){
@@ -357,11 +357,11 @@ export async function globe(canvas,lost){
     const approach=ease((z-.12)/.85)
     const sunGeo=wave?.a.sun??sunPosition(t,p)
     if(wave){
-      u.nextLight.value.copy(projectPoint(wave.b.sun,view))
+      u.nextLight.value.copy(globeLight(projectPoint(wave.b.sun,view),orbitRay,z))
       u.origin.value.copy(wave.origin)
       u.passage.value.set(wave.b.world.cloud,wave.b.world.hour,wave.radius,wave.glow)
     }else u.passage.value.set(0,0,-1,0)
-    L.copy(projectPoint(sunGeo,view))
+    L.copy(globeLight(projectPoint(sunGeo,view),orbitRay,z))
     u.approach.value=approach
     u.descent.value=ease((z-1.01)/.48)
     u.streetExposure.value=lens.district?ease((94000-lens.district.span)/76000):0

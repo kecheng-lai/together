@@ -26,7 +26,7 @@ export function chronicle(lens,line,span){
  const button=$('chronicle'),mark=$('landmark'),modal=$('museum'),seen=new Set()
  try{for(const date of JSON.parse(localStorage.getItem(key)||'[]'))seen.add(date)}catch{}
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
- let dismissed=-1,lastWheel=-Infinity
+ let dismissed=-1,lastWheel=-Infinity,lastStep=-Infinity,direction=0,wheelSum=0,preview=false
  let current,near=-1,waiting=false,start=0,oldText='',at=0
  const name=x=>tr(...x.title)
  function clear(){
@@ -38,9 +38,10 @@ export function chronicle(lens,line,span){
    if(lens.focus?.archive)lens.unfocus?.()
    mark.hidden=true
    current=null
+   preview=false
    $('flight').classList.remove('visiting')
  }
- function visit(i){
+ function visit(i,browse=false){
    const fromSpan=line.displaySpan(span())
    clear()
    dismissed=-1
@@ -50,14 +51,22 @@ export function chronicle(lens,line,span){
    const groundLon=wrap(lens.lon-sidereal(line.read(lens.now)))
    line.glideTo(at,lens.now,start,reduced,fromSpan)
    $('flight').classList.add('visiting')
-   lens.scope?.stop()
-   lens.go(space.has(current.id)?0:1)
-   waiting=current.lunar&&!space.has(current.id)
-   if(!space.has(current.id)&&!waiting)lens.focus={p:current,tracking:true,archive:true,lon:lens.lon,lat:lens.lat,start,groundLon,clock:line.gliding?line:null}
+   // Scrolling the title is for browsing at the current camera distance.
+   // A click or a separate approach gesture can then change layers.
+   const ground=!space.has(current.id)&&!current.lunar
+   preview=browse&&(!ground||lens.z<.94||lens.z>1||lens.lunar)
+   if(browse)lens.freeze()
+   else{
+     lens.scope?.stop()
+     lens.go(space.has(current.id)?0:1)
+   }
+   waiting=!preview&&current.lunar&&!space.has(current.id)
+   if(ground&&!preview)lens.focus={p:current,tracking:true,archive:true,browse,lon:lens.lon,lat:lens.lat,start,groundLon,clock:line.gliding?line:null}
    lens.revision++
  }
  function open(){
    if(!current||modal.open||line.gliding)return
+   if(preview)return visit(exhibits.indexOf(current))
    const item=current
    const anchor=(mark.hidden?button:mark).getBoundingClientRect()
    gallery(modal,item,()=>{lens.revision++;if(!mark.hidden)mark.focus({preventScroll:true})},()=>{
@@ -88,19 +97,25 @@ export function chronicle(lens,line,span){
    lens.story.readTick(near)
    return true
  }
- function adjacent(direction){
+ function adjacent(direction,browse=false){
    if(!Number.isFinite(lens.now))return
    const i=adjacentEvent(current?at:line.read(lens.now),direction,lens.now,lens.story.canVisit)
-   if(i>=0)lens.story.readTick(i)
+   if(i>=0)lens.story.readTick(i,browse)
  }
- function scroll(dx,dy){
-   const ms=performance.now()
-   const gap=ms-lastWheel
+ function scroll(dx,dy,mode=0,ms=performance.now()){
+   const delta=(Math.abs(dx)>Math.abs(dy)?dx:dy)*([1,16,480][mode]??1)
+   if(!delta)return
+   const fresh=ms-lastWheel>185||Math.sign(delta)!==direction
+   if(fresh)wheelSum=0
+   direction=Math.sign(delta)
    lastWheel=ms
-   if(gap<180)return
-   if(Math.abs(dx)>Math.abs(dy))adjacent(Math.sign(dx))
-   else if(dy<0&&current)open()
-   else if(dy)adjacent(Math.sign(dy))
+   wheelSum+=Math.abs(delta)
+   // Keep trackpad momentum out of the gallery. Discrete wheel notches
+   // can repeat without waiting for the three-second journey to finish.
+   if(wheelSum<12||(!fresh&&(ms-lastStep<105||wheelSum<60)))return
+   wheelSum=0
+   lastStep=ms
+   adjacent(direction,true)
  }
  const nav=$('historyNav')
  $('earlier').onclick=()=>adjacent(-1)
@@ -127,7 +142,7 @@ export function chronicle(lens,line,span){
    ignoreClick=false
  },true)
  function place(pt,x,y,size){
-   if(!current||modal.open||line.gliding)return
+   if(!current||modal.open||line.gliding||preview)return
    const left=x+pt.x*size/2,top=y-pt.y*size/2
    mark.hidden=pt.z<.06||left<24||left>innerWidth-24||top<35||top>innerHeight-80
    if(mark.hidden)return
@@ -153,9 +168,9 @@ export function chronicle(lens,line,span){
  }
  function tick(t){
    if(current&&!modal.open){
-     const lostSurface=!space.has(current.id)&&(current.lunar?!waiting&&!lens.lunar:!lens.focus?.archive&&lens.limit>0)
+     const lostSurface=!preview&&!space.has(current.id)&&(current.lunar?!waiting&&!lens.lunar:!lens.focus?.archive&&lens.limit>0)
      if(line.live||(!line.gliding&&t!==at)||lens.touring||lens.guides.active||lostSurface)clear()
-     else if(line.gliding)mark.hidden=true
+     else if(line.gliding||preview)mark.hidden=true
      else if(space.has(current.id)){
        const nearMoon=current.id==='rise'
        const rect=$(nearMoon?'moon':'planet').getBoundingClientRect()
@@ -171,7 +186,7 @@ export function chronicle(lens,line,span){
        waiting=!lens.lunar
      }
    }
-   near=line.live||line.gliding?-1:nearestEvent(t,Math.max(86400000*.2,span()*.06),lens.now)
+   near=line.live||line.gliding||lens.passage?.holding?-1:nearestEvent(t,Math.max(86400000*.2,span()*.06),lens.now)
    if(near!==dismissed)dismissed=-1
    if(near===dismissed||near>=0&&!lens.story.canVisit(near))near=-1
    const when=current?at:t
@@ -195,7 +210,8 @@ export function chronicle(lens,line,span){
  return {visit,earth,moon,tick,seen,approach,clear,scroll,
    get index(){return current?exhibits.indexOf(current):near},
    get selected(){return !!current||near>=0},nearest:(t,r)=>nearestEvent(t,r,lens.now),
-   get destination(){return current&&!current.lunar&&!space.has(current.id)?current:null},
-   get orbital(){return !!current&&space.has(current.id)},
+   get preview(){return preview},
+   get destination(){return !preview&&current&&!current.lunar&&!space.has(current.id)?current:null},
+   get orbital(){return !preview&&!!current&&space.has(current.id)},
    get active(){return !!current},get open(){return modal.open}}
 }

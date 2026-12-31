@@ -55,11 +55,30 @@ export class Timeline {
     return this;
   }
 
+  glideHome(nowMs, monoMs, reduced = false, fromSpan = 0, anchor = null) {
+    this.glideTo(nowMs, nowMs, monoMs, reduced, fromSpan);
+    if (!this._glide) return this.home();
+    this._glide.home = true;
+    this._glide.anchor = anchor;
+    return this;
+  }
+
+  // A held ruler stops on the selected instant. Only the sky and scale
+  // catch up on release, never the date under the needle.
+  settleView(visualFrom, nowMs, monoMs, fromSpan, reduced) {
+    const to = this.read(nowMs);
+    const live = to >= nowMs;
+    if (reduced) return live ? this.home() : this;
+    this._glide = {from: to, to, visualFrom, home: live, duration: 1150,
+      fromSpan, last: monoMs, elapsed: 0, progress: 0};
+    return this;
+  }
+
   get gliding() { return !!this._glide; }
   get progress() { return this._glide?.progress ?? 1; }
   get passage() {
     const g = this._glide;
-    return g && {key: g, from: g.from, to: g.to, u: g.elapsed / g.duration};
+    return g && {key: g, from: g.visualFrom ?? g.from, to: g.to, anchor: g.anchor, u: g.elapsed / g.duration};
   }
   stopGlide() { this._glide = null; }
 
@@ -67,6 +86,7 @@ export class Timeline {
   displaySpan(span) {
     const g = this._glide;
     if (!g) return span;
+    if (g.visualFrom != null) return span * (g.fromSpan / span) ** (1 - g.progress);
     const wide = Math.max(span, Math.abs(g.to - g.from) * .42);
     const u = g.elapsed / g.duration;
     const base = span + Math.max(0, g.fromSpan - span) * (1 - g.progress);
@@ -151,8 +171,12 @@ export class Timeline {
       const u = Math.min(1, g.elapsed / g.duration);
       // Quintic easing has zero speed and acceleration at both ends.
       g.progress = u ** 3 * (10 + u * (6 * u - 15));
+      if (g.home) g.to = this._top(nowMs);
       this._time = Math.round(g.from + (g.to - g.from) * g.progress);
-      if (u === 1) this.seek(g.to, nowMs);
+      if (u === 1) {
+        if (g.home) this.home();
+        else this.seek(g.to, nowMs);
+      }
       return this;
     }
     if (this.overshoot > 0) {

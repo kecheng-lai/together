@@ -1,6 +1,6 @@
 import {soundtrack} from './sound.mjs?v=contact3'
-import {chronicle} from './museum/route.mjs?v=tide1'
-import {observatory} from './observatory.mjs?v=tide1'
+import {chronicle} from './museum/route.mjs?v=helm1'
+import {observatory} from './observatory.mjs?v=helm1'
 import {ticks} from './museum/events.mjs'
 import {firstDay,date,stamp,day} from './logbook.mjs?v=radio27'
 import {mailbox} from './mailbox.mjs'
@@ -11,12 +11,12 @@ import {tour} from './tour.mjs?v=radio27'
 import {lanterns} from './lanterns.mjs?v=radio27'
 import {arrival} from './arrival.mjs?v=camp1'
 import {Orbit} from './orbit.mjs'
-import {Timeline} from './time.mjs?v=tide1'
-import {timelineInput} from './timeline-input.mjs?v=tide1'
+import {Timeline} from './time.mjs?v=helm1'
+import {timelineInput} from './timeline-input.mjs?v=helm1'
 import {dial} from './dial.mjs?v=tide1'
-import {position} from './passage.mjs?v=tide1'
-import {scene} from './scene.mjs?v=tide1'
-import {cameraControls} from './camera.mjs?v=tide1'
+import {position} from './passage.mjs?v=helm1'
+import {scene} from './scene.mjs?v=helm1'
+import {cameraControls} from './camera.mjs?v=helm1'
 
 const $=id=>document.getElementById(id)
 const pad=n=>String(n).padStart(2,'0')
@@ -190,13 +190,13 @@ dialog.onclose=()=>{seq++;document.body.style.touchAction='none'}
 function information(){
   if(english){
     show('Together'+(preview?' · Preview':''),(preview?'This preview uses device time. Lights are local only. Letters are disabled.\n\n':'')+
-      'Drag right to look back. Blue dots open history. Gold dots mark cities. Swipe Chronicle to switch events, then zoom in to enter. Double-tap the ruler to switch between days and years. Select a date to jump. The countdown follows Beijing time.\n\nTap Earth or zoom in, drag to rotate, then choose Visit Chengdu. Press Esc to go back. Tap the Moon or its phase to approach. Drag to orbit or choose Earthrise. During the voyage choose Explore or Rejoin.\n\nImagined scenes are fictional. Visitor posts are reviewed and show the local submission time.\n\nOrbits and distance use JPL DE440s. Bodies and distances are scaled for the screen. Clouds, city lights, traffic and solar activity are simulations. Earth imagery by NASA, solar texture by SDO, cloud maps by Solar System Scope. Chengdu uses Copernicus, NASA VIIRS and OpenStreetMap. See credits for details.\n\n',!!met)
+      'Drag right to look back. Blue dots open history. Gold dots mark cities. Scroll near Chronicle to switch events. Zoom towards the nearest visible dot on the globe. Hold either end of the ruler to accelerate. Double-tap the ruler to switch between days and years. Select a date to jump. The countdown follows Beijing time.\n\nTap Earth or zoom in, drag to rotate, then choose Visit Chengdu. Press Esc to go back. Tap the Moon or its phase to approach. Drag to orbit or choose Earthrise. During the voyage choose Explore or Rejoin.\n\nImagined scenes are fictional. Visitor posts are reviewed and show the local submission time.\n\nOrbits and distance use JPL DE440s. Bodies and distances are scaled for the screen. Clouds, city lights, traffic and solar activity are simulations. Earth imagery by NASA, solar texture by SDO, cloud maps by Solar System Scope. Chengdu uses Copernicus, NASA VIIRS and OpenStreetMap. See credits for details.\n\n',!!met)
     const link=document.createElement('a')
     link.href='credits.txt';link.target='_blank';link.rel='noopener';link.textContent='Sources and licences'
     dialog.querySelector('article').append(link)
     return
   }
-  show(preview?'同行 · 预览':'同行',(preview?'本页使用设备时间，仅可在本机点灯，不提供私人信件。\n\n':'')+'我们已经很久没有见面了。\n不过，这一路我们倒是一公里也没少同行。\n\n向右拖动，回到过去。地球上的黄点标记城市，蓝点通向历史现场。左右滑动「编年史」选择历史事件，在标题上向上滑动或放大走进现场。双击刻度可切换日与年，点日期可精确定位。轻触月球或地心月相即可靠近，拖动环绕，选择「回望地球」观看地升。跨年倒计时按北京时间独立运行。\n\n地球位置和里程来自 NASA / JPL DE440s，以太阳为原点，沿地心轨迹积分。轨道经过投影，天体按画面需要放大。地球自转由浏览时间决定。月球轨道与自转采用近似历算，地月间距压缩显示，月面使用 NASA LROC 彩色地图与 LOLA 高程，云层与太阳活动为艺术模拟。太空视角下的月面亮暗随镜头变化，近景的地心月相显示从地球看到的受光比例。'+(met?'\n\n相识里程从相识日北京时间零点估算。':'')+'\n\n地表与夜灯来自 NASA Blue Marble、Black Marble，太阳纹理来自 NASA / SDO AIA 304 Å。云图来自 Solar System Scope，按 CC BY 4.0 缩放并转码。渲染基于 Three.js、Photosphere 与 glsl-studies。\n\n',!!met)
+  show(preview?'同行 · 预览':'同行',(preview?'本页使用设备时间，仅可在本机点灯，不提供私人信件。\n\n':'')+'我们已经很久没有见面了。\n不过，这一路我们倒是一公里也没少同行。\n\n向右拖动，回到过去。地球上的黄点标记城市，蓝点通向历史现场。左右滑动「编年史」或在标题附近滚动换站。在地球上向前滚动可拉近鼠标最近的圆点。按住时间尺左端回溯，右端前进，按得越久越快。双击刻度可切换日与年，点日期可精确定位。轻触月球或地心月相即可靠近，拖动环绕，选择「回望地球」观看地升。跨年倒计时按北京时间独立运行。\n\n地球位置和里程来自 NASA / JPL DE440s，以太阳为原点，沿地心轨迹积分。轨道经过投影，天体按画面需要放大。地球自转由浏览时间决定。月球轨道与自转采用近似历算，地月间距压缩显示，月面使用 NASA LROC 彩色地图与 LOLA 高程，云层与太阳活动为艺术模拟。太空视角下的月面亮暗随镜头变化，近景的地心月相显示从地球看到的受光比例。'+(met?'\n\n相识里程从相识日北京时间零点估算。':'')+'\n\n地表与夜灯来自 NASA Blue Marble、Black Marble，太阳纹理来自 NASA / SDO AIA 304 Å。云图来自 Solar System Scope，按 CC BY 4.0 缩放并转码。渲染基于 Three.js、Photosphere 与 glsl-studies。\n\n',!!met)
   const link=document.createElement('a')
   link.href='credits.txt';link.target='_blank';link.rel='noopener';link.textContent='素材来源与许可'
   dialog.querySelector('article').append(
@@ -250,12 +250,12 @@ function frame(mono){
   localLights.tick()
   const gliding=line.gliding
   if(!lens.story.modal&&(!input.dragging||line.overshoot))line.tick(n,mono,!input.busy&&!lens.archive.active)
-  input.settle()
+  input.settle(mono)
   lens.story.timeTick(n,mono,input.busy)
   if(line.overshoot>.01){
     if(mono>toastUntil-1250)toast(tr('未来尚未发生','The future is still ahead'))
     if(!tracked&&line.read(n)>=n-1000)tracked=true
-  }else if(tracked){if(line.read(n)>=n-1500)line.home();tracked=false}
+  }else if(tracked){if(!line.gliding&&line.read(n)>=n-1500)line.home();tracked=false}
   const seconds=Math.max(0,Math.ceil((target-n)/1000))
   const t=line.read(n)
   lens.scrubbing=input.scrubbing||line.coasting||gliding||line.gliding
@@ -272,15 +272,15 @@ function frame(mono){
     $('count').hidden=document.querySelector('.units').hidden=false
     $('heading').textContent=tr('距离 2027 年还有','Until 2027')
   }
+  lens.passage=input.passage??line.passage??lens.story.passage
   lens.archive.tick(t)
   if(draw&&!lens.archive.open){
-    lens.passage=line.passage??lens.story.passage
     draw(t,position(orbit,t),met,mono,input.dragging)
   }
   if(lens.touring)return
   const moving=Math.abs(t-lastT)>200
   if(moving||gliding||line.overshoot||mono-lastFrame>240){
-    ruler(t,n,line.overshoot,line.displaySpan(input.span),ticks,lens.story.closed,lens.archive.seen)
+    ruler(t,n,line.overshoot,input.displaySpan,ticks,lens.story.closed,lens.archive.seen)
     lastFrame=mono
   }
   if(mono-lastUi<100&&!moving&&!gliding)return

@@ -140,14 +140,14 @@ export function observatory(lens,line,tour,toast,stopDrag){
     return closed.has(records[i][0])||closed.has(date(instants[i]))||
       (records[i][0]==='2016-03-15'&&closed.has(date(fourth)))
   }
-  function visit(i){
+  function visit(i,browse=false){
     if(returning||instants[i]>lens.now)return
     if(locked(i))return toast(tr('那一天已经合上了。','That day is closed.'))
     tour?.exit()
     radio.close()
     stopDrag()
     idle=performance.now()
-    lens.archive.visit(i)
+    lens.archive.visit(i,browse)
   }
   function replay(){
     lens.archive?.clear()

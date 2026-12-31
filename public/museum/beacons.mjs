@@ -37,6 +37,7 @@ export function beacons(root,lens){
   }
   return function draw(view,x,y,d,t,w,h,used,gold){
     const groups=lens.archive?.active?[]:clusters(view,x,y,d,Math.min(t,lens.now),lens.story.canVisit)
+    const picks=[]
     let n=0
     for(const g of groups){
       const b=buttons[n]||create()
@@ -52,6 +53,7 @@ export function beacons(root,lens){
       if(!offset)continue
       const [dx,dy]=offset,u=g.x+dx,v=g.y+dy
       used.push({left:u-18,right:u+18,top:v-18,bottom:v+18})
+      picks.push({x:u,y:v,enter:b.onclick})
       b.ids=g.ids
       b.hidden=false
       const e=exhibits[g.ids[0]]
@@ -67,5 +69,6 @@ export function beacons(root,lens){
       n++
     }
     for(;n<buttons.length;n++)buttons[n].hidden=true
+    return picks
   }
 }

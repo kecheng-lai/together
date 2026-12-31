@@ -45,6 +45,29 @@ export function projectPoint(point,view){
   return projectVector({x:r*Math.cos(d),y:r*Math.sin(d),z:Math.sin(a)},view.frame??axes(view))
 }
 
+// Art direction for the orbit diagram only. Anchor the bright edge to
+// the projected Sun → Earth ray, independently of the scrub camera.
+// Physical sunlight remains authoritative for surface and lunar data.
+export function globeLight(physical,orbitRay,z){
+  if(!orbitRay||z>=.94)return physical
+  const {x,y,z:depth}=orbitRay
+  const radius=Math.hypot(x,y)
+  if(!radius)return physical
+  if(z<=.62){
+    const r=Math.hypot(radius,depth)
+    return {x:x/r,y:y/r,z:-depth/r}
+  }
+  const angle=Math.atan2(y,x)
+  // Use a consistent half-turn at opposition rather than mixing opposite
+  // vectors through zero. Keep the visible fraction of the disc intact.
+  const k=ease((z-.62)/.32)
+  const difference=Math.atan2(physical.y,physical.x)-angle
+  const turn=Math.PI+Math.atan2(Math.sin(difference-Math.PI),Math.cos(difference-Math.PI))
+  const elevation=Math.atan2(-depth,radius)
+  const tilt=elevation+k*(Math.atan2(physical.z,Math.hypot(physical.x,physical.y))-elevation)
+  return {x:Math.cos(tilt)*Math.cos(angle+k*turn),y:Math.cos(tilt)*Math.sin(angle+k*turn),z:Math.sin(tilt)}
+}
+
 export function observer(t,base,lens,offset=0){
   // Zoom alone never changes the camera direction before the city flight.
   const k=ease((lens.z-.62)/.32),aim=ease((lens.z-1)/.32)
@@ -116,9 +139,31 @@ export function cameraControls(active,cancelTimeline){
     if((next-1)*(target-1)<0)next=1
     target=next
   }
+  let markerWheel=-Infinity
+  state.markerBurst=(ms,e)=>{
+    if(e.deltaY>=0||ms-markerWheel>=190)return false
+    markerWheel=ms
+    return true
+  }
   state.wheel=e=>{
     const pixels=e.deltaY*[1,16,480][e.deltaMode]
     if(state.lunar)return state.scope.adjust(Math.exp(clamp(-pixels/500,-.45,.45)))
+    if(!pixels)return
+    const ms=performance.now()
+    if(pixels<0&&state.z<.94&&target===1)return
+    if(pixels<0&&state.z>=.94&&state.z<=1.06){
+      // One gesture chooses one place. The camera moves under a stationary
+      // mouse, so do not re-pick every tick of the same trackpad burst.
+      if(state.markerBurst(ms,e))return
+      if((flight&&target===2)||(state.focus?.regional&&!state.focus.settled))return
+      if(state.pickMarker?.(e.clientX,e.clientY)){
+        markerWheel=ms
+        return
+      }
+      // An empty ocean has no implicit destination on the other side.
+      if(state.pickMarker&&!state.archive?.selected&&target<=1)return
+    }
+    if(pixels>0&&state.focus?.regional){state.unfocus();return}
     zoom(clamp(-pixels/(e.ctrlKey?155:750),-.2,.2))
   }
   function distance(){

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Timeline} from '../public/time.mjs'
 import {cameraControls,wrap,sidereal} from '../public/camera.mjs'
-import {cityLabels} from '../public/city-labels.mjs'
+import {cityLabels,nearestMarker} from '../public/city-labels.mjs'
 import {timelineInput} from '../public/timeline-input.mjs'
 import {chronicle} from '../public/museum/route.mjs'
 import {instants} from '../public/museum/events.mjs'
@@ -41,7 +41,8 @@ test('interpolate both ways, accelerate then coast to the exact second and resto
 function theatre(t){
   const events={},dom={}
   function el(id){
-    return {id,hidden:true,style:{setProperty(){}},classList:{toggle(){},remove(){},add(){}},
+    const children=[{style:{}},{style:{}},{style:{}}]
+    return {id,children,firstChild:children[0],lastChild:children[2],firstElementChild:children[0],hidden:true,style:{setProperty(){}},classList:{toggle(){},remove(){},add(){}},
       setAttribute(){},append(){},addEventListener(){},clientWidth:320,
       getBoundingClientRect(){return {left:20,width:320}},lastElementChild:{},
       closest(q){return q.split(',').includes('#'+id)},matches(){return false}}
@@ -56,16 +57,17 @@ function theatre(t){
   const line=new Timeline(instants[0])
   const lens=cameraControls(()=>true,()=>input.cancelDrag())
   Object.assign(lens,{now,z:1,lon:wrap(123.49+sidereal(now)),lat:40.85,roll:0,guides:{event(){}},
-    story:{canVisit:()=>true,moved(){},readTick:i=>{input.endDrag();lens.archive.visit(i)}}})
+    story:{canVisit:()=>true,moved(){},readTick:(i,browse)=>{input.endDrag();lens.archive.visit(i,browse)}}})
   const labels=cityLabels(lens)
   lens.archive=chronicle(lens,line,()=>input.span)
   const input=timelineInput({line,lens,now:()=>now,entered:()=>true,ready:()=>true,blocked:()=>false,clearToast(){}})
-  let ms=performance.now()
+  let ms=1000
+  t.mock.method(performance,'now',()=>ms)
   function step(frames){
     for(let i=0;i<frames;i++){
       ms+=16
       if(!input.dragging)line.tick(now,ms,!input.busy&&!lens.archive.active)
-      input.settle()
+      input.settle(ms)
       const time=line.read(now)
       lens.tick(ms,time)
       lens.archive.tick(time)
@@ -77,7 +79,11 @@ function theatre(t){
     $(id)['on'+type]?.(e)
     events[type]?.forEach(fn=>fn(e))
   }
-  return {line,lens,pointer,step,$}
+  function wheel(id,x,y,deltaY=-100){
+    const event={target:$(id),clientX:x,clientY:y,deltaX:0,deltaY,deltaMode:0,preventDefault(){}}
+    events.wheel.forEach(fn=>fn(event))
+  }
+  return {line,lens,labels,input,pointer,step,wheel,$}
 }
 
 test('Seoul and Baikonur remain draggable from the globe, marker and city labels',t=>{
@@ -134,7 +140,10 @@ test('swipe again while moving, then interrupt from the map or the ruler',t=>{
   pointer('pointerup','ruler',155)
   assert.ok(line.read(now)>stop)
   $('home').onclick()
+  assert.ok(line.gliding)
+  step(192)
   assert.equal(line.read(now),now)
+  assert.ok(line.live)
 })
 
 test('a short ruler drag away from the selected event does not snap back',t=>{
@@ -159,4 +168,156 @@ test('date picker glides at globe distance and accepts manual takeover',t=>{
   assert.equal(line.passage,null)
   assert.equal(line.read(now),midway)
   pointer('pointerup','ruler',180)
+})
+
+test('home uses the event glide, preserves the beacon origin and rejoins the moving clock',t=>{
+  const {line,lens,step,$}=theatre(t)
+  lens.story.readTick(sputnik)
+  step(192)
+  $('home').onclick()
+  assert.equal(line.passage.anchor.id,'sputnik')
+  assert.ok(!lens.archive.selected&&!lens.focus)
+  step(80)
+  assert.ok(line.read(now)>instants[sputnik]&&line.read(now)<now)
+  for(let i=1;i<=120;i++)line.tick(now+i*16,performance.now()+i*16)
+  assert.equal(line.live,true)
+  assert.equal(line.read(now+6000),now+6000)
+  line.seek(instants[go],now).glideHome(now,0,true)
+  assert.ok(!line.gliding&&line.live)
+})
+
+test('wheel in the expanded history band never descends or opens even with a moving footer',t=>{
+  const {lens,step,wheel,$}=theatre(t)
+  lens.z=0
+  const nav=$('historyNav')
+  nav.getBoundingClientRect=()=>({width:280,left:40,right:320,top:470,bottom:510})
+  wheel('flight',180,450)
+  let index=lens.archive.index
+  assert.ok(index>=1&&lens.archive.preview)
+  step(10)
+  nav.getBoundingClientRect=()=>({width:280,left:40,right:320,top:530,bottom:570})
+  wheel('flight',180,450)
+  assert.equal(lens.archive.index,index-1)
+  step(200)
+  assert.equal(lens.z,0)
+  wheel('historyNav',180,545)
+  assert.equal(lens.archive.index,index-2)
+  wheel('historyNav',180,545,100)
+  assert.equal(lens.archive.index,index-1)
+  assert.ok(!$('museum').open)
+  assert.equal(lens.z,0)
+})
+
+test('hold accelerates both ways, keeps sunlight bounded and stops at the needle on release',t=>{
+  const {line,input,pointer,step}=theatre(t)
+  for(const sign of [-1,1]){
+    line.seek(instants[go],now)
+    const x=sign<0?34:320
+    pointer('pointerdown','ruler',x)
+    step(18)
+    assert.equal(line.read(now),instants[go])
+    pointer('pointermove','ruler',x+1)
+    step(6)
+    let last=line.read(now),sky=input.passage.from,rate=0
+    for(let i=0;i<7;i++){
+      step(60)
+      const delta=(line.read(now)-last)*sign
+      assert.ok(delta>rate)
+      assert.ok(Math.abs(input.passage.from-sky)<=3600000)
+      rate=delta;last=line.read(now);sky=input.passage.from
+    }
+    const wide=input.displaySpan
+    assert.ok(wide>input.span*10)
+    pointer('pointerup','ruler',x)
+    assert.equal(input.displaySpan,wide)
+    assert.equal(line.passage.from,sky)
+    step(60)
+    assert.equal(line.read(now),last)
+    step(15)
+    assert.ok(!line.gliding&&!line.coasting)
+    assert.equal(input.displaySpan,input.span)
+  }
+})
+test('edge drag cancels the hold and forward pressure cannot exceed live',t=>{
+  const {line,input,step,pointer}=theatre(t)
+  pointer('pointerdown','ruler',40)
+  pointer('pointermove','ruler',90)
+  step(26)
+  assert.ok(!input.passage)
+  pointer('pointerup','ruler',90)
+  line.seek(now-120000,now)
+  pointer('pointerdown','ruler',324)
+  step(45)
+  assert.equal(line.read(now),now)
+  pointer('pointerup','ruler',324)
+  step(80)
+  assert.ok(line.live&&!line.overshoot)
+})
+
+test('closest actual visible marker wins regardless of colour, excluding offscreen points',()=>{
+  const points=[{x:12,y:50,id:'blue'},{x:28,y:50,id:'gold'},{x:-1,y:50,id:'outside'}]
+  for(const [x,id] of [[0,'blue'],[19,'blue'],[21,'gold'],[200,'gold']]){
+    assert.equal(nearestMarker(points,x,57,360,640).id,id)
+  }
+})
+test('scroll over the globe approaches a projected city instead of Chengdu, reverse exits',t=>{
+  const {lens,step,labels,wheel}=theatre(t)
+  const view={lon:139.7,lat:35.68,roll:0}
+  labels.draw({changed:true,z:1,w:360,h:640,t:now,view,px:180,py:300,diameter:300})
+  wheel('flight',181,298)
+  assert.equal(lens.focus.p.city,'东京')
+  assert.ok(lens.focus.regional)
+  step(125)
+  assert.ok(labels.scale>3)
+  assert.equal(lens.z,1)
+  wheel('flight',180,300,100)
+  step(60)
+  assert.equal(labels.scale,1)
+  assert.ok(!lens.focus)
+})
+
+test('blue beacon wheel uses its projected position, then freezes once per wheel burst',t=>{
+  const {lens,step,labels,wheel}=theatre(t)
+  const view={...exhibits[go],roll:0}
+  labels.draw({changed:true,z:1,w:360,h:640,t:now,view,px:180,py:300,diameter:320})
+  wheel('flight',180,300)
+  assert.equal(lens.archive.index,go)
+  step(3)
+  wheel('flight',40,200)
+  assert.equal(lens.archive.index,go)
+  step(192)
+  assert.equal(lens.focus.p.id,'go')
+  assert.ok(lens.archive.active&&!lens.archive.open)
+})
+test('ruler release and blur both stop acceleration without a snap to a nearby marker',t=>{
+  const {line,input,step,pointer}=theatre(t)
+  pointer('pointerdown','ruler',40)
+  step(52)
+  assert.ok(input.passage)
+  pointer('blur','ruler',40)
+  const stopped=line.read(now)
+  step(10)
+  assert.ok(!input.dragging&&!input.passage&&!line.coasting)
+  assert.ok(Math.abs(line.read(now)-stopped)<200)
+})
+
+test('moving the pointer away from a history wheel burst hands control to the orbit camera',t=>{
+  const {lens,step,wheel,line}=theatre(t)
+  lens.z=0
+  wheel('historyNav',180,480)
+  step(8)
+  assert.ok(line.gliding&&lens.archive.preview)
+  wheel('flight',180,250)
+  step(10)
+  assert.ok(!line.gliding&&!lens.archive.active)
+  assert.ok(lens.z>0&&lens.z<1)
+})
+test('the Chengdu dot still owns its existing descent',t=>{
+  const {lens,labels,wheel,step}=theatre(t)
+  lens.available=2
+  const view={lon:104.06,lat:30.67,roll:0}
+  labels.draw({changed:true,z:1,w:360,h:640,t:now,view,px:180,py:300,diameter:320})
+  wheel('flight',180,300)
+  step(330)
+  assert.equal(lens.z,2)
 })

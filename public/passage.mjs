@@ -42,6 +42,14 @@ export function passage(orbit){
       shot={key,a,b,start,end,site,old,forward,orbitStart:last?.p??a.p,
         scale:last?.scale??1,opacity:last?.opacity??1}
     }
+    // The preview clock is rate-limited independently of the accelerating
+    // calendar. Keep one fixed geographic pose until the pointer lifts.
+    if(clock.holding){
+      shot.a=shot.b=exposure(orbit,from)
+      shot.orbitStart=shot.a.p
+      shot.old=null
+      shot.end=shot.start
+    }
     const {a,b,start,end,old,forward,orbitStart}=shot
     const turn=wrap(end.lon-start.lon)
     const k=pan(u,turn)
@@ -51,10 +59,10 @@ export function passage(orbit){
     const sample=q<.5?a:b
     camera.frame=axes(camera)
     camera.inertial=axes({...camera,lon:camera.lon+sidereal(sample.t)})
-    const anchor=shot.site??start
+    const anchor=clock.anchor??shot.site??start
     const wave=old&&u<.15
       ?{...old,radius:mix(old.radius,forward?2.24:-.24,ease(u/.15)),glow:old.glow*(1-ease(u/.15))}
-      :{a,b,anchor,radius:mix(-.24,2.24,ease((u-.15)/.72)),glow:shot.site?ease(u/.11)*(1-ease((u-.72)/.14)):0}
+      :{a,b,anchor,radius:mix(-.24,2.24,ease((u-.15)/.72)),glow:(shot.site||clock.anchor)?ease(u/.11)*(1-ease((u-.72)/.14)):0}
     wave.origin=projectPoint(wave.anchor,camera)
     const scale=mix(mix(shot.scale,.905,ease(u/.32)),1,ease((u-.57)/.4))
     const opacity=shot.opacity*(1-ease(u/.12))+ease((u-.93)/.07)

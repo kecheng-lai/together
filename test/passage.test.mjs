@@ -65,3 +65,21 @@ test('calendar holds terrain still, orbit takes only the short arc, date line st
   const mid=passage(orbit)({...clock,u:.55},{lon:178,lat:0,roll:0},{lon:-178,lat:0})
   assert.ok(Math.abs(mid.view.lon)>=178)
 })
+
+test('pressing the ruler locks geography and releases to one sky transition',()=>{
+  const take=passage(orbit)
+  const key={}
+  let shot
+  for(let i=0;i<=240;i++){
+    const from=clock.from-i*60000
+    shot=take({key,from,to:from,u:Math.min(i/150,.15),holding:true},view)
+    assert.equal(shot.view.lon,view.lon)
+    assert.equal(shot.view.lat,view.lat)
+    assert.equal(shot.sample.t,from)
+    assert.equal(shot.wave.a.t,shot.wave.b.t)
+  }
+  const start=take({...clock,from:shot.sample.t,u:0},view)
+  assert.deepEqual(start.view.frame,shot.view.frame)
+  assert.deepEqual(start.wave,shot.wave)
+  assert.equal(take({...clock,u:1},view).sample.t,clock.to)
+})

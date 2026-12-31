@@ -1,10 +1,21 @@
-import {pan} from './passage.mjs?v=tide1'
-import {beacons} from './museum/beacons.mjs'
+import {pan} from './passage.mjs?v=helm1'
+import {beacons} from './museum/beacons.mjs?v=helm1'
 import {projectPoint,ease,sidereal,wrap} from './camera.mjs'
 import {localTime,scenes,imagine} from './moments.mjs?v=camp1'
 import {english,tr} from './language.mjs?v=camp1'
 
 const $=id=>document.getElementById(id)
+// Use the displayed dots, not label rectangles, geographic degrees or the
+// unshifted coordinates of a blue beacon displaced by a nearby city.
+export function nearestMarker(markers,x,y,w,h){
+  let best,distance=Infinity
+  for(const mark of markers){
+    if(mark.x<0||mark.y<0||mark.x>w||mark.y>h)continue
+    const d=(mark.x-x)**2+(mark.y-y)**2
+    if(d<distance){best=mark;distance=d}
+  }
+  return best
+}
 export function cityLabels(lens){
   const root=$('labels'),story=$('story')
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -14,18 +25,34 @@ export function cityLabels(lens){
     const button=document.createElement('button')
     button.innerHTML='<i></i><span></span><time></time>'
     root.append(button)
-    button.onclick=()=>{
+    function focus(regional){
+      if(lens.archive.selected)lens.archive.clear()
       lens.freeze()
       lens.guides.event('city')
-      lens.focus={p,lon:lens.lon,lat:lens.lat,start:performance.now()}
+      lens.focus={p,regional,lon:lens.lon,lat:lens.lat,start:performance.now()}
       lens.revision++
     }
-    return {p,button}
+    button.onclick=()=>focus(false)
+    function enter(){
+      if(p.city==='成都'){
+        if(lens.archive.selected)lens.archive.clear()
+        lens.go(2)
+      }else focus(true)
+    }
+    return {p,button,enter}
   }).filter(Boolean)
   const history=beacons(root,lens)
-  let minute,zoom=0,lastTrack=0,lastFocus
+  let minute,zoom=0,lastTrack=0,lastFocus,markers=[],release
+  lens.pickMarker=(x,y)=>{
+    if(root.hidden||lens.passage||lens.lunar||lens.touring)return false
+    const near=nearestMarker(markers,x,y,innerWidth,innerHeight)
+    if(!near)return false
+    near.enter()
+    return true
+  }
   lens.unfocus=()=>{
     if(!lens.focus)return false
+    release={zoom,start:performance.now()}
     lens.focus=null
     story.hidden=true
     lens.revision++
@@ -50,9 +77,15 @@ export function cityLabels(lens){
         ?wrap(focus.groundLon+wrap(p.lon-focus.groundLon)*k+sidereal(t))
         :wrap(lon+wrap(p.lon+sidereal(t)-lon)*k)
       lens.lat=lat+(p.lat-lat)*k
-      zoom=focus.startZoom+(1-focus.startZoom)*k
+      const goal=focus.browse?0:focus.regional?6:1
+      const push=focus.regional?ease((k-.15)/.85):k
+      zoom=focus.startZoom+(goal-focus.startZoom)*push
       focus.settled=k===1
-    }else zoom=reduced?0:Math.max(0,zoom-.05)
+    }else if(reduced)zoom=0
+    else{
+      release??={zoom,start:ms}
+      zoom=release.zoom*(1-ease((ms-release.start)/(release.zoom>1?850:400)))
+    }
     lens.revision++
   }
   // The line connects the measured text rectangle to the true surface point.
@@ -70,7 +103,7 @@ export function cityLabels(lens){
     if(!$('radio').hidden&&!lens.inStation)used.push($('radio').getBoundingClientRect())
     if(!$('pin').hidden)used.push($('pin').getBoundingClientRect())
     let count=0
-    for(const {p,button} of labels){
+    for(const {p,button,enter} of labels){
       const dot=projectPoint(p,view)
       button.hidden=true
       if(dot.z<.14||count>=limit||lens.focus&&!lens.focus.archive&&p!==lens.focus.p)continue
@@ -89,12 +122,19 @@ export function cityLabels(lens){
         button.lastChild.textContent=city.clock
         Object.assign(button.style,{left:left+'px',top:top+'px',width:width+'px'})
         button.hidden=false
-        gold.push({x,y})
+        gold.push({x,y,enter})
         count++
         break
       }
     }
-    history(view,px,py,diameter,t,w,h,used,gold)
+    const blue=history(view,px,py,diameter,t,w,h,used,gold)
+    markers=[...blue,...gold]
+    for(const id of ['landmark','pin']){
+      const b=$(id)
+      if(!b.hidden&&!(id==='pin'&&lens.archive.active)){
+        markers.push({x:parseFloat(b.style.left),y:parseFloat(b.style.top),enter:()=>b.click()})
+      }
+    }
     if(lens.focus?.tracking||lens.speaking){story.hidden=true;return}
     if(lens.focus&&zoom>.55){
       if(lens.focus.mail){

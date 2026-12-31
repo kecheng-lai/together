@@ -1,12 +1,12 @@
-import {cityLabels} from './city-labels.mjs?v=tide1'
+import {cityLabels} from './city-labels.mjs?v=helm1'
 import {lunarControls} from './lunar-camera.mjs?v=contact3'
 import {life} from './life.mjs?v=post1'
 import {districtFrame} from './district.mjs'
-import {passage} from './passage.mjs?v=tide1'
+import {passage} from './passage.mjs?v=helm1'
 import {worldAt} from './world.mjs'
 import {surface} from "./surface.mjs?v=radio27"
 import {sunlight,starBeams,solarWeather} from './sunlight.mjs'
-import {wrap,sidereal,city,ease,framing,projectPoint,axes,systemCamera,projectVector,equatorial,observer,scrubCamera} from './camera.mjs?v=tide1'
+import {wrap,sidereal,city,ease,framing,projectPoint,axes,systemCamera,projectVector,equatorial,observer,scrubCamera} from './camera.mjs?v=helm1'
 import {lunarScene} from './moon.mjs?v=museum1'
 const tau=2*Math.PI,au=149597870.7
 const $=id=>document.getElementById(id)
@@ -104,8 +104,8 @@ export function scene(orbit,met,lens){
     import('./star.mjs').then(m=>m.star(starCanvas,staticSun)).then(fn=>{drawStar=fn}).catch(staticSun)
   else staticSun()
   const renderer=earth.getContext('webgl2',{alpha:true,antialias:false})
-    ?import('./globe.mjs?v=tide1').then(m=>m.globe(earth,staticEarth))
-    :import('./canvas-earth.mjs?v=tide1').then(m=>m.canvasEarth(earth))
+    ?import('./globe.mjs?v=helm1').then(m=>m.globe(earth,staticEarth))
+    :import('./canvas-earth.mjs?v=helm1').then(m=>m.canvasEarth(earth))
   renderer.then(fn=>{drawGlobe=fn;lens.revision++}).catch(staticEarth)
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
   // Three rebuilds its GL state on restore. Keep the original draw closures
@@ -128,10 +128,11 @@ export function scene(orbit,met,lens){
   return (t,p,meeting,ms,dragging=false)=>{
     if(meeting!==met){met=meeting;orbitPath()}
     const clock=lens.passage
-    const orbital=lens.archive?.orbital||(!lens.archive?.active&&lens.z<.94)
+    const orbital=lens.archive?.orbital||((!lens.archive?.active||lens.archive.preview)&&lens.z<.94)
     const end=clock&&orbital?observer(clock.to,base,{...lens,z:lens.archive?.orbital?0:lens.z}):null
     const shot=crossing(clock,lastView??observer(clock?.from??t,base,lens),lens.archive?.destination,end)
-    const [x,y]=project(shot?.p??p)
+    const orbitRay=projectVector(equatorial(shot?.p??p),systemAxes)
+    const x=cx+rx*orbitRay.x/au,y=cy-rx*orbitRay.y/au
     const world=shot?.sample.world??worldAt(t)
     const boundary=inPassage&&!shot
     if(shot||boundary){
@@ -214,7 +215,7 @@ export function scene(orbit,met,lens){
     }else $('moment').hidden=true
     const cadence=drawGlobe?.cpu?1000:z>1.7?135:Math.max(67,step)
     if(drawGlobe&&(!prevEarth||changed||drawGlobe.loading()||(!reduced&&ms-prevEarth>=cadence))){
-      try{drawGlobe(sample.t,sample.p,{lens,view,width,height,diameter,ms,wave:shot?.wave})}catch(error){console.error(error);staticEarth()}
+      try{drawGlobe(sample.t,sample.p,{lens,view,width,height,diameter,ms,orbitRay,wave:shot?.wave})}catch(error){console.error(error);staticEarth()}
       prevEarth=ms
     }
   }
