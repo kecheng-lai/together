@@ -1,6 +1,6 @@
 // Low-resolution orthographic fallback for WebViews without WebGL 2.
 // Sample the same textures, camera basis and simulation clock as the GPU.
-import {globeLight,city,ease,projectPoint,sunPosition} from './camera.mjs?v=helm1'
+import {globeLight,city,ease,projectPoint,sunPosition} from './camera.mjs?v=aim1'
 import {worldAt} from './world.mjs'
 
 async function pixels(src,limit=1536){

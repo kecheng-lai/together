@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Timeline} from '../public/time.mjs'
-import {cameraControls,wrap,sidereal} from '../public/camera.mjs'
+import {cameraControls,wrap,sidereal,observer} from '../public/camera.mjs'
 import {cityLabels,nearestMarker} from '../public/city-labels.mjs'
 import {timelineInput} from '../public/timeline-input.mjs'
 import {chronicle} from '../public/museum/route.mjs'
@@ -74,8 +74,8 @@ function theatre(t){
       labels.tick(ms,time)
     }
   }
-  function pointer(type,id,x,y=300){
-    const e={type,pointerId:1,pointerType:'touch',button:0,target:$(id),clientX:x,clientY:y}
+  function pointer(type,id,x,y=300,pointerId=1){
+    const e={type,pointerId,pointerType:'touch',button:0,target:$(id),clientX:x,clientY:y}
     $(id)['on'+type]?.(e)
     events[type]?.forEach(fn=>fn(e))
   }
@@ -260,27 +260,28 @@ test('closest actual visible marker wins regardless of colour, excluding offscre
     assert.equal(nearestMarker(points,x,57,360,640).id,id)
   }
 })
-test('scroll over the globe approaches a projected city instead of Chengdu, reverse exits',t=>{
+test('scroll over the globe approaches the projected city nearest the screen centre, not the pointer or Chengdu',t=>{
   const {lens,step,labels,wheel}=theatre(t)
   const view={lon:139.7,lat:35.68,roll:0}
-  labels.draw({changed:true,z:1,w:360,h:640,t:now,view,px:180,py:300,diameter:300})
-  wheel('flight',181,298)
+  labels.draw({changed:true,z:1,w:360,h:640,t:now,view,px:180,py:320,diameter:300})
+  // The pointer sits in a far corner; the screen centre still chooses Tokyo.
+  wheel('flight',8,630)
   assert.equal(lens.focus.p.city,'东京')
   assert.ok(lens.focus.regional)
   step(125)
   assert.ok(labels.scale>3)
   assert.equal(lens.z,1)
-  wheel('flight',180,300,100)
+  wheel('flight',350,30,100)
   step(60)
   assert.equal(labels.scale,1)
   assert.ok(!lens.focus)
 })
 
-test('blue beacon wheel uses its projected position, then freezes once per wheel burst',t=>{
+test('blue beacon wheel uses the projected position nearest the screen centre, then freezes once per wheel burst',t=>{
   const {lens,step,labels,wheel}=theatre(t)
   const view={...exhibits[go],roll:0}
-  labels.draw({changed:true,z:1,w:360,h:640,t:now,view,px:180,py:300,diameter:320})
-  wheel('flight',180,300)
+  labels.draw({changed:true,z:1,w:360,h:640,t:now,view,px:180,py:320,diameter:320})
+  wheel('flight',20,600)
   assert.equal(lens.archive.index,go)
   step(3)
   wheel('flight',40,200)
@@ -312,12 +313,98 @@ test('moving the pointer away from a history wheel burst hands control to the or
   assert.ok(!line.gliding&&!lens.archive.active)
   assert.ok(lens.z>0&&lens.z<1)
 })
-test('the Chengdu dot still owns its existing descent',t=>{
+test('leaving Chengdu keeps the city aim until the globe is reached, then releases it',t=>{
+  const {lens,step,labels,wheel}=theatre(t)
+  lens.available=2
+  const view={lon:104.06,lat:30.67,roll:0}
+  labels.draw({changed:true,z:1,w:360,h:640,t:now,view,px:180,py:320,diameter:320})
+  wheel('flight',8,630)
+  step(330)
+  assert.equal(lens.z,2)
+  lens.go(1)
+  step(40)
+  assert.ok(lens.z>1.32&&lens.z<2)
+  const mid=observer(now,{lon:0,lat:0,roll:0},lens)
+  assert.ok(Math.abs(wrap(mid.lon-104.06))<1e-6)
+  assert.ok(Math.abs(mid.lat-30.67)<1e-6)
+  step(330)
+  assert.equal(lens.z,1)
+  assert.equal(lens.cityAim,false)
+  const back=observer(now,{lon:0,lat:0,roll:0},lens)
+  assert.ok(Math.abs(wrap(back.lon-123.49))<1e-6)
+})
+
+test('the Chengdu dot still owns its existing descent when it is nearest the screen centre',t=>{
   const {lens,labels,wheel,step}=theatre(t)
   lens.available=2
   const view={lon:104.06,lat:30.67,roll:0}
-  labels.draw({changed:true,z:1,w:360,h:640,t:now,view,px:180,py:300,diameter:320})
-  wheel('flight',180,300)
+  labels.draw({changed:true,z:1,w:360,h:640,t:now,view,px:180,py:320,diameter:320})
+  wheel('flight',8,630)
+  assert.equal(lens.cityAim,true)
   step(330)
   assert.equal(lens.z,2)
+})
+
+test('wheel over open ocean only magnifies the screen-centre spot instead of choosing Chengdu',t=>{
+  const {lens,step,labels,wheel}=theatre(t)
+  lens.available=2
+  const view={lon:-150,lat:0,roll:0}
+  lens.lon=wrap(view.lon+sidereal(now));lens.lat=view.lat
+  labels.draw({changed:true,z:1,w:360,h:640,t:now,view,px:180,py:320,diameter:300})
+  assert.equal(lens.pickMarker(),false)
+  lens.go(1)
+  step(130)
+  assert.equal(lens.z,1)
+  for(let i=0;i<8;i++){wheel('flight',20,610);step(12)}
+  step(180)
+  assert.ok(!lens.focus&&!lens.archive.active&&!lens.cityAim)
+  assert.ok(lens.z>1.1&&lens.z<=1.24+1e-9)
+  const after=observer(now,{lon:0,lat:0,roll:0},lens)
+  assert.ok(Math.abs(wrap(after.lon-view.lon))<1e-6)
+  assert.ok(Math.abs(after.lat-view.lat)<1e-6)
+})
+
+test('pinch-in moves toward the visible dot nearest the screen centre, not the fingers or Chengdu',t=>{
+  const {lens,step,labels,pointer}=theatre(t)
+  lens.available=2
+  const view={lon:139.7,lat:35.68,roll:0}
+  lens.lon=wrap(view.lon+sidereal(now));lens.lat=view.lat
+  labels.draw({changed:true,z:1,w:360,h:640,t:now,view,px:180,py:320,diameter:300})
+  lens.go(1)
+  step(130)
+  assert.equal(lens.z,1)
+  // Both fingertips are in the lower-left corner, far from the central dot.
+  pointer('pointerdown','flight',30,610,1)
+  pointer('pointerdown','flight',50,610,2)
+  pointer('pointermove','flight',20,610,1)
+  assert.equal(lens.focus?.p.city,'东京')
+  assert.ok(lens.focus.regional)
+  pointer('pointerup','flight',20,610,1)
+  pointer('pointerup','flight',50,610,2)
+  step(125)
+  assert.ok(labels.scale>3)
+})
+
+test('pinch-in over open ocean only magnifies the screen-centre spot instead of choosing Chengdu',t=>{
+  const {lens,step,labels,pointer}=theatre(t)
+  lens.available=2
+  const view={lon:-150,lat:0,roll:0}
+  lens.lon=wrap(view.lon+sidereal(now));lens.lat=view.lat
+  labels.draw({changed:true,z:1,w:360,h:640,t:now,view,px:180,py:320,diameter:300})
+  lens.go(1)
+  step(130)
+  assert.equal(lens.z,1)
+  pointer('pointerdown','flight',160,320,1)
+  pointer('pointerdown','flight',200,320,2)
+  pointer('pointermove','flight',150,320,1)
+  assert.equal(lens.focus,undefined)
+  pointer('pointermove','flight',210,320,2)
+  pointer('pointerup','flight',210,320,2)
+  pointer('pointerup','flight',150,320,1)
+  step(200)
+  assert.ok(!lens.focus&&!lens.archive.active&&!lens.cityAim)
+  assert.ok(lens.z>1.1&&lens.z<=1.24+1e-9)
+  const after=observer(now,{lon:0,lat:0,roll:0},lens)
+  assert.ok(Math.abs(wrap(after.lon-view.lon))<1e-6)
+  assert.ok(Math.abs(after.lat-view.lat)<1e-6)
 })

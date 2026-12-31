@@ -3,7 +3,7 @@
 // Day/night blending and view-angle haze follow the Three.js Earth example.
 import {worldAt,lightning} from './world.mjs'
 import * as T from './three.module.min.js'
-import {globeLight,city,ease,sunPosition,projectPoint} from './camera.mjs?v=helm1'
+import {globeLight,city,ease,sunPosition,projectPoint} from './camera.mjs?v=aim1'
 const fragment=`
 varying vec2 v;
 uniform sampler2D land,lights,cloud;
@@ -327,7 +327,9 @@ export async function globe(canvas,lost){
   function draw(t,p,{lens,view,width,height,diameter,ms,orbitRay,wave}){
     const {z}=lens
     detail(z,ms,lens)
-    if(z>1.01&&!loadingCity){
+    // Chengdu's blocks belong only to an explicit city descent, never to a
+    // plain zoom over another spot of the globe.
+    if(z>1.01&&lens.cityAim&&!loadingCity){
       loadingCity=import('./blocks.mjs?v=cd1').then(m=>m.cityBlocks(renderer,compact,load))
         .then(city=>{
           blocks=city

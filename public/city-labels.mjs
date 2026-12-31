@@ -1,5 +1,5 @@
-import {pan} from './passage.mjs?v=helm1'
-import {beacons} from './museum/beacons.mjs?v=helm1'
+import {pan} from './passage.mjs?v=aim1'
+import {beacons} from './museum/beacons.mjs?v=aim1'
 import {projectPoint,ease,sidereal,wrap} from './camera.mjs'
 import {localTime,scenes,imagine} from './moments.mjs?v=camp1'
 import {english,tr} from './language.mjs?v=camp1'
@@ -43,10 +43,14 @@ export function cityLabels(lens){
   }).filter(Boolean)
   const history=beacons(root,lens)
   let minute,zoom=0,lastTrack=0,lastFocus,markers=[],release
-  lens.pickMarker=(x,y)=>{
+  // The screen centre, not the pointer, chooses the nearest visible dot.
+  // A dot farther than reach is not a destination: the caller keeps zooming
+  // into the geographic spot under the crosshair without selecting a place.
+  lens.pickMarker=(reach=64)=>{
     if(root.hidden||lens.passage||lens.lunar||lens.touring)return false
+    const x=innerWidth/2,y=innerHeight/2
     const near=nearestMarker(markers,x,y,innerWidth,innerHeight)
-    if(!near)return false
+    if(!near||(near.x-x)**2+(near.y-y)**2>reach*reach)return false
     near.enter()
     return true
   }

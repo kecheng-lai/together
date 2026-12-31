@@ -69,14 +69,16 @@ export function globeLight(physical,orbitRay,z){
 }
 
 export function observer(t,base,lens,offset=0){
-  // Zoom alone never changes the camera direction before the city flight.
-  const k=ease((lens.z-.62)/.32),aim=ease((lens.z-1)/.32)
+  // Before the city flight, zoom alone never changes the camera direction.
+  // Past the globe layer only an explicit Chengdu flight turns toward the
+  // city; a plain zoom keeps the geographic centre under the crosshair.
+  const k=ease((lens.z-.62)/.32),aim=ease((lens.z-1)/.32),cityFlight=!!lens.cityAim
   const ra=base.lon+wrap(lens.lon-base.lon)*k+offset
   const lat=base.lat+(lens.lat-base.lat)*k
   const angle=sidereal(t)
   const lon=wrap(ra-angle)
-  const turn=lens.cityTurn??wrap(city.lon-lon)
-  const view={lon:wrap(lon+aim*turn),lat:lat+(city.lat-lat)*aim,
+  const turn=cityFlight?lens.cityTurn??wrap(city.lon-lon):0
+  const view={lon:wrap(lon+aim*turn),lat:lat+(cityFlight?city.lat-lat:0)*aim,
     roll:base.roll*(1-aim)}
   view.frame=axes(view)
   view.inertial=axes({...view,lon:view.lon+angle})
@@ -93,11 +95,17 @@ export function cameraControls(active,cancelTimeline){
   const $=id=>document.getElementById(id)
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
   const points=new Map()
-  let target=0,flight,last,velocity=0,dragged=false,prevDistance=0
+  let target=0,flight,last,velocity=0,dragged=false,prevDistance=0,pinchPicked=false
   let vx=0,vy=0
-  const state={z:0,lon:0,lat:0,revision:0,limit:2,available:1}
+  // Without a chosen city, zoom stops inside the globe layer. This magnifies
+  // the spot under the crosshair without entering Chengdu's district view.
+  const freeLimit=1.24
+  const state={z:0,lon:0,lat:0,revision:0,limit:2,available:1,cityAim:false}
   function go(to){
     state.unfocus?.()
+    // Going back out of Chengdu keeps the city aim until the globe is reached,
+    // so the return flight unwinds the same path instead of jumping.
+    if(to===2)state.cityAim=true
     to=Math.min(to,state.limit)
     target=to
     flight={from:state.z,to,start:performance.now(),duration:reduced?1:(to===2||state.z>1?5100:1950)*Math.sqrt(Math.abs(to-state.z)) + 1}
@@ -135,7 +143,8 @@ export function cameraControls(active,cancelTimeline){
     if(delta<0&&state.archive?.selected)state.archive.clear()
     state.unfocus?.()
     if(flight)interrupt()
-    let next=clamp(target+delta,0,state.limit)
+    const cap=state.cityAim?state.limit:Math.min(state.limit,freeLimit)
+    let next=clamp(target+delta,0,cap)
     if((next-1)*(target-1)<0)next=1
     target=next
   }
@@ -156,12 +165,13 @@ export function cameraControls(active,cancelTimeline){
       // mouse, so do not re-pick every tick of the same trackpad burst.
       if(state.markerBurst(ms,e))return
       if((flight&&target===2)||(state.focus?.regional&&!state.focus.settled))return
-      if(state.pickMarker?.(e.clientX,e.clientY)){
+      // The screen centre, not the pointer, chooses the nearest visible dot.
+      if(state.pickMarker?.()){
         markerWheel=ms
         return
       }
-      // An empty ocean has no implicit destination on the other side.
-      if(state.pickMarker&&!state.archive?.selected&&target<=1)return
+      // No dot near the centre: keep magnifying that spot. Never fall back
+      // to Chengdu or to some distant visible dot.
     }
     if(pixels>0&&state.focus?.regional){state.unfocus();return}
     zoom(clamp(-pixels/(e.ctrlKey?155:750),-.2,.2))
@@ -192,6 +202,7 @@ export function cameraControls(active,cancelTimeline){
       if(!state.archive?.selected)interrupt()
       dragged=true
       prevDistance=distance()
+      pinchPicked=false
       return true
     }
     if(orbit)return !!e.target.closest('#approach,#landmark')
@@ -214,9 +225,19 @@ export function cameraControls(active,cancelTimeline){
     pt.x=e.clientX;pt.y=e.clientY
     if(Math.abs(dx)+Math.abs(dy)>2)dragged=true
     if(points.size===2){
-      const d=distance()
-      if(d>5&&prevDistance>5)zoom(Math.log(d/prevDistance)*.94)
+      const d=distance(),before=prevDistance
       prevDistance=d
+      if(d>5&&before>5){
+        const delta=Math.log(d/before)*.94
+        // Pinch-in on the globe picks the dot nearest the screen centre just
+        // like the wheel. One gesture picks once; otherwise keep zooming.
+        if(delta>0&&!pinchPicked&&state.z>=.94&&state.z<=1.06&&
+          !((flight&&target===2)||(state.focus?.regional&&!state.focus.settled))&&state.pickMarker?.()){
+          pinchPicked=true
+          return
+        }
+        zoom(delta)
+      }
     }else if(state.z>=.94&&state.z<1.32&&points.size===1){
       const k=145/Math.min(innerWidth,innerHeight)
       const r=(state.roll??0)*rad
@@ -273,11 +294,14 @@ export function cameraControls(active,cancelTimeline){
     }
     // Keep the same direction of travel at the ±180° seam, including
     // a time seek while the camera is halfway around the Earth.
-    if(state.z>1&&state.z<1.32){
+    if(state.z>1&&state.z<1.32&&state.cityAim){
       const targetTurn=wrap(city.lon+sidereal(t)-state.lon)
       const old=state.cityTurn??targetTurn
       state.cityTurn=old+wrap(targetTurn-old)
     }else state.cityTurn=undefined
+    // Once the globe is reached again, release Chengdu. An in-flight go(2)
+    // is never cleared because its target is 2.
+    if(state.cityAim&&state.z<=1&&!flight&&target<=1)state.cityAim=false
     if(before!==state.z){
       state.revision++
       const z=state.z

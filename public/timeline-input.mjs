@@ -1,4 +1,4 @@
-import {zoomSpan} from './time.mjs?v=helm1'
+import {zoomSpan} from './time.mjs?v=aim1'
 import {day,stamp} from './logbook.mjs?v=radio27'
 
 const spans={day:3.5*day,year:365.25*day}

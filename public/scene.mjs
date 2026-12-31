@@ -1,12 +1,12 @@
-import {cityLabels} from './city-labels.mjs?v=helm1'
+import {cityLabels} from './city-labels.mjs?v=aim1'
 import {lunarControls} from './lunar-camera.mjs?v=story5'
 import {life} from './life.mjs?v=post1'
 import {districtFrame} from './district.mjs'
-import {passage} from './passage.mjs?v=helm1'
+import {passage} from './passage.mjs?v=aim1'
 import {worldAt} from './world.mjs'
 import {surface} from "./surface.mjs?v=radio27"
 import {sunlight,starBeams,solarWeather} from './sunlight.mjs'
-import {wrap,sidereal,city,ease,framing,projectPoint,axes,systemCamera,projectVector,equatorial,observer,scrubCamera} from './camera.mjs?v=helm1'
+import {wrap,sidereal,city,ease,framing,projectPoint,axes,systemCamera,projectVector,equatorial,observer,scrubCamera} from './camera.mjs?v=aim1'
 import {lunarScene} from './moon.mjs?v=museum1'
 const tau=2*Math.PI,au=149597870.7
 const $=id=>document.getElementById(id)
@@ -104,8 +104,8 @@ export function scene(orbit,met,lens){
     import('./star.mjs').then(m=>m.star(starCanvas,staticSun)).then(fn=>{drawStar=fn}).catch(staticSun)
   else staticSun()
   const renderer=earth.getContext('webgl2',{alpha:true,antialias:false})
-    ?import('./globe.mjs?v=helm1').then(m=>m.globe(earth,staticEarth))
-    :import('./canvas-earth.mjs?v=helm1').then(m=>m.canvasEarth(earth))
+    ?import('./globe.mjs?v=aim1').then(m=>m.globe(earth,staticEarth))
+    :import('./canvas-earth.mjs?v=aim1').then(m=>m.canvasEarth(earth))
   renderer.then(fn=>{drawGlobe=fn;lens.revision++}).catch(staticEarth)
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
   // Three rebuilds its GL state on restore. Keep the original draw closures

@@ -46,7 +46,7 @@ test('着色器反投影、晨昏线、轨道光源和成都相机同坐标',()=
   for(const t of times){
     const p=orbit.at(t),s=sunPosition(t,p)
     for(const z of [0,.7,1,1.04,1.18,1.32,2]){
-      const view=observer(t,base,{lon:-110,lat:-26,z})
+      const view=observer(t,base,{lon:-110,lat:-26,z,cityAim:true})
       const L=projectPoint(s,view),pin=projectPoint(city,view)
       const solar=projectVector(equatorial(p),view.inertial)
       close(length(L),1)
