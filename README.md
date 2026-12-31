@@ -18,6 +18,9 @@
 
 ## 本版入口
 
+- [月球观测站 · 从窗边出发](https://together-2027.sail-with-earth.workers.dev/?opening=window) · [Pages 预览](https://kecheng-lai.github.io/together/?opening=window)。接通后点「看得到！」。相机在窗边对焦后，点地球、双指放大或滚轮向上，直接进入同一页的地球中景。时间尺、点灯、靠近成都、返回远景沿用游戏本身的控制。旅途中可点「返回航行」跟随跨年进程。
+- 片头为 39 秒中文预渲染视频，含环境音效，没有人声。页面还支持直接进入游戏。使用 `?opening=earth` 可从已播放片头的外部页面直接进入中景。两个入口均为匿名出发，不自动定位，不写入灯光。未带参数时保留原出发流程和 Node 姓名入口。
+
 - [月球观测站 · 人物动作试演 v5.1](https://together-2027.sail-with-earth.workers.dev/motion-v5) 沿用第一幕的头部和表情，保留 v5 身体、衣袖和动作，支持连续转腕、跟随视线、透明帧与动作曲线导出。[制作说明](Moon-stage/README.md#人物动作试演-v5)。
 - [月球观测站 · 动作试演 v4](https://kecheng-lai.github.io/together/motion-v4.html) 提供 14 秒双人演示。可以拖动手腕、切换半速和查看骨骼。[本地运行与制作说明](Moon-stage/README.md)。
 

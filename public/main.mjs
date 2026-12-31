@@ -119,7 +119,7 @@ async function sync(){
     }
   }
 }
-arrival(letters?identify:async()=>{},()=>{
+function depart(){
   entered=true
   lens.guides.begin()
   if(!preview)lamps.start()
@@ -130,7 +130,7 @@ arrival(letters?identify:async()=>{},()=>{
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()})
   addEventListener('online',sync)
   document.body.style.touchAction='none'
-},lens.guides.connect)
+}
 async function init(){
   try{
     const res=await fetch('orbit.bin')
@@ -140,7 +140,38 @@ async function init(){
   draw=scene(orbit,met,lens)
   lastUi=-1
 }
-init()
+const sceneReady=init()
+const opening=new URLSearchParams(location.search).get('opening')
+const standardArrival=()=>arrival(letters?identify:async()=>{},depart,lens.guides.connect)
+if(opening==='window'||opening==='earth'){
+  $('credits').hidden=$('skipCredits').hidden=true
+  import('./window/opening.mjs?v=window1').then(({windowOpening,aimAtEarth})=>{
+    windowOpening({direct:opening==='earth',async enter(){
+      await sceneReady
+      if(!draw)throw Error('Orbit unavailable')
+      if(letters)await identify('')
+      $('lightHere').checked=false
+      voyage?.exit()
+      const flight=$('flight')
+      flight.removeAttribute('inert')
+      flight.removeAttribute('aria-hidden')
+      depart()
+      const deadline=performance.now()+15000
+      const waitFor=async ready=>{
+        while(!ready()){
+          if(performance.now()>deadline)throw Error('Earth not ready')
+          await new Promise(resolve=>requestAnimationFrame(resolve))
+        }
+      }
+      await waitFor(()=>offset!==undefined)
+      aimAtEarth(lens,now())
+      await waitFor(()=>lens.limit===0||(lens.z===1&&!$('locate').hidden))
+    }})
+  }).catch(()=>{
+    $('credits').hidden=$('skipCredits').hidden=false
+    standardArrival()
+  })
+}else standardArrival()
 function show(title,text,withDate=false){
   dialog.querySelector('h2').textContent=title
   dialog.querySelector('article').textContent=text
@@ -452,3 +483,4 @@ addEventListener('keydown',event=>{if(event.target!==update)update.hidden=true})
 setInterval(checkRelease,180000)
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkRelease()})
 addEventListener('online',checkRelease)
+

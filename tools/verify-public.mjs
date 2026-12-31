@@ -27,7 +27,7 @@ async function check() {
       'dial.mjs','lanterns.mjs','city-labels.mjs','scene.mjs','globe.mjs','canvas-earth.mjs','clouds.webp','surface.mjs','mailbox.mjs','sky-posts.mjs','location.mjs','mail.css','places/0.bin',
       'motion-v4/controls.js','motion-v4/show.js','motion-v4/arms.js','motion-v4/cast.js',
       ...['badge','uniform','chat-back','chat-face','chat-glasses','chat-hair','chat-star','work-back','work-face','work-hair'].map(key=>'motion-v4/'+key+'.webp'),
-      'motion-v4/demo.mp4',
+      'motion-v4/demo.mp4','window/opening.mjs','window/start.jpg','window/opening.mp4',
       'motion-v5/pencil.js','motion-v5/portrait.js','motion-v5/hands.js','motion-v5/scene.js',
       'motion-v5/controls.js','motion-v5/poses.webp',
       ...['chat-back','chat-face','chat-hair','chat-star','chat-glasses','work-back','work-face',
