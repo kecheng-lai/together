@@ -235,7 +235,7 @@ export function timelineInput({line,lens,now,blocked,information,entered,ready,e
       const match=lens.archive.nearest(near,resolution()*12)
       if(match>=0){
         drag=null
-        lens.story.readTick(match)
+        lens.story.openTick(match)
         return
       }
     }

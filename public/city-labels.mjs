@@ -1,5 +1,5 @@
 import {pan} from './passage.mjs?v=aim1'
-import {beacons} from './museum/beacons.mjs?v=aim1'
+import {beacons} from './museum/beacons.mjs?v=order1'
 import {projectPoint,ease,sidereal,wrap} from './camera.mjs'
 import {localTime,scenes,imagine} from './moments.mjs?v=camp1'
 import {english,tr} from './language.mjs?v=camp1'

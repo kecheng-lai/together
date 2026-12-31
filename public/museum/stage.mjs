@@ -1,7 +1,7 @@
 import * as T from '../three.module.min.js'
 import {GLTFLoader,OrbitControls} from './addons.mjs'
 import {tr} from '../language.mjs?v=camp1'
-import {install} from './sets.mjs?v=light1'
+import {install} from './sets.mjs?v=order1'
 import {profile,shot} from './direction.mjs'
 import {ease} from '../camera.mjs'
 import {sky} from './sky.mjs'
@@ -20,6 +20,31 @@ export function release(root){
    }
  })
  for(const r of resources){r.dispose();if(r.isTexture)r.image?.close?.()}
+}
+// Keep at most the next scene's glTF assets. Hand off ownership on entry
+// so disposing the scene can close its ImageBitmaps without affecting replays.
+const models={
+ summer:['lamp','notebook'],eliza:['lamp'],alex:['lamp','chip'],attention:['lamp'],chat:['lamp'],
+ vostok:['rocket','pad'],apollo:['eagle','suit'],voyager:['voyager'],dot:['voyager'],
+ chess:['chess'],hubble:['hubble'],iss:['iss'],webb:['webb']
+}
+const pending=new Map()
+const loader=new GLTFLoader()
+const loadRoot=name=>loader.loadAsync(new URL(name+'.gltf',import.meta.url).href).then(g=>g.scene)
+export function prefetch(id){
+ const wanted=models[id]??[]
+ for(const [name,request] of pending){
+   if(wanted.includes(name))continue
+   pending.delete(name)
+   request.then(release,()=>{})
+ }
+ if(/2g|3g/.test(navigator.connection?.effectiveType))return
+ for(const name of wanted){
+   if(pending.has(name))continue
+   const request=loadRoot(name)
+   pending.set(name,request)
+   request.catch(()=>{if(pending.get(name)===request)pending.delete(name)})
+ }
 }
 export async function stage(canvas,item,targets,read,caption,reduced){
  const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true})
@@ -45,7 +70,7 @@ export async function stage(canvas,item,targets,read,caption,reduced){
    }
  }
  let w=0,h=0,last=-1,dirty=true,disposed=false,animate
- const beacons=[],loader=new GLTFLoader()
+ const beacons=[]
  function dispose(){
    if(disposed)return
    disposed=true
@@ -56,7 +81,9 @@ export async function stage(canvas,item,targets,read,caption,reduced){
    renderer.forceContextLoss()
  }
  async function load(name){
-   const {scene:root}=await loader.loadAsync(new URL(name+'.gltf',import.meta.url).href)
+   const request=pending.get(name)??loadRoot(name)
+   pending.delete(name)
+   const root=await request
    if(disposed){release(root);throw Error('Gallery closed')}
    root.traverse(o=>{
      if(!o.isMesh)return
@@ -138,14 +165,25 @@ export async function stage(canvas,item,targets,read,caption,reduced){
    controls.update()
  }
  try{
-   planet=await sky(scene,item.id,lights.tier,lights.sun)
-   animate=await install({scene,load,spot,caption,item,canvas,pick,read,tier:lights.tier,reduced})
+   // Settle both builders before disposing a failed scene. They own objects
+   // in the same scene and can complete in either order.
+   const [background,objects]=await Promise.allSettled([
+     sky(scene,item.id,lights.tier,lights.sun),
+     install({scene,load,spot,caption,item,canvas,pick,read,tier:lights.tier,reduced})
+   ])
+   if(objects.status==='rejected')throw objects.reason
+   if(background.status==='rejected')throw background.reason
+   animate=objects.value
+   planet=background.value
    canvas.onclick=e=>{
      if(!press||Math.hypot(e.clientX-press[0],e.clientY-press[1])>5||e.detail>1)return
      const hit=pick(e)
      if(hit)animate.pick?.(hit)
    }
    resize()
+   // Let the browser keep handling input while the GPU compiles the shaders.
+   if(renderer.extensions.has('KHR_parallel_shader_compile')&&renderer.compileAsync)
+     await renderer.compileAsync(scene,camera)
  }catch(e){dispose();throw e}
  function draw(p){
    if(transition!==undefined){

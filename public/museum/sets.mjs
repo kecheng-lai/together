@@ -6,7 +6,7 @@ import {move,scores,position} from './scores.mjs'
 
 import {pi,metal,add,mesh,ball,block,disc,mount} from './props.mjs'
 import {softSpot} from './light.mjs'
-import {office,room,walnut} from './study.mjs'
+import {office,room,walnut} from './study.mjs?v=order1'
 import {articulate} from './webb.mjs'
 
 // Idle views are at the event site. No floating base or detachable display plinth.

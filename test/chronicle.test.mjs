@@ -1,3 +1,4 @@
+import {sequence} from '../public/museum/sequence.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile,readdir} from 'node:fs/promises'
@@ -77,4 +78,50 @@ test('swipes traverse every event by historical time, skipping closed and future
     assert.equal(adjacentEvent(instants[i],1,instants[i]),-1)
   }
   assert.equal(adjacentEvent(now,-1,now,i=>i!==order.at(-1)),order.at(-2))
+})
+
+test('only opening the next scene advances the sequence, independently of stars',t=>{
+  const data=new Map()
+  globalThis.localStorage={getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)}
+  t.after(()=>{delete globalThis.localStorage})
+  const fresh=()=>sequence(()=>Infinity,()=>false)
+  const path=fresh(),otherTab=fresh()
+  const order=instants.map((_,i)=>i).sort((a,b)=>instants[a]-instants[b])
+  for(const [n,i] of order.entries()){
+    assert.equal(path.next(),i)
+    for(const j of order.slice(n+1)){
+      assert.equal(path.allows(j),false)
+      assert.equal(path.enter(j),false)
+    }
+    path.complete(i)
+    assert.equal(path.seen.size,0)
+    assert.ok(path.enter(i))
+    assert.ok(path.enter(0))
+    otherTab.merge()
+    for(const s of [path,otherTab,fresh()]){
+      assert.equal(s.next(),order[n+1]??-1)
+      assert.ok(s.allows(i))
+      assert.equal(s.seen.size,0)
+    }
+  }
+  path.complete(0)
+  assert.deepEqual([...fresh().seen],[exhibits[0].date])
+})
+
+test('legacy stars, closed days and future dates do not block the earliest eligible scene',t=>{
+  const data=new Map([['together.museum.visits.1',JSON.stringify([exhibits[0].date,exhibits[4].date])]])
+  globalThis.localStorage={getItem:k=>data.get(k),setItem(){throw Error('storage disabled')}}
+  t.after(()=>{delete globalThis.localStorage})
+  let now=instants[2]
+  const path=sequence(()=>now,i=>i===1)
+  assert.equal(path.next(),2)
+  assert.ok(path.allows(0))
+  assert.ok(!path.allows(1)&&!path.allows(4))
+  path.enter(2)
+  assert.equal(path.next(),-1)
+  now=Infinity
+  assert.equal(path.next(),3)
+  assert.ok(path.allows(4))
+  path.enter(3)
+  assert.equal(path.next(),5)
 })

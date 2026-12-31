@@ -33,7 +33,7 @@ export function approach(box,item,anchor,reduced){
  const canvas=document.createElement('canvas'),note=document.createElement('span')
  layer.append(canvas,note);box.append(layer)
  const x=anchor.left+anchor.width/2,y=anchor.top+anchor.height/2
- const duration=reduced?0:space.has(item.id)?1400:2950
+ const duration=reduced?0:space.has(item.id)?260:420
  const transform='translate('+(innerWidth/2-x)+'px,'+(innerHeight/2-y)+'px) scale(5.5)'
  const opt={duration:duration*.64,easing:'cubic-bezier(.45,.03,.48,1)',fill:'forwards'}
  spaceLayer.style.transformOrigin=x+'px '+y+'px'
@@ -46,7 +46,8 @@ export function approach(box,item,anchor,reduced){
  if(!reduced&&!space.has(item.id))fetch(new URL('./sites/'+path+'.bin',import.meta.url)).then(async r=>{
    if(!r.ok||!layer.isConnected)return
    const ctx=canvas.getContext('2d')
-   canvas.width=canvas.height=moon?256:1200
+   canvas.width=canvas.height=moon?256:600
+   if(!moon)ctx.scale(.5,.5)
    if(moon)terrain(ctx,new Uint8Array(await r.arrayBuffer()))
    else map(ctx,await r.json())
    note.textContent=at+'\n'+coordinates+'　·　'+(moon?'NASA / LROC':tr('现代定位图','Modern locator')+' © OpenStreetMap / OpenFreeMap')
@@ -55,13 +56,14 @@ export function approach(box,item,anchor,reduced){
  canvas.animate([{transform:'scale(.7)'},{offset:.28,transform:'scale(.7)'},{transform:'scale(3)'}],{duration,fill:'forwards'})
  const ready=arrival.finished.catch(()=>{})
  function enter(){
+   if(!layer.isConnected)return
    box.classList.remove('approaching')
    layer.remove()
    zoom.cancel()
  }
  function restore(){
    zoom.cancel()
-   if(!reduced)spaceLayer.animate([{transform},{transform:'none'}],{duration:700,easing:'ease-out'}).finished.catch(()=>{}).then(()=>{
+   if(!reduced)spaceLayer.animate([{transform},{transform:'none'}],{duration:290,easing:'ease-out'}).finished.catch(()=>{}).then(()=>{
      if(!box.open)spaceLayer.style.transformOrigin=''
    })
    else spaceLayer.style.transformOrigin=''

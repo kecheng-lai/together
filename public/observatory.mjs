@@ -15,6 +15,8 @@ function element(tag,copy){
 }
 const atCity=(city,n)=>localTime(city,n)
 const name=p=>english?p.en:p.city
+const actionDays=instants.map(t=>date(t))
+const fourthDay=date(fourth)
 const sessionKey='together.story.days.1'
 export function observatory(lens,line,tour,toast,stopDrag){
   const radio=lens.guides,paper=$('paper'),body=$('paperBody'),notice=$('returnLight')
@@ -101,20 +103,20 @@ export function observatory(lens,line,tour,toast,stopDrag){
       back()
     },true)
   }
-  function history(back=menu,sites=null){
-    sheet(tr('共同编年史','A shared timeline'),tr('选一个年代，点蓝标走进现场。星星标记你参与过的瞬间。','Choose a date, then tap its blue beacon. Stars mark moments you took part in.'),'',tr('返回','Back'),null,back)
+  function history(back=menu){
+    sheet(tr('共同编年史','A shared timeline'),tr('按年代依次点开现场。已看过的可以回看，完成动作会点亮星星。','Open each scene in order. Revisit earlier scenes and earn stars by completing their actions.'),'',tr('返回','Back'),null,back)
     records.forEach(([d,zh,en],i)=>{
-      if(sites&&!sites.includes(i))return
+      if(!lens.archive.allows(i))return
       const b=element('button',tr(zh,en))
       if(d==='2021-12-25')b.textContent=tr('2022 · 韦布主镜展开','2022 · Webb unfolds')
       if(d==='1990-04-24')b.textContent=tr('1990 · 释放哈勃','1990 · Hubble deployment')
       b.className='entryTick'
       if(lens.archive?.seen.has(d))b.prepend('✧　')
-      b.disabled=locked(i)||instants[i]>lens.now
-      b.onclick=()=>{paper.close();document.body.style.touchAction='none';visit(i)}
+      if(i===lens.archive.next)b.prepend(tr('下一站　','Next  '))
+      b.onclick=()=>{paper.close();document.body.style.touchAction='none';openTick(i)}
       body.append(b)
     })
-    if(sites)return
+    if(lens.now<lens.target&&lens.archive.next>=0)return
     const next=element('button',tr('2027 · 留给你的一页','2027 · Your page'))
     next.className='entryTick'
     next.disabled=lens.now<lens.target
@@ -137,17 +139,22 @@ export function observatory(lens,line,tour,toast,stopDrag){
     body.append(next)
   }
   function locked(i){
-    return closed.has(records[i][0])||closed.has(date(instants[i]))||
-      (records[i][0]==='2016-03-15'&&closed.has(date(fourth)))
+    return closed.has(records[i][0])||closed.has(actionDays[i])||
+      (records[i][0]==='2016-03-15'&&closed.has(fourthDay))
   }
-  function visit(i,browse=false){
+  function openTick(i,anchor){
+    visit(i,false,true,anchor)
+  }
+  function visit(i,browse=false,direct=false,anchor){
     if(returning||instants[i]>lens.now)return
     if(locked(i))return toast(tr('那一天已经合上了。','That day is closed.'))
+    if(!lens.archive.allows(i))return
     tour?.exit()
     radio.close()
     stopDrag()
     idle=performance.now()
-    lens.archive.visit(i,browse)
+    if(direct)lens.archive.enter(i,anchor)
+    else lens.archive.visit(i,browse)
   }
   function replay(){
     lens.archive?.clear()
@@ -461,7 +468,7 @@ export function observatory(lens,line,tour,toast,stopDrag){
   }
   return {menu,replay,lit,tick,timeTick,closed,
     get busy(){return dialogOpen},
-    canVisit:i=>!locked(i),readTick:visit,pickSite:ids=>history(()=>{},ids),archive:()=>history(()=>{}),
+    locked,canVisit:i=>lens.archive.allows(i),readTick:visit,openTick,archive:()=>history(()=>{}),
     windowQuestions(done){
       arriving=true
       depart=()=>{arriving=false;done()}

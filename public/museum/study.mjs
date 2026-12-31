@@ -79,7 +79,8 @@ function laptop(scene){
 }
 export async function office({scene,load,item:{id}}){
  const summer=id==='summer',paper=id==='eliza',chips=id==='alex',chat=id==='chat'
- const lamp=mount(scene,await load('lamp'),1.32,-1.38,1.4,.22)
+ const [light,prop]=await Promise.all([load('lamp'),summer?load('notebook'):chips?load('chip'):null])
+ const lamp=mount(scene,light,1.32,-1.38,1.4,.22)
  lamp.rotation.y=Math.PI+.6
  const bulb=add(scene,new T.PointLight(0xffbb70,2.6,3.9),-.96,2.36,.56)
 
@@ -87,7 +88,7 @@ export async function office({scene,load,item:{id}}){
  let x=.2,y=2.02,z=-.265,w=1.78,angle=-.12
  if(summer){
    add(scene,new T.PointLight(0xffe9c0,6.2,5.8),-.19,3.24,.82)
-   mount(scene,await load('notebook'),1.25,.1,1.4,.24)
+   mount(scene,prop,1.25,.1,1.4,.24)
    x=.24;y=2.24;z=-1.09;w=2.62;angle=0
    block(scene,[2.82,1.59,.1],walnut(),x,y,z-.056)
    block(scene,[2.8,.05,.2],metal(0x916344),x,1.47,z)
@@ -96,7 +97,7 @@ export async function office({scene,load,item:{id}}){
    terminal(scene)
    x=.17;y=2.11;z=-.082;w=1.38;angle=-.24
  }else if(chips){
-   const board=await load('chip')
+   const board=prop
    for(const [i,cx] of [-.46,.82].entries()){
      mount(scene,i?board.clone():board,1.19,cx,1.407,.33)
      block(scene,[.57,.124,.56],metal(0x273946,.64),cx,1.54,.32)

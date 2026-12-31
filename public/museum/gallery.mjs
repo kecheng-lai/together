@@ -1,8 +1,14 @@
-import {approach} from './approach.mjs'
+import {approach} from './approach.mjs?v=order1'
 import {atSite} from './events.mjs'
 import {gate,intervention} from './actions.mjs?v=light1'
 import {tr,english} from '../language.mjs?v=camp1'
-import {duet,phrasing} from '../duet.mjs?v=station2'
+import {duet,phrasing} from '../duet.mjs?v=contact3'
+
+const stageModule=()=>import('./stage.mjs?v=order1')
+export function warm(id){
+  if(typeof window==='undefined'||navigator.connection?.saveData)return
+  stageModule().then(m=>m.prefetch(id)).catch(()=>{})
+}
 
 export function gallery(box,item,leave,complete,anchor,setDay){
   box.classList.add('approaching')
@@ -12,7 +18,7 @@ export function gallery(box,item,leave,complete,anchor,setDay){
   box.innerHTML=`
     <div class="studio"><canvas class="display" tabindex="0"></canvas>
       <div class="targets"></div><div role="status" class="status"></div></div>
-    <header><button class="exit">←　${tr('返回地标','Back to beacon')}</button>
+    <header><button class="exit">←　${tr('返回航行视图','Back to view')}</button>
       <h2 id="exhibitTitle"></h2><p></p><small></small></header>
     <button class="resetView">⟳　${tr('复位','Reset view')}</button>
     <div class="narrator"><canvas width="478" height="338"></canvas><span><b></b><em></em></span></div>
@@ -119,7 +125,7 @@ export function gallery(box,item,leave,complete,anchor,setDay){
   }
   box.showModal()
   const flight=approach(box,item,anchor||canvas.getBoundingClientRect(),reduced)
-  text('.status',tr('正在接近现场…','Approaching…'))
+  text('.status',tr('正在加载模型，可先查看档案','Loading model · Archive available'))
   function loop(ms){
     const dt=Math.min(600,ms-(last||ms))
     last=ms
@@ -144,14 +150,21 @@ export function gallery(box,item,leave,complete,anchor,setDay){
     frame=requestAnimationFrame(loop)
   }
   frame=requestAnimationFrame(loop)
-  import('./stage.mjs?v=light1').then(m=>m.stage(canvas,item,el('.targets'),read,el('.cue'),reduced))
+  // Let visitors read the archive or leave while a heavy model streams.
+  play.disabled=el('.resetView').disabled=true
+  flight.ready.then(()=>{if(!stopped)flight.enter()})
+  stageModule().then(m=>stopped?null:m.stage(canvas,item,el('.targets'),read,el('.cue'),reduced))
     .then(async stage=>{
+      if(!stage)return
+      if(stopped){stage.dispose();return}
+      try{stage.draw(0)}catch(err){stage.dispose();throw err}
       await flight.ready
       if(stopped){stage.dispose();return}
-      flight.enter()
       model=stage
+      last=0
+      play.disabled=el('.resetView').disabled=false
       text('.status','')
-      canvas.focus()
+      if(panel.hidden)canvas.focus()
     }).catch(err=>{
       if(stopped)return
       flight.enter()
