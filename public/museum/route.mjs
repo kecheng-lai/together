@@ -2,8 +2,8 @@ import {exhibits} from './collection.mjs'
 import {tr} from '../language.mjs?v=camp1'
 import {instants as dates,fourth,space,atSite} from './events.mjs'
 import {projectPoint,projectVector,sidereal,wrap} from '../camera.mjs'
-import {gallery,warm} from './gallery.mjs?v=relay11'
-import {sequence} from './sequence.mjs?v=relay11'
+import {gallery,warm} from './gallery.mjs?v=relay12'
+import {sequence} from './sequence.mjs?v=relay12'
 
 
 const years=dates.map(t=>new Date(t+28800000).getUTCFullYear())
@@ -38,6 +38,11 @@ export function chronicle(lens,line,span){
    return next<0?allows(i):i===next
  }
  let warmed=-1
+ function prepare(i){
+   if(i<0||warmed===i)return
+   warmed=i
+   warm(exhibits[i].id)
+ }
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
  let dismissed=-1,lastWheel=-Infinity,lastStep=-Infinity,direction=0,wheelSum=0,preview=false
  let pending=null,held=null
@@ -85,6 +90,7 @@ export function chronicle(lens,line,span){
  function enter(i,anchor=button){
    if(pending||modal.open||!allows(i))return
    const rect=anchor.getBoundingClientRect()
+   prepare(i)
    visit(i)
    pending={i,rect}
    if(!line.gliding)arrive()
@@ -110,7 +116,7 @@ export function chronicle(lens,line,span){
    },rect,second=>{
      held=second?fourth:dates[i]
      line.seek(held,lens.now)
-   },lens)
+   },lens,()=>prepare(path.following(i)))
    lens.revision++
  }
  function open(){
@@ -235,10 +241,7 @@ export function chronicle(lens,line,span){
    }
    const next=path.next()
    const mid=middle()&&!current
-   if(mid&&!modal.open&&next>=0&&next!==warmed){
-     warmed=next
-     warm(exhibits[next].id)
-   }
+   if(mid&&!modal.open)prepare(next)
    near=line.live||line.gliding||lens.passage?.holding?-1:nearestEvent(t,Math.max(86400000*.2,span()*.06),lens.now,visible)
    if(near!==dismissed)dismissed=-1
    if(near===dismissed||mid&&near!==next)near=-1

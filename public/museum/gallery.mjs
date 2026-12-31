@@ -6,20 +6,22 @@ import {duet,phrasing,stationDuet} from '../duet.mjs?v=relay11'
 
 import {sceneScore,scoreFor,playLength} from './score.mjs?v=relay11'
 
-const stageModule=()=>import('./stage.mjs?v=order1')
+const stageModule=()=>import('./stage.mjs?v=relay12')
 export function warm(id){
   if(typeof window==='undefined'||navigator.connection?.saveData)return
   stageModule().then(m=>m.prefetch(id)).catch(()=>{})
 }
 
-export function gallery(box,item,leave,complete,anchor,setDay,lens){
+export function gallery(box,item,leave,complete,anchor,setDay,lens,prepareNext){
   box.classList.add('approaching')
   box.dataset.site=item.id
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
   const {photos,id}=item
   box.innerHTML=`
-    <div class="studio"><canvas class="display" tabindex="0"></canvas>
-      <div class="targets"></div><div role="status" class="status"></div></div>
+    <div class="studio"></div>
+    <div class="loading"><div role="status" class="status"></div>
+      <div class="recovery" hidden><button class="retry"></button><button class="continue"></button></div>
+    </div>
     <img class="still" hidden alt=""><canvas hidden class="stationShot" width="720" height="1280"></canvas>
     <div class="journal" hidden></div>
     <header><button class="exit">←　${tr('返回航行视图','Back to view')}</button>
@@ -39,8 +41,11 @@ export function gallery(box,item,leave,complete,anchor,setDay,lens){
   text('h2',tr(...item.title))
   text('header p',atSite(item)+'　·　'+tr(...item.place))
   text('header small',tr('现场示意　/　拖动环绕，双指或滚轮缩放','Reconstruction　/　Drag to orbit, pinch or scroll to zoom'))
-  const canvas=el('.display'),panel=el('aside'),bar=el('progress'),play=el('.play')
-  canvas.setAttribute('aria-label',tr('现场，方向键旋转，加减键缩放','3D scene. Arrow keys rotate, plus and minus zoom.'))
+  const panel=el('aside'),bar=el('progress'),play=el('.play')
+  const recovery=el('.recovery')
+  let canvas,controller,timer
+  text('.retry',tr('重新加载','Retry'))
+  text('.continue',tr('仅看剧情','Continue without 3D'))
   bar.setAttribute('aria-label',tr('历史重现进度','Reenactment progress'))
   let page=0,frame,model,stopped=false,progress=0,playing=true,last=0
   const action=el('.action'),next=el('.onward'),still=el('.still'),journal=el('.journal')
@@ -59,6 +64,7 @@ export function gallery(box,item,leave,complete,anchor,setDay,lens){
     intervention(action,item,model,step,answer=>{
       if(id==='eliza')cues=sceneScore(id,answer)
       step++
+      if(step===limits.length)prepareNext?.()
       cursor++
       waiting=false
       play.disabled=false
@@ -179,7 +185,8 @@ export function gallery(box,item,leave,complete,anchor,setDay,lens){
     flight.restore()
     stopped=true
     cancelAnimationFrame(frame)
-    model?.dispose()
+    clearTimeout(timer)
+    controller?.abort()
     box.replaceChildren()
     box.classList.remove('reading','approaching')
     box.oncancel=box.onclose=null
@@ -203,8 +210,7 @@ export function gallery(box,item,leave,complete,anchor,setDay,lens){
     run(!playing)
   }
   box.showModal()
-  const flight=approach(box,item,anchor||canvas.getBoundingClientRect(),reduced)
-  text('.status',tr('正在加载模型，可先查看档案','Loading model · Archive available'))
+  const flight=approach(box,item,anchor||box.getBoundingClientRect(),reduced)
   function loop(ms){
     const dt=Math.min(600,ms-(last||ms))
     last=ms
@@ -251,24 +257,58 @@ export function gallery(box,item,leave,complete,anchor,setDay,lens){
   // Let visitors read the archive or leave while a heavy model streams.
   play.disabled=el('.resetView').disabled=true
   flight.ready.then(()=>{if(!stopped)flight.enter()})
-  stageModule().then(m=>stopped?null:m.stage(canvas,item,el('.targets'),read,el('.cue'),reduced))
-    .then(async stage=>{
-      if(!stage)return
-      if(stopped){stage.dispose();return}
-      try{stage.draw(0)}catch(err){stage.dispose();throw err}
+  function recover(message){
+    text('.status',message)
+    recovery.hidden=false
+  }
+  async function load(retry=false){
+    clearTimeout(timer)
+    controller?.abort()
+    controller=new AbortController()
+    const {signal}=controller
+    recovery.hidden=true
+    text('.status',tr('正在加载模型，可先查看档案','Loading model · Archive available'))
+    const studio=el('.studio')
+    studio.innerHTML='<canvas class="display" tabindex="0" inert></canvas><div class="targets" inert></div>'
+    canvas=el('.display')
+    canvas.setAttribute('aria-label',tr('现场，方向键旋转，加减键缩放','3D scene. Arrow keys rotate, plus and minus zoom.'))
+    const targets=el('.targets')
+    timer=setTimeout(()=>recover(tr('模型加载较慢，可以继续等待。','Still loading. You can wait or retry.')),10000)
+    try{
+      const module=await stageModule()
+      if(signal.aborted)return
+      const stage=await module.stage(canvas,item,targets,read,el('.cue'),reduced,{signal,retry})
+      if(signal.aborted)return
+      stage.draw(0)
       await flight.ready
-      if(stopped){stage.dispose();return}
+      if(signal.aborted)return
+      clearTimeout(timer)
       model=stage
       last=0
+      canvas.inert=targets.inert=false
       play.disabled=el('.resetView').disabled=false
+      recovery.hidden=true
       text('.status','')
       if(panel.hidden)canvas.focus()
-    }).catch(err=>{
-      if(stopped)return
+    }catch(err){
+      if(signal.aborted)return
+      clearTimeout(timer)
+      controller.abort()
       flight.enter()
-      console.warn('Museum exhibit',err)
-      text('.status',tr('三维现场暂不可用，仍可参与对话与操作。','3D unavailable. Dialogue and controls are available.'))
-      model={reset(){},draw(){},change(){},guide(){},setAction(){},dispose(){}}
-      play.disabled=false
-    })
+      console.warn('Museum exhibit',id,err)
+      recover(tr('三维现场加载失败，仍可查看档案。','3D unavailable. The archive is still available.'))
+    }
+  }
+  el('.retry').onclick=()=>load(true)
+  el('.continue').onclick=()=>{
+    clearTimeout(timer)
+    controller.abort()
+    recovery.hidden=true
+    text('.status','')
+    el('.studio').replaceChildren()
+    model={reset(){},draw(){},change(){},guide(){},setAction(){}}
+    last=0
+    play.disabled=false
+  }
+  load()
 }

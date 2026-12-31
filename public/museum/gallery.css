@@ -40,7 +40,7 @@
 #museum .targets button{position:absolute;width:44px;transform:translate(-50%,-50%);pointer-events:auto;color:#daefff;font-size:13px}
 .targets span{display:none;bottom:88%}
 .targets button:is(:hover,:focus-visible) span{display:block}
-#museum header,.resetView,.transport,.narrator,.status,.cue{position:absolute}
+#museum header,.resetView,.transport,.narrator,.loading,.cue{position:absolute}
 #museum header{top:max(3%,env(safe-area-inset-top));left:4%;pointer-events:none;text-shadow:0 1px 6px #000,0 1px 12px #000}
 #museum .exit{pointer-events:auto}
 #museum h2{font:300 clamp(23px,3vw,56px)/1.35 var(--serif);margin:2vh 0 6px;letter-spacing:.12em}
@@ -56,8 +56,10 @@
 .transport{bottom:max(2.8%,env(safe-area-inset-bottom));left:26%;right:4%;display:flex;gap:18px;align-items:center}
 #museum .play{font:18px Inter;width:40px}
 .transport progress{accent-color:#efc28b;flex:1;min-width:30px;height:4px;margin-right:13vw}
-.cue,.status{left:50%;transform:translateX(-50%);text-align:center;bottom:9%;text-shadow:0 0 6px black;pointer-events:none}
-.status{top:45%;bottom:auto}
+.cue,.loading{left:50%;transform:translateX(-50%);text-align:center;bottom:9%;text-shadow:0 0 6px black;pointer-events:none}
+#museum .loading{top:43%;bottom:auto;width:min(92%,440px);z-index:2}
+#museum .recovery button{pointer-events:auto;border:1px solid #8ccdff85;background:#081a2c;border-radius:24px;padding:0 16px;margin:12px 4px 0}
+#museum .display[inert]{cursor:progress}
 #museum aside{position:absolute;right:0;top:0;height:100%;width:min(440px,42vw);overflow:auto;padding:4vh clamp(22px,3vw,52px);background:#08121df5;border-left:1px solid #a3c5e72a;box-shadow:-30px 0 90px #0007;touch-action:pan-y;overscroll-behavior:contain;user-select:text}
 #museum h3{font:normal 25px var(--serif);letter-spacing:.09em}
 #museum figure{margin:0}

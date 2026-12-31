@@ -4,7 +4,7 @@ import {tr} from '../language.mjs?v=camp1'
 import {install} from './sets.mjs?v=order1'
 import {profile,shot} from './direction.mjs'
 import {ease} from '../camera.mjs'
-import {sky} from './sky.mjs'
+import {sky} from './sky.mjs?v=relay12'
 import {illuminate,treat} from './light.mjs'
 
 const V=T.Vector3
@@ -30,7 +30,7 @@ const models={
 }
 const pending=new Map()
 const loader=new GLTFLoader()
-const loadRoot=name=>loader.loadAsync(new URL(name+'.gltf',import.meta.url).href).then(g=>g.scene)
+const loadRoot=(name,source=loader)=>source.loadAsync(new URL(name+'.gltf',import.meta.url).href).then(g=>g.scene)
 export function prefetch(id){
  const wanted=models[id]??[]
  for(const [name,request] of pending){
@@ -46,10 +46,25 @@ export function prefetch(id){
    request.catch(()=>{if(pending.get(name)===request)pending.delete(name)})
  }
 }
-export async function stage(canvas,item,targets,read,caption,reduced){
+export async function stage(canvas,item,targets,read,caption,reduced,{signal,retry=false}={}){
+ // Three.js joins in-flight loads by URL. A retry must not join a stalled buffer.
+ const manager=new T.LoadingManager()
+ if(retry){
+   const stamp=Date.now()
+   manager.setURLModifier(url=>{
+     if(/^(data:|blob:)/.test(url))return url
+     const fresh=new URL(url,import.meta.url)
+     fresh.searchParams.set('retry',stamp)
+     return fresh.href
+   })
+ }
+ const source=new GLTFLoader(manager)
  const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true})
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(34,1,.02,90)
  const controls=new OrbitControls(camera,canvas)
+ // An early pointerdown used to cancel composition before the camera
+ // had moved off the origin. Only take input after the first visible draw.
+ controls.enabled=false
  const surface=profile(item.id)!=='orbit'
  controls.enablePan=false
  controls.minDistance=.54
@@ -74,15 +89,17 @@ export async function stage(canvas,item,targets,read,caption,reduced){
  function dispose(){
    if(disposed)return
    disposed=true
+   signal?.removeEventListener('abort',dispose)
    controls.dispose()
    release(scene)
    lights.dispose()
    renderer.dispose()
    renderer.forceContextLoss()
  }
+ signal?.addEventListener('abort',dispose,{once:true})
  async function load(name){
-   const request=pending.get(name)??loadRoot(name)
-   pending.delete(name)
+   const request=retry?loadRoot(name,source):pending.get(name)??loadRoot(name,source)
+   if(!retry)pending.delete(name)
    const root=await request
    if(disposed){release(root);throw Error('Gallery closed')}
    root.traverse(o=>{
@@ -127,9 +144,10 @@ export async function stage(canvas,item,targets,read,caption,reduced){
    if(automatic)compose(Math.max(0,last))
    dirty=true
  }
- controls.addEventListener('start',()=>automatic=false)
+ controls.addEventListener('start',()=>{if(controls.enabled)automatic=false})
  controls.addEventListener('change',()=>dirty=true)
  canvas.onkeydown=e=>{
+   if(!controls.enabled)return
    const offset=camera.position.clone().sub(controls.target)
    const orb=new T.Spherical().setFromVector3(offset)
    if(e.key==='ArrowLeft')orb.theta-=.14
@@ -157,6 +175,7 @@ export async function stage(canvas,item,targets,read,caption,reduced){
  let press
  canvas.addEventListener('pointerdown',e=>{press=[e.clientX,e.clientY]})
  canvas.ondblclick=e=>{
+   if(!controls.enabled)return
    const hit=pick(e)
    if(!hit)return
    automatic=false
@@ -165,16 +184,21 @@ export async function stage(canvas,item,targets,read,caption,reduced){
    controls.update()
  }
  try{
-   // Settle both builders before disposing a failed scene. They own objects
-   // in the same scene and can complete in either order.
-   const [background,objects]=await Promise.allSettled([
-     sky(scene,item.id,lights.tier,lights.sun),
-     install({scene,load,spot,caption,item,canvas,pick,read,tier:lights.tier,reduced})
+   // The spacecraft can be shown while Earth textures are still in flight.
+   // For the three Earth photographs the planet itself is the subject.
+   const layer=new T.Group()
+   const background=sky(layer,item.id,lights.tier,lights.sun,manager).then(update=>{
+     if(disposed){release(layer);return}
+     if(update){scene.add(layer);planet=update;dirty=true}
+   })
+   const required=['rise','marble','dot'].includes(item.id)
+   if(!required)background.catch(err=>{if(!disposed)console.warn('Museum background',err)})
+   const [objects]=await Promise.all([
+     install({scene,load,spot,caption,item,canvas,pick,read,tier:lights.tier,reduced}),
+     required?background:null
    ])
-   if(objects.status==='rejected')throw objects.reason
-   if(background.status==='rejected')throw background.reason
-   animate=objects.value
-   planet=background.value
+   if(disposed)throw Error('Gallery closed')
+   animate=objects
    canvas.onclick=e=>{
      if(!press||Math.hypot(e.clientX-press[0],e.clientY-press[1])>5||e.detail>1)return
      const hit=pick(e)
@@ -200,6 +224,7 @@ export async function stage(canvas,item,targets,read,caption,reduced){
    animate(p)
    planet?.(camera,controls,p,canvas.height,action)
    renderer.render(scene,camera)
+   controls.enabled=true
    for(const {obj,point,btn} of beacons){
      const q=obj.localToWorld(point.clone()).project(camera)
      btn.hidden=!obj.visible||Math.abs(q.x)>.96||Math.abs(q.y)>.83||q.z>1

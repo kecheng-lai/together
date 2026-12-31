@@ -15,8 +15,8 @@ const skies={
  iss:[.12,-1.24,1.10,26,22],hubble:[-.25,-1.18,1.03,-61,11],
  webb:[-.33,.202,.037,111,25],dot:[.235,.19,.006,121,13]
 }
-async function map(name,limit){
- const t=await new T.TextureLoader().loadAsync(new URL('../'+name,import.meta.url).href)
+async function map(name,limit,manager){
+ const t=await new T.TextureLoader(manager).loadAsync(new URL('../'+name,import.meta.url).href)
  t.wrapS=T.RepeatWrapping
  if(t.image.width>limit){
    const c=document.createElement('canvas')
@@ -26,11 +26,11 @@ async function map(name,limit){
  }
  return {value:t}
 }
-export async function sky(scene,id,quality,sun){
+export async function sky(scene,id,quality,sun,manager){
  if(!skies[id])return
  const [x,y,r,lon,lat]=skies[id]
  const drift=worldAt(instants[exhibits.findIndex(e=>e.id===id)]).cloud
- const textures=await Promise.all(['day.webp','night.jpg','clouds.webp'].map(n=>map(n,r<.14?1024:quality.texture)))
+ const textures=await Promise.all(['day.webp','night.jpg','clouds.webp'].map(n=>map(n,r<.14?1024:quality.texture,manager)))
  const u=earthUniforms(...textures)
  u.approach.value=.68
  u.extent.value.setScalar(2.24)

@@ -26,7 +26,9 @@ export function sequence(now,closed){
  const seen=new Set(read(visitsKey))
  const opened=new Set([...seen,...read(openedKey)])
  const eligible=i=>instants[i]<=now()&&!closed(i)
- const next=()=>order.find(i=>!seen.has(exhibits[i].date)&&eligible(i))??-1
+ const remaining=skip=>order.find(i=>i!==skip&&!seen.has(exhibits[i].date)&&eligible(i))??-1
+ const next=()=>remaining(-1)
+ const following=i=>i===next()?remaining(i):-1
  const allows=i=>eligible(i)&&(seen.has(exhibits[i].date)||i===next())
  function enter(i){
    if(!allows(i))return false
@@ -41,5 +43,5 @@ export function sequence(now,closed){
    for(const d of read(visitsKey)){seen.add(d);opened.add(d)}
    for(const d of read(openedKey))opened.add(d)
  }
- return {seen,opened,next,allows,enter,complete,merge}
+ return {seen,opened,next,following,allows,enter,complete,merge}
 }

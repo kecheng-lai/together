@@ -1,5 +1,5 @@
 import {soundtrack} from './sound.mjs?v=contact3'
-import {chronicle} from './museum/route.mjs?v=relay11'
+import {chronicle} from './museum/route.mjs?v=relay12'
 import {observatory} from './observatory.mjs?v=relay11'
 import {ticks} from './museum/events.mjs'
 import {firstDay,date,stamp,day} from './logbook.mjs?v=radio27'
