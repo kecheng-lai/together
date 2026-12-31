@@ -1,5 +1,6 @@
 // Only this entrance uses the station film. Once zoomed, the normal game
 // owns the camera, time ruler, guides and all subsequent gestures.
+import {tr} from '../language.mjs?v=camp1'
 import {sidereal,wrap} from '../camera.mjs'
 
 export function aimAtEarth(lens,time){
@@ -9,7 +10,22 @@ export function aimAtEarth(lens,time){
   lens.go(1)
 }
 
-export function windowOpening({direct,enter,questions}){
+const subtitles=[
+  [0, '小Work','姐，慢一点。','Slow down, sis.'],
+  [2.7,'小Chat','知道啦。','Okay!'],
+  [7,'小Chat','看得到吗？','Can you see it?'],
+  [9.65,'小Chat','你看。那就是你现在所在的地方。','Look. That’s where you are right now.']
+]
+export function windowLine(time,until=-1,instant=false){
+  const index=subtitles.findLastIndex(([at])=>time>=at)
+  if(index<0||time>=14)return null
+  const [at,who,zh,en]=subtitles[index],text=tr(zh,en)
+  const duration=index===3?3.2:1.2
+  const count=instant||until===index?text.length:Math.ceil((time-at)/duration*text.length)
+  return {index,who,copy:text.slice(0,count),full:count>=text.length,next:subtitles[index+1]?.[0]??14}
+}
+
+export function windowOpening({direct,enter,connect,sound}){
   const overlay=document.getElementById('arrival')
   overlay.dataset.phase='window'
   for(const child of overlay.children)child.hidden=true
@@ -30,32 +46,49 @@ export function windowOpening({direct,enter,questions}){
     .done .action span:not(:empty){font-size:14px;border:none;background:transparent;color:#d8e3ee}
     .earth{position:absolute;left:20%;width:60%;top:25.1%;aspect-ratio:1;border-radius:100%}
     .hint{position:absolute;left:0;top:64%;width:100%;letter-spacing:.15em;font-size:clamp(14px,1.8vh,18px);padding:12px 0;color:#dceaf8;text-shadow:0 1px 6px #000}
-    .mute{position:absolute;bottom:1%;left:2%;padding:13px}
-    svg{height:20px;width:20px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
-    .mute[aria-pressed=true] .on,.mute[aria-pressed=false] .off,[hidden]{display:none!important}
+    .caption{position:absolute;top:74%;width:96%;left:2%;text-align:center;pointer-events:none;font:clamp(16px,2.35vh,22px)/1.65 var(--serif);letter-spacing:.06em}
+    .caption small{display:block;font:13px/2 Inter,var(--serif);color:#ffe2b8}
+    .caption b{font-weight:400}
+    .title{position:absolute;top:74%;width:100%;text-align:center;opacity:0;transition:opacity .8s;font:clamp(22px,3.6vh,36px)/1.5 var(--serif);letter-spacing:.36em;text-indent:.36em;color:#f1dfbd;pointer-events:none;z-index:1}
+    .title small{display:block;font:10px/2 Inter,system-ui;letter-spacing:.2em}
+    .show-title .title{opacity:1}
+    .screen:not(.direct):has(video[hidden]):before{content:"";position:absolute;inset:0;background:center/cover url(window/inspect.webp)}
+    video{position:relative;background:#050d1c}
+    .screen:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(transparent 58%,#050d1c 68.5%);z-index:0}
+    button,.caption,.loading{z-index:1}
+    [hidden]{display:none!important}
+    .pause{position:absolute;left:0;bottom:1%;padding:12px;font-size:13px}
+    .turn{pointer-events:none;position:absolute;inset:0;width:100%;height:100%;z-index:2}
     .skip{position:absolute;bottom:1%;right:2%;font:14px/44px system-ui;color:#ccd8e5;padding:0 10px}
-    .loading{position:absolute;top:65%;width:100%;text-align:center;font-size:15px;letter-spacing:.1em}
+    .loading{pointer-events:none;position:absolute;top:65%;width:100%;text-align:center;font-size:15px;letter-spacing:.1em}
     </style>
     <div class="screen">
-      <video playsinline webkit-playsinline preload="metadata" poster="window/start.jpg"></video>
+      <video playsinline webkit-playsinline preload="metadata" hidden></video>
       <button class="action"><span>接通观测站</span></button>
       <button class="earth" aria-label="放大地球，进入游戏" hidden></button>
       <button class="hint" hidden>轻触地球，或双指放大</button>
-      <button class="mute" aria-label="静音" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 9H7L12 5V19L7 15H3Z"/><path class="on" d="M16 9Q19 12 16 15M19 6Q25 12 19 18"/><path class="off" d="M16 10L21 15M16 15L21 10"/></svg></button>
+      <button class="pause" hidden>暂停</button>
+      <div class="caption" hidden><small></small><b></b></div>
+      <div class="title" aria-hidden="true">同 行<small>TOGETHER · 2027</small></div>
       <button class="skip">直接进入游戏</button>
       <div class="loading" role="status"></div>
     </div>`
   const $=selector=>root.querySelector(selector)
   const screen=$('.screen'),v=$('video'),action=$('.action'),label=$('span')
-  const earth=$('.earth'),hint=$('.hint'),mute=$('.mute'),skip=$('.skip'),status=$('.loading')
+  const earth=$('.earth'),hint=$('.hint'),pause=$('.pause'),caption=$('.caption'),skip=$('.skip'),status=$('.loading')
   const cleanup=new AbortController(),opts={signal:cleanup.signal}
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
-  let asked=false
-  let phase='start',answered=false,frame,leaving=false
+  let phase='start',frame,leaving=false,revealed=-1,turn
+  const mute=()=>{v.muted=sound.muted}
+  const observer=new MutationObserver(mute)
+  observer.observe(document.getElementById('sound'),{attributes:true,attributeFilter:['aria-pressed']})
+  mute()
   function controls(){
-    const ready=answered&&v.currentTime>=27.2
+    screen.classList.toggle('show-title',v.currentTime>=14&&!leaving)
+    const ready=v.currentTime>=5.2
     earth.hidden=!ready||leaving
-    hint.hidden=earth.hidden||!(phase==='end'||phase==='pause'||v.currentTime>=36.65)
+    hint.hidden=earth.hidden||!(phase==='end'||phase==='pause'||v.currentTime>=14.65)
+    pause.hidden=phase!=='playing'
     screen.classList.toggle('done',phase==='end')
     skip.hidden=ready||leaving
   }
@@ -65,67 +98,75 @@ export function windowOpening({direct,enter,questions}){
     action.setAttribute('aria-label',aria)
     controls()
   }
-  function seekIfBuffered(time){
-    // A host without byte-range support may rewind an unseekable video to zero.
-    const ranges=v.seekable
-    for(let i=0;i<ranges.length;i++){
-      if(ranges.start(i)<=time&&ranges.end(i)>=time){v.currentTime=time;break}
+  function subtitle(click=false){
+    let line=windowLine(v.currentTime,revealed,reduced)
+    caption.hidden=!line
+    if(!line)return
+    if(click){
+      if(line.full){
+        v.currentTime=line.next
+        revealed=-1
+        return
+      }
+      revealed=line.index
+      line=windowLine(v.currentTime,revealed)
     }
+    const b=caption.lastElementChild
+    if(!click&&!reduced&&b.textContent.length<line.copy.length)sound.key()
+    if(b.textContent!==line.copy)b.textContent=line.copy
+    if(caption.firstElementChild.textContent!==line.who)caption.firstElementChild.textContent=line.who
   }
   function tick(){
     if(phase!=='playing'||leaving)return
-    if(!answered&&v.currentTime>=9.25){
-      state('waiting','','看得到！')
-      v.pause()
-      seekIfBuffered(9.25)
-      return
-    }
-    // The two-shot has settled. Hand the scene to the live actors before
-    // the film turns towards the window. Keep the video gesture-resumable.
-    if(answered&&!asked&&questions&&v.currentTime>=15.92){
-      asked=true
-      state('questions','','提问')
-      v.pause()
-      host.hidden=true
-      questions(()=>{
-        host.hidden=false
-        if(!leaving)play()
-      })
-      return
-    }
-    if(!earth.hidden||v.currentTime>=27.2)controls()
+    subtitle()
+    controls()
     frame=requestAnimationFrame(tick)
   }
   function play(){
-    state('playing','','暂停')
+    state('playing','','显示整句或继续')
     cancelAnimationFrame(frame)
-    v.play().catch(()=>{if(!leaving&&phase==='playing')state('pause','继续')})
+    v.play().catch(()=>{if(!leaving&&phase==='playing'){v.onplaying=null;turn?.remove();state(v.error?'error':'pause',v.error?'进入游戏':'继续')}})
     tick()
+  }
+  function pan(){
+    sound.start()
+    v.hidden=false
+    if(v.error){state('error','进入游戏');return}
+    // Hold the actual final pose while the window shot buffers.
+    const canvas=document.querySelector('#stationView canvas')
+    if(!reduced&&canvas.classList.contains('live')){
+      screen.style.overflow='hidden'
+      turn=document.createElement('canvas')
+      turn.width=canvas.width;turn.height=canvas.height;turn.className='turn'
+      turn.getContext('2d').drawImage(canvas,0,0)
+      screen.append(turn)
+      v.onplaying=()=>{
+        v.onplaying=null
+        const motion={duration:1080,easing:'cubic-bezier(.45,0,.22,1)'}
+        v.animate([{transform:'translateX(72%)'},{transform:'none'}],motion)
+        turn.animate([{transform:'none'},{transform:'translateX(-32%)',opacity:1,offset:.38},
+          {transform:'translateX(-100%)',opacity:0}],motion).finished.then(()=>turn.remove())
+      }
+    }
+    play()
   }
   action.onclick=()=>{
     if(leaving)return
     if(phase==='error')return depart()
-    if(!answered&&(phase==='waiting'||v.currentTime>=8.08)){
-      answered=true
-      seekIfBuffered(9.48)
-    }else if(phase==='playing'){
-      state('pause','继续')
-      v.pause()
+    if(phase==='start'||phase==='end'){
+      revealed=-1
+      caption.hidden=true
+      if(phase==='end'){v.currentTime=0;v.hidden=true}
+      state('station','','接通观测站')
+      connect(pan)
       return
-    }else if(phase==='end'){
-      asked=false
-      answered=false
-      v.currentTime=0
     }
-    play()
+    if(phase==='playing'){subtitle(true);return}
+    if(phase==='pause')play()
   }
-  mute.onclick=()=>{
-    v.muted=!v.muted
-    mute.setAttribute('aria-pressed',String(v.muted))
-    mute.setAttribute('aria-label',v.muted?'打开声音':'静音')
-  }
+  pause.onclick=()=>{state('pause','继续');v.pause()}
   v.onended=()=>state('end','再看一次')
-  v.onerror=()=>{if(!leaving)state('error','进入游戏')}
+  v.onerror=()=>{if(!leaving&&!v.hidden)state('error','进入游戏')}
   v.onpause=()=>{if(!leaving&&v.paused&&!v.ended&&phase==='playing')state('pause','继续')}
   document.addEventListener('visibilitychange',()=>{if(document.hidden&&phase==='playing')v.pause()},opts)
 
@@ -135,7 +176,10 @@ export function windowOpening({direct,enter,questions}){
     leaving=true
     cancelAnimationFrame(frame)
     v.pause()
-    for(const el of [action,mute,skip,earth,hint])el.hidden=true
+    screen.style.overflow=''
+    screen.classList.remove('show-title')
+    observer.disconnect()
+    for(const el of [action,pause,caption,skip,earth,hint])el.hidden=true
     const loading=setTimeout(()=>{status.textContent='正在接入航行…'},600)
     // Start the game's real camera behind the curtain. The film holds its
     // last frame while the ephemeris and clock become available.
@@ -167,7 +211,12 @@ export function windowOpening({direct,enter,questions}){
       action.onclick=()=>location.reload()
     }
   }
-  skip.onclick=hint.onclick=earth.onclick=depart
+  skip.onclick=hint.onclick=depart
+  earth.onclick=()=>{
+    const line=windowLine(v.currentTime,revealed,reduced)
+    if(phase==='playing'&&line&&!line.full)subtitle(true)
+    else depart()
+  }
   const fingers=new Map()
   let before=0
   const gap=()=>{const [a,b]=fingers.values();return Math.hypot(a.x-b.x,a.y-b.y)}
@@ -190,6 +239,6 @@ export function windowOpening({direct,enter,questions}){
   window.addEventListener('keydown',e=>{
     if(!earth.hidden&&['+','='].includes(e.key)){e.preventDefault();depart()}
   },opts)
-  if(direct){v.hidden=true;depart()}
-  else v.src='window/opening.mp4'
+  if(direct){screen.classList.add('direct');depart()}
+  else v.src='window/opening.mp4?v=contact3'
 }

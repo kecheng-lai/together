@@ -12,7 +12,7 @@ import {stationLines} from '../public/station-lines.mjs'
 import {sonnet} from '../public/sonnet.mjs'
 
 const target=newYear('Asia/Shanghai')
-function theatre(t){
+function theatre(t,reduced=true){
   const els=new Map(),local=new Map(),session=new Map()
   function node(tag){
     return {tag,children:[],dataset:{},style:{setProperty(){}},classList:{add(){},remove(){},toggle(){}},
@@ -23,7 +23,7 @@ function theatre(t){
   function $(id){if(!els.has(id))els.set(id,node(id));return els.get(id)}
   const storage=m=>({getItem:k=>m.get(k),setItem:(k,v)=>m.set(k,v)})
   globalThis.document={body:node(),getElementById:$,createElement:node,querySelector:()=>$('paper').open?$('paper'):null}
-  globalThis.matchMedia=()=>({matches:true})
+  globalThis.matchMedia=()=>({matches:reduced})
   globalThis.localStorage=storage(local)
   globalThis.sessionStorage=storage(session)
   t.after(()=>{for(const key of ['document','matchMedia','localStorage','sessionStorage'])delete globalThis[key]})
@@ -205,4 +205,38 @@ test('window questions resume the film once, without restarting the arrival flow
   choose('earth')
   assert.equal(resumed,1)
   assert.equal(lens.inStation,false)
+})
+
+test('tap the image to finish one line, tap again to advance, no pause or extra keystrokes',t=>{
+  const {radio,$,lens,choose}=theatre(t,false)
+  let keys=0,starts=0,pans=0
+  lens.sound={key(){keys++},start(){starts++},station(){}}
+  radio.connect(()=>pans++,true)
+  const tap=()=>$('radio').onclick({target:{closest:()=>null}})
+  const text=()=>$('speech').lastElementChild.textContent
+  tap()
+  assert.equal(text(),'喂——有人看得到吗？')
+  assert.equal(starts,0)
+  tap()
+  assert.equal(starts,1)
+  tap()
+  assert.equal(text(),'太好了！')
+  tap()
+  choose('who')
+  const ms=performance.now()
+  radio.tick(ms+90)
+  assert.ok(keys>0&&text().length>0&&text().length<stationLines.who[0].text[0].length)
+  const count=keys
+  $('speech').onclick()
+  assert.equal(text(),stationLines.who[0].text[0])
+  radio.tick(ms+260)
+  assert.equal(keys,count)
+  assert.equal($('pauseLine').textContent,'暂停')
+  tap()
+  tap()
+  assert.equal(text(),stationLines.who[1].text[0])
+  $('skipLine').onclick()
+  choose('earth')
+  assert.equal(pans,1)
+  assert.equal(starts,1)
 })

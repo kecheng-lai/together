@@ -21,7 +21,7 @@
 #chronicle:before,#landmark i,.targets button:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#d0f5ff;border:1px solid #60baff;box-shadow:0 0 5px #49bfff,0 0 13px 3px #229affb0;flex-shrink:0}
 #chronicle:before{margin-right:10px;width:5px;height:5px}
 #chronicle.nearby,#chronicle:hover{color:white;background:radial-gradient(ellipse,#071c31c9,transparent 72%)}
-.touring #chronicle,.visiting :is(#locate,#labels,#pin,#story){display:none}
+.touring #chronicle,#flight.visiting #labels .historyDot,.visiting :is(#locate,#pin,#story){display:none}
 #landmark{position:absolute;z-index:4;transform:translate(-50%,-50%);width:48px;height:48px}
 #landmark span,.targets span{white-space:nowrap;position:absolute;bottom:100%;background:linear-gradient(90deg,transparent,#061526eb 14% 86%,transparent);padding:6px 22px;transform:translateX(var(--shift,0px))}
 #landmark:after,.targets button:after{content:"";position:absolute;width:21px;height:21px;border:1px solid #73ceff;border-radius:50%;box-shadow:0 0 10px #379dff88,inset 0 0 8px #31aaff88}
@@ -142,3 +142,12 @@ body:has(#museum[open]) #space :is(button,#labels,#moonPad){visibility:hidden}
 #historyNav :is(#earlier,#later){font:22px/1 Georgia,serif;width:40px;height:40px;color:#9ad9ff;flex-shrink:0}
 #historyNav button:disabled{opacity:.25}
 .touring #historyNav{display:none}
+
+#labels button.historyDot{width:36px;height:36px;transform:translate(-50%,-50%);border-radius:50%;touch-action:manipulation}
+#labels .historyDot:before,#labels .historyDot:after{content:"";position:absolute;border-radius:50%;pointer-events:none}
+#labels .historyDot:before{width:7px;height:7px;background:#d0f5ff;border:1px solid #60baff;box-shadow:0 0 3px #031b44,0 0 9px 3px #168dff}
+#labels .historyDot:after{width:16px;height:16px;border:1px solid #88d7ff;animation:beacon 3.2s ease-out infinite}
+#labels .historyDot em{position:absolute;left:50%;top:50%;height:1px;transform-origin:0 50%;background:#96dfff9e;z-index:-1;pointer-events:none}
+#labels .historyDot small{position:absolute;top:-1px;right:0;color:#bfecff;font:11px Inter,sans-serif;text-shadow:0 0 4px #000,0 1px 2px #001025}
+#labels .historyDot:is(:hover,:focus-visible):before{background:white;box-shadow:0 0 14px 6px #58bffe}
+@media(prefers-reduced-motion:reduce){#labels .historyDot:after{animation:none}}

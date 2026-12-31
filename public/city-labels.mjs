@@ -1,3 +1,4 @@
+import {beacons} from './museum/beacons.mjs'
 import {projectPoint,ease,sidereal,wrap} from './camera.mjs'
 import {localTime,scenes,imagine} from './moments.mjs?v=camp1'
 import {english,tr} from './language.mjs?v=camp1'
@@ -20,6 +21,7 @@ export function cityLabels(lens){
     }
     return {p,button}
   }).filter(Boolean)
+  const history=beacons(root,lens)
   let minute,zoom=0,lastTrack=0
   lens.unfocus=()=>{
     if(!lens.focus)return false
@@ -54,15 +56,16 @@ export function cityLabels(lens){
     if(root.hidden){story.hidden=true;return}
     const narrow=w<620,small=h<530
     const width=narrow?90:121,limit=narrow||small?4:7
-    const used=[]
+    const used=[],gold=[]
+    if(lens.archive?.active&&!$('landmark').hidden)used.push($('landmark').getBoundingClientRect())
     if(!$('moonTarget').hidden)used.push($('moonTarget').getBoundingClientRect())
-    if(!$('radio').hidden)used.push($('radio').getBoundingClientRect())
+    if(!$('radio').hidden&&!lens.inStation)used.push($('radio').getBoundingClientRect())
     if(!$('pin').hidden)used.push($('pin').getBoundingClientRect())
     let count=0
     for(const {p,button} of labels){
       const dot=projectPoint(p,view)
       button.hidden=true
-      if(dot.z<.14||count>=limit||lens.focus&&p!==lens.focus.p)continue
+      if(dot.z<.14||count>=limit||lens.focus&&!lens.focus.archive&&p!==lens.focus.p)continue
       const x=px+dot.x*diameter/2,y=py-dot.y*diameter/2
       const city=localTime(p.city,t)
       if(!city)continue
@@ -78,10 +81,12 @@ export function cityLabels(lens){
         button.lastChild.textContent=city.clock
         Object.assign(button.style,{left:left+'px',top:top+'px',width:width+'px'})
         button.hidden=false
+        gold.push({x,y})
         count++
         break
       }
     }
+    history(view,px,py,diameter,t,w,h,used,gold)
     if(lens.focus?.tracking||lens.speaking){story.hidden=true;return}
     if(lens.focus&&zoom>.55){
       if(lens.focus.mail){

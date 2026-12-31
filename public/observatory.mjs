@@ -101,9 +101,10 @@ export function observatory(lens,line,tour,toast,stopDrag){
       back()
     },true)
   }
-  function history(back=menu){
+  function history(back=menu,sites=null){
     sheet(tr('共同编年史','A shared timeline'),tr('选一个年代，点蓝标走进现场。星星标记你参与过的瞬间。','Choose a date, then tap its blue beacon. Stars mark moments you took part in.'),'',tr('返回','Back'),null,back)
     records.forEach(([d,zh,en],i)=>{
+      if(sites&&!sites.includes(i))return
       const b=element('button',tr(zh,en))
       if(d==='2021-12-25')b.textContent=tr('2022 · 韦布主镜展开','2022 · Webb unfolds')
       if(d==='1990-04-24')b.textContent=tr('1990 · 释放哈勃','1990 · Hubble deployment')
@@ -113,6 +114,7 @@ export function observatory(lens,line,tour,toast,stopDrag){
       b.onclick=()=>{paper.close();document.body.style.touchAction='none';visit(i)}
       body.append(b)
     })
+    if(sites)return
     const next=element('button',tr('2027 · 留给你的一页','2027 · Your page'))
     next.className='entryTick'
     next.disabled=lens.now<lens.target
@@ -456,17 +458,18 @@ export function observatory(lens,line,tour,toast,stopDrag){
   }
   return {menu,replay,lit,tick,timeTick,closed,
     get busy(){return dialogOpen},
-    canVisit:i=>!locked(i),readTick:visit,archive:()=>history(()=>{}),
+    canVisit:i=>!locked(i),readTick:visit,pickSite:ids=>history(()=>{},ids),archive:()=>history(()=>{}),
     windowQuestions(done){
       arriving=true
       depart=()=>{arriving=false;done()}
       ask()
     },
-    connect(done){
+    connect(done,windowShot=false){
       radio.station(true)
       arriving=true
-      depart=()=>{done()}
-      speak('opening',skip=>{skipped=skip;if(skip)depart();else ask()})
+      depart=()=>{if(windowShot)arriving=false;done()}
+      radio.say('opening',windowShot?lines.opening.slice(0,2):lines.opening,
+        skip=>{skipped=skip;if(skip)depart();else ask()})
     },
     moved(){firstMove=true},
     clearLocal(){

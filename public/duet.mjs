@@ -1,3 +1,4 @@
+import {FirstContact} from './window/contact.mjs'
 // The two operators share a stage, but keep their own clocks between lines.
 const clamp=x=>Math.max(0,Math.min(1,x))
 function ease(x){x=clamp(x);return x*x*(3-2*x)}
@@ -147,7 +148,7 @@ async function loadPair(){
       const prefix=['uniform','badge'].includes(key)?'':i?'work-':'chat-'
       sprites[key]=await sprite(prefix+key)
     }))
-    return MoonActor.create(model,{sprites,density:.45})
+    return MoonActor.create(model,{sprites,density:i?.7:.92})
   }))
 }
 
@@ -182,7 +183,7 @@ function stationRoom(){
   roomPromise??=new Promise((resolve,reject)=>{
     const script=document.createElement('script')
     script.src='./window/station.js?v=station2'
-    script.onload=()=>resolve(drawObservatory())
+    script.onload=()=>{try{resolve(drawObservatory())}catch(err){reject(err)}}
     script.onerror=reject
     document.head.append(script)
   })
@@ -193,38 +194,80 @@ export function stationDuet(canvas,reduced){
   const ctx=canvas?.getContext?.('2d')
   if(!ctx)return ()=>{}
   const step=performancePair()
-  let stage,pending=0,loading=false,still=false
-  return (score,line,dt)=>{
-    if(!loading){
-      loading=true
-      sharedPair??=loadPair()
-      Promise.all([sharedPair,stationRoom()]).then(value=>{stage=value}).catch(()=>{})
-    }
-    if(!stage||still)return
+  let stage,pending=0,loading=false,director,opening=false,settle=1,previous
+  function prepare(){
+    if(loading)return
+    loading=true
+    sharedPair??=loadPair()
+    Promise.all([sharedPair,stationRoom()]).then(value=>{
+      stage=value
+      director=MoonPerformance.create(FirstContact,{lead:ChatModel,partner:WorkModel})
+    }).catch(()=>{ /* Keep the matching still without reloading the cast on every frame. */ })
+  }
+  function perform(score,line,dt){
+    prepare()
+    if(!stage||reduced&&canvas.classList.contains('live'))return
     pending+=dt
-    if(pending<33)return
-    const delta=Math.min(90,pending)
+    if(pending<33&&canvas.classList.contains('live'))return
+    const delta=Math.min(150,pending)
     pending=0
     const [actors,room]=stage
+    const first=line?.cue==='opening'&&line.index<2
+    if(first&&line.index===0&&!opening){director.reset();opening=true;previous={}}
+    let frame
+    if(first&&!reduced){
+      if(line.index===1&&director.frame().id==='inspect')director.advance(FirstContact.cues[0].duration-director.frame().t)
+      if(line.index===1)director.signal('answer')
+      frame=director.advance(delta/1000)
+      settle=0
+    }else{
+      opening=false
+      settle=Math.min(1,settle+delta/650)
+    }
     const poses=step(reduced||!line
       ?{who:'both',score:resting,elapsed:2000,dt:delta}
       :{...line,score,dt:delta})
     ctx.setTransform(canvas.width/900,0,0,canvas.height/1600,0,0)
+    const cam=frame?.camera||{}
+    ctx.save()
+    ctx.translate(450,720)
+    ctx.rotate((cam.roll||0)*Math.PI/180)
+    ctx.scale(cam.zoom||1,cam.zoom||1)
+    ctx.translate(-450,-720)
     ctx.drawImage(room.wall,-90,-45)
     for(const i of [1,0]){
-      const actor=actors[i],p=poses[i]
+      const actor=actors[i],p=poses[i],role=i?'partner':'lead'
       const [ex,ey]=actor.model.eyes
-      const size=i?.78:.84
+      const anchor={x:(i?737:277)/900,y:((i?670:706)+p.y)/1600,size:i?.78:.84}
+      let pose
+      if(frame){
+        pose=frame.actors[role]
+        if(!pose)continue
+        // Ease the original reveal into the closer, overlapping two-shot.
+        const k=frame.id==='connected'?ease((frame.t-5)/3):frame.final?1:0
+        pose={...pose}
+        for(const key in anchor)pose[key]+=(anchor[key]-pose[key])*k
+        previous??={}
+        previous[role]=pose
+      }else{
+        pose={...p,...anchor,side:p.side+(i?-.72:-.12),lean:p.lean+(i?.4:.07),roll:p.roll+(i?-7:1)}
+        const last=previous?.[role]
+        if(last&&settle<1)for(const key in pose){
+          if(Number.isFinite(last[key]))pose[key]=last[key]+(pose[key]-last[key])*ease(settle)
+        }
+      }
       ctx.save()
-      ctx.translate(i?737:277,(i?670:706)+p.y)
-      ctx.scale(size,size)
+      ctx.translate(pose.x*900,pose.y*1600)
+      ctx.scale(pose.size,pose.size)
       ctx.translate(-ex,-ey)
-      actor.draw(ctx,{...p,side:p.side+(i?-.72:-.12),lean:p.lean+(i?.4:.07),
-        roll:p.roll+(i?-7:1)},delta/1000)
+      actor.draw(ctx,pose,delta/1000)
       ctx.restore()
     }
-    ctx.drawImage(room.desk,-90,1116)
+    const reveal=frame?cam.reveal||0:1
+    if(reveal)ctx.drawImage(room.desk,-90,1116+(1-reveal)*427)
+    ctx.restore()
     canvas.classList.add('live')
-    still=reduced
   }
+  perform.prepare=prepare
+  return perform
 }

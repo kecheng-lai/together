@@ -6,7 +6,7 @@ const mode=process.argv[2]
 if(!['preview','cloudflare'].includes(mode))throw Error('Choose preview or cloudflare')
 const root=new URL('../public/',import.meta.url)
 const output=new URL('../.build/'+mode+'/',import.meta.url)
-const videos=new Set(['motion-v4/demo.mp4','window/opening.mp4']
+const videos=new Set(['motion-v4/demo.mp4','window/opening.mp4','window/contact.mp3']
   .map(file=>fileURLToPath(new URL(file,root))))
 // Only the original first-contact head layers are published as PNG files.
 const heads=new Set(['chat-back','chat-face','chat-hair','chat-star','chat-glasses',
