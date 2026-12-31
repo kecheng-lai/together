@@ -10,7 +10,8 @@ import {tour} from './tour.mjs?v=radio27'
 import {lanterns} from './lanterns.mjs?v=radio27'
 import {arrival} from './arrival.mjs?v=camp1'
 import {Orbit} from './orbit.mjs'
-import {Timeline,zoomSpan} from './time.mjs'
+import {Timeline} from './time.mjs'
+import {timelineInput} from './timeline-input.mjs?v=controls1'
 import {dial} from './dial.mjs?v=museum1'
 import {scene} from './scene.mjs?v=museum1'
 import {cameraControls} from './camera.mjs?v=camp1'
@@ -40,10 +41,10 @@ async function readLetter(){
     return api('letter',{session})
   }
 }
-let span=3.5*day,mode='day',drag=null,toastUntil=0,unlocked=false,lastUi=-1,lastT,tracked=false
+let toastUntil=0,unlocked=false,lastUi=-1,lastT,tracked=false
 const line=new Timeline(stamp(firstDay))
 const blocked=()=>lens.story?.modal||lens.story?.returning||lens.touring||dialog.open||$('lantern').open||$('mailbox').open||lens.showing
-const lens=cameraControls(()=>entered&&!blocked(),()=>{drag=null})
+const lens=cameraControls(()=>entered&&!blocked(),()=>input.cancelDrag())
 lens.guides=guides(lens)
 // A future ground scene sends this only once its Shahe shot has arrived.
 addEventListener('together:shahe',()=>{if(entered&&lens.z>=1.72)lens.guides.event('shahe')})
@@ -59,10 +60,10 @@ function focusPoint(p,mail=false){
 const localLights=locationLights({api,lens,preview,focus:focusPoint})
 const mail=preview?null:mailbox(api,lens,p=>focusPoint(p,true))
 let voyage
-try{voyage=tour(lens,()=>{endDrag();line.home();tracked=false})}
+try{voyage=tour(lens,()=>{input.endDrag();line.home();tracked=false})}
 catch{console.warn('Time zone data unavailable')}
-lens.story=observatory(lens,line,voyage,toast,()=>endDrag())
-lens.archive=chronicle(lens,line,()=>span)
+lens.story=observatory(lens,line,voyage,toast,()=>input.endDrag())
+lens.archive=chronicle(lens,line,()=>input.span)
 if(!letters){
   document.querySelector('.entry').hidden=true
   $('who').querySelector('h2').textContent='一起去看看地球吧。'
@@ -223,124 +224,13 @@ $('letter').onclick=async()=>{
       e.message==='429'?tr('尝试太频繁了，请稍后重新打开信笺。','Please wait before opening again.'):tr('请检查网络，稍后重新打开信笺。','Check your connection and try again.'))
   }
 }
-function seek(t){
-  if(offset===undefined)return
-  lens.story.moved()
-  lens.guides.event('mastered')
-  line.seek(t,now())
-}
-function changeMode(m){
-  if(mode===m)return
-  mode=m
-  span=m==='day'?3.5*day:365.25*day
-  lastFrame=-Infinity
-  if(!line.live&&offset!==undefined)seek(line.read(now()))
-  lastUi=-1
-}
-$('ruler').ondblclick=()=>changeMode(mode==='day'?'year':'day')
-function step(n){
-  if(offset===undefined)return
-  const t=line.read(now()),d=new Date(t+day/3)
-  if(mode==='day')seek(t+n*day)
-  else{
-    const month=d.getUTCMonth()
-    d.setUTCFullYear(d.getUTCFullYear()+n)
-    if(d.getUTCMonth()!==month)d.setUTCDate(0)
-    seek(d.getTime()-day/3)
-  }
-}
-$('home').onclick=()=>{line.home();toastUntil=0}
-$('picker').onchange=e=>{
-  if(e.target.value){seek(stamp(e.target.value));e.target.blur()}
-}
-addEventListener('keydown',e=>{
-  if(entered&&!lens.story.modal&&lens.touring&&!dialog.open&&!$('lantern').open&&!$('mailbox').open&&e.key==='Escape'){voyage.exit();return}
-  if(!entered||blocked()||e.target.matches('input'))return
-  if(e.key==='i'||e.key==='I')information()
-  if(e.shiftKey&&(e.key==='ArrowLeft'||e.key==='ArrowRight'))changeMode('year')
-  if(e.key==='ArrowLeft')step(-1)
-  if(e.key==='ArrowRight')step(1)
-  if(e.key==='Home')line.home()
+const input=timelineInput({
+  line,lens,now,blocked,information,
+  entered:()=>entered,ready:()=>offset!==undefined,
+  escapeTour:()=>voyage.exit(),
+  clearToast:()=>{toastUntil=0},
+  invalidate:()=>{lastFrame=lastUi=-Infinity}
 })
-const fingers=new Map()
-let pinch
-const resolution=()=>span/Math.max(1,$('scale').clientWidth)
-function magnify(ratio){
-  span=zoomSpan(span,ratio)
-  mode=span>105*day?'year':'day'
-  lastFrame=lastUi=-Infinity
-}
-function gap(){
-  const [a,b]=fingers.values()
-  return Math.max(6,Math.hypot(a.x-b.x,a.y-b.y))
-}
-addEventListener('wheel',e=>{
-  if(!entered||blocked()||e.target.matches('input')||e.target.closest('#radio')||offset===undefined)return
-  e.preventDefault()
-  if(!e.target.closest('footer'))return lens.wheel(e)
-  const px=(e.deltaY||e.deltaX)*[1,16,480][e.deltaMode]
-  if(e.ctrlKey||e.metaKey)return magnify(Math.exp(-.007*px))
-  if(e.shiftKey)changeMode('year')
-  if(px)seek(line.read(now())+Math.sign(px)*Math.min(60,Math.abs(px)*.38)*resolution())
-},{passive:false})
-addEventListener('pointerdown',e=>{
-  if(!entered||blocked()||e.button!==0||offset===undefined||e.target.closest("#allDates,#chronicle,#landmark,#returnLight,#openMail,#floatingPosts,#update,#language,#follow,#radio,#call,#story,#labels,#silence,#land,#restore"))return
-  if(e.target.closest('#ruler')||fingers.size){
-    if(fingers.size>=2)return
-    $('ruler').setPointerCapture?.(e.pointerId)
-    fingers.set(e.pointerId,{x:e.clientX,y:e.clientY})
-    if(fingers.size===2){
-      pinch=gap()
-      drag=null
-      if(!line.live)seek(line.read(now()))
-      return
-    }
-  }else if(lens.pointer(e)||e.target.closest('button,label,dialog'))return
-  if(e.shiftKey)changeMode('year')
-  drag={x:e.clientX,y:e.clientY,id:e.pointerId,startX:e.clientX,startY:e.clientY,scale:fingers.has(e.pointerId)}
-  if(!line.live)seek(line.read(now()))
-})
-addEventListener('pointermove',e=>{
-  const finger=fingers.get(e.pointerId)
-  if(finger){
-    finger.x=e.clientX;finger.y=e.clientY
-    if(fingers.size===2){
-      const d=gap()
-      magnify(d/pinch)
-      pinch=d
-      return
-    }
-  }
-  if(drag?.id!==e.pointerId||blocked())return
-  const dx=drag.x-e.clientX,dy=drag.y-e.clientY
-  const px=finger?dx:Math.abs(dx)>Math.abs(dy)?dx:dy
-  if(px){
-    lens.story.moved()
-    line.move(px,now(),performance.now(),resolution())
-    if(!line.live&&!drag.taught){drag.taught=true;lens.guides.event('time')}
-  }
-  drag.x=e.clientX;drag.y=e.clientY;drag.last=performance.now()
-})
-function endDrag(e){
-  if(e?.pointerId!==undefined)fingers.delete(e.pointerId)
-  else fingers.clear()
-  if(e?.pointerId!==undefined&&drag?.id!==e.pointerId)return
-  if(drag?.scale&&e?.type==='pointerup'&&Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)<5&&!blocked()){
-    const rect=$('scale').getBoundingClientRect()
-    const near=line.read(now())+(e.clientX-rect.left-rect.width/2)*resolution()
-    const match=lens.archive.nearest(near,resolution()*12)
-    if(match>=0){
-      drag=null
-      lens.story.readTick(match)
-      return
-    }
-  }
-  if(drag&&!line.live&&(e?.type!=='pointerup'||performance.now()-drag.last>90))seek(line.read(now()))
-  drag=null
-}
-for(const key of ['pointerup','pointercancel','blur'])addEventListener(key,endDrag)
-document.addEventListener('visibilitychange',()=>{if(document.hidden)endDrag()})
-
 const ruler=dial($('scale'))
 
 let lastFrame=-100, lastDate=''
@@ -355,8 +245,8 @@ function frame(mono){
   lens.story.tick(n,mono)
   voyage?.tick(n,mono)
   localLights.tick()
-  if(!lens.story.modal&&(!drag||line.overshoot))line.tick(n,mono,!drag&&!fingers.size&&!lens.archive.active)
-  lens.story.timeTick(n,mono,!!drag||fingers.size)
+  if(!lens.story.modal&&(!input.dragging||line.overshoot))line.tick(n,mono,!input.busy&&!lens.archive.active)
+  lens.story.timeTick(n,mono,input.busy)
   if(line.overshoot>.01){
     if(mono>toastUntil-1250)toast(tr('未来尚未发生','The future is still ahead'))
     if(!tracked&&line.read(n)>=n-1000)tracked=true
@@ -365,7 +255,7 @@ function frame(mono){
   const t=line.read(n)
   lens.time=t
   lens.live=line.live
-  lens.busy=!!(lens.speaking||lens.focus||lens.lunar||drag||fingers.size||blocked()||line.overshoot||mono<toastUntil)
+  lens.busy=!!(lens.speaking||lens.focus||lens.lunar||input.busy||blocked()||line.overshoot||mono<toastUntil)
   lamps.tick(mono,line.live&&update.hidden)
   lens.tick(mono,t)
   lens.guides.tick(mono,blocked())
@@ -382,12 +272,12 @@ function frame(mono){
     // for the illustration. Mileage and the server clock stay on real dates.
     const year=365.25636*day
     const sample=t<orbit.min?t+Math.ceil((orbit.min-t)/year)*year:t
-    draw(t,orbit.at(sample),met,mono,!!drag)
+    draw(t,orbit.at(sample),met,mono,input.dragging)
   }
   if(lens.touring)return
   const moving=Math.abs(t-lastT)>200
   if(moving||line.overshoot||mono-lastFrame>240){
-    ruler(t,n,line.overshoot,span,ticks,lens.story.closed,lens.archive.seen)
+    ruler(t,n,line.overshoot,input.span,ticks,lens.story.closed,lens.archive.seen)
     lastFrame=mono
   }
   if(mono-lastUi<100&&!moving)return
@@ -455,7 +345,7 @@ for(const box of document.querySelectorAll('dialog')){
 const update=$('update'),release=new URL(import.meta.url).searchParams.get('v')
 let checking=false,announced='',pending='',dismiss
 function quiet(){
-  return entered&&!document.hidden&&!blocked()&&!drag&&!fingers.size&&!lens.moment&&
+  return entered&&!document.hidden&&!blocked()&&!input.busy&&!lens.moment&&
     !lens.busy&&!lens.beams.length&&!$('echo').classList.contains('visible')&&Math.abs(target-now())>60000&&
     !$('wish').value&&!$('activity').value
 }

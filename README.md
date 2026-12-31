@@ -86,7 +86,7 @@
 |---|---|---|
 | 片头、姓名、匿名进入 | `public/index.html`、`arrival.mjs`、`arrival.css` | 统一入口，问候语不透露是否匹配私人信件 |
 | 帧循环、校时、拆信 | `public/main.mjs`、`server/api.mjs`、`server/letters.mjs` | 真实时间控制倒计时和开信，浏览时间控制历史画面 |
-| 时间尺、轨道、里程 | `public/time.mjs`、`dial.mjs`、`orbit.mjs` | 保留过去可回看、未来回弹和星历插值，里程取累计弧长差 |
+| 时间尺、轨道、里程 | `public/timeline-input.mjs`（手势与日历步进）、`public/time.mjs`、`dial.mjs`、`orbit.mjs` | 保留过去可回看、未来回弹和星历插值，里程取累计弧长差 |
 | 镜头、投影、遮挡 | `public/camera.mjs`、`scene.mjs` | 镜头参数 z 从 0 到 2，依次为太阳系、地球、成都。保持拖动、双指缩放和返回路径 |
 | 月球、地心月相 | `public/moon.mjs`、`test/celestial.test.mjs` | 使用与地球相同的浏览时刻及惯性系，先计算受光再压缩距离 |
 | 太阳外观与活动 | `public/star.mjs`、`procedural.mjs`、`sunlight.mjs`、`cycle.mjs` | 远景构图已确定。时间尺正反拖动时检查日冕和日珥 |
