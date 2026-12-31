@@ -6,7 +6,7 @@ import {worldAt} from './world.mjs'
 import {surface} from "./surface.mjs?v=radio27"
 import {sunlight,starBeams,solarWeather} from './sunlight.mjs'
 import {city,ease,framing,projectPoint,axes,systemCamera,projectVector,equatorial,observer} from './camera.mjs'
-import {lunarScene} from './moon.mjs?v=camp1'
+import {lunarScene} from './moon.mjs?v=museum1'
 const tau=2*Math.PI,au=149597870.7
 const $=id=>document.getElementById(id)
 const sunDiameter=.10 // fraction of the composition, independent of planet size
@@ -148,6 +148,7 @@ export function scene(orbit,met,lens){
     let px=x+(w/2-x)*follow,py=y+(h/2-y)*follow
     const lunar=moon(t,p,{view,diameter,px,py},z,w,h,ms,changed)
     if(lunar)({view,px,py,diameter}=lunar.earth)
+    if(!lunar&&lens.archive?.active)lens.archive.earth(view,px,py,diameter)
     const width=z>1?w:diameter/.9,height=z>1?h:width
     if(changed){
       revision=lens.revision

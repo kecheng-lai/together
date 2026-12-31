@@ -120,6 +120,7 @@ export function paintPair(ctx,actors,poses,dt){
 
 // Reuse the first-contact rig and artwork. The static two-shot stays visible
 // until every layer has decoded, including when a connection is interrupted.
+let sharedPair
 async function loadPair(){
   const path='./motion-v4/'
   const script=document.createElement('script')
@@ -158,7 +159,8 @@ export function duet(canvas,reduced){
   return (score,line,dt)=>{
     if(!started){
       started=true
-      loadPair().then(pair=>{actors=pair}).catch(()=>{})
+      sharedPair??=loadPair()
+      sharedPair.then(pair=>{actors=pair}).catch(()=>{})
     }
     if(!actors)return
     pending+=dt

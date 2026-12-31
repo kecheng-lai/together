@@ -1,4 +1,4 @@
-import {duet,phrasing} from './duet.mjs?v=duet1'
+import {duet,phrasing} from './duet.mjs?v=museum1'
 import {cast,scripts,choices} from './dialogue.mjs?v=radio27'
 import {tr,english} from './language.mjs?v=camp1'
 
@@ -233,7 +233,7 @@ export function guides(lens){
   function tick(ms,blocked=false){
     const dt=Math.max(0,Math.min(ms-last,150))
     last=ms
-    if(document.hidden||quiet)return
+    if(document.hidden||quiet||lens.archive?.active)return
     if(started){
       const location=lens.touring?'tour':lens.lunar?'moon':lens.z>1.25?'city':lens.z>=.94?'earth':lens.z>.05?'approach':'orbit'
       if(scene)prior=location

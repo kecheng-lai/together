@@ -1,0 +1,371 @@
+{
+  "asset": {
+    "generator": "glTF-Transform v4.5.1",
+    "version": "2.0"
+  },
+  "accessors": [
+    {
+      "type": "SCALAR",
+      "componentType": 5123,
+      "count": 1632,
+      "bufferView": 0,
+      "byteOffset": 0
+    },
+    {
+      "type": "SCALAR",
+      "componentType": 5123,
+      "count": 36474,
+      "bufferView": 0,
+      "byteOffset": 3264
+    },
+    {
+      "type": "SCALAR",
+      "componentType": 5123,
+      "count": 5166,
+      "bufferView": 0,
+      "byteOffset": 76212
+    },
+    {
+      "type": "SCALAR",
+      "componentType": 5123,
+      "count": 78,
+      "bufferView": 0,
+      "byteOffset": 86544
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5122,
+      "count": 586,
+      "max": [
+        32767,
+        684,
+        2735
+      ],
+      "min": [
+        -32767,
+        -684,
+        -2735
+      ],
+      "normalized": true,
+      "bufferView": 1,
+      "byteOffset": 0
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5122,
+      "count": 586,
+      "normalized": true,
+      "bufferView": 1,
+      "byteOffset": 8
+    },
+    {
+      "type": "VEC2",
+      "componentType": 5123,
+      "count": 586,
+      "normalized": true,
+      "bufferView": 1,
+      "byteOffset": 16
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5122,
+      "count": 10729,
+      "max": [
+        32767,
+        5094,
+        24424
+      ],
+      "min": [
+        -32767,
+        -5094,
+        -24424
+      ],
+      "normalized": true,
+      "bufferView": 2,
+      "byteOffset": 0
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5122,
+      "count": 10729,
+      "normalized": true,
+      "bufferView": 2,
+      "byteOffset": 8
+    },
+    {
+      "type": "VEC2",
+      "componentType": 5123,
+      "count": 10729,
+      "normalized": true,
+      "bufferView": 2,
+      "byteOffset": 16
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5122,
+      "count": 1842,
+      "max": [
+        32767,
+        23535,
+        2627
+      ],
+      "min": [
+        -32767,
+        -23535,
+        -2627
+      ],
+      "normalized": true,
+      "bufferView": 3,
+      "byteOffset": 0
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5122,
+      "count": 1842,
+      "normalized": true,
+      "bufferView": 3,
+      "byteOffset": 8
+    },
+    {
+      "type": "VEC2",
+      "componentType": 5123,
+      "count": 1842,
+      "normalized": true,
+      "bufferView": 3,
+      "byteOffset": 16
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5122,
+      "count": 24,
+      "max": [
+        22492,
+        20595,
+        -418
+      ],
+      "min": [
+        -22801,
+        -16431,
+        -418
+      ],
+      "normalized": true,
+      "bufferView": 4,
+      "byteOffset": 0
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5122,
+      "count": 24,
+      "normalized": true,
+      "bufferView": 4,
+      "byteOffset": 8
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteOffset": 0,
+      "byteLength": 86700,
+      "target": 34963
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 86700,
+      "byteLength": 11720,
+      "byteStride": 20,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 98420,
+      "byteLength": 214580,
+      "byteStride": 20,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 313000,
+      "byteLength": 36840,
+      "byteStride": 20,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 349840,
+      "byteLength": 384,
+      "byteStride": 16,
+      "target": 34962
+    }
+  ],
+  "samplers": [
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 10497,
+      "wrapT": 10497
+    }
+  ],
+  "textures": [
+    {
+      "source": 0,
+      "sampler": 0
+    }
+  ],
+  "images": [
+    {
+      "name": "classic_laptop_diff",
+      "mimeType": "image/jpeg",
+      "uri": "laptop-0.jpg"
+    }
+  ],
+  "buffers": [
+    {
+      "uri": "classic_laptop.bin",
+      "byteLength": 350224
+    }
+  ],
+  "materials": [
+    {
+      "name": "classic_laptop",
+      "doubleSided": true,
+      "pbrMetallicRoughness": {
+        "roughnessFactor": 0.6,
+        "metallicFactor": 0.14,
+        "baseColorTexture": {
+          "index": 0
+        }
+      }
+    },
+    {
+      "name": "classic_laptop_screen",
+      "doubleSided": true,
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          0.018754420801997185,
+          0.018754420801997185,
+          0.018754420801997185,
+          1
+        ],
+        "roughnessFactor": 0.6,
+        "metallicFactor": 0.14
+      }
+    }
+  ],
+  "meshes": [
+    {
+      "name": "cover_low",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 4,
+            "NORMAL": 5,
+            "TEXCOORD_0": 6
+          },
+          "mode": 4,
+          "material": 0,
+          "indices": 0
+        }
+      ]
+    },
+    {
+      "name": "keyboard_low",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 7,
+            "NORMAL": 8,
+            "TEXCOORD_0": 9
+          },
+          "mode": 4,
+          "material": 0,
+          "indices": 1
+        }
+      ]
+    },
+    {
+      "name": "lid_floaters_low",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 10,
+            "NORMAL": 11,
+            "TEXCOORD_0": 12
+          },
+          "mode": 4,
+          "material": 0,
+          "indices": 2
+        },
+        {
+          "attributes": {
+            "POSITION": 13,
+            "NORMAL": 14
+          },
+          "mode": 4,
+          "material": 1,
+          "indices": 3
+        }
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "name": "classic_laptop_stand",
+      "translation": [
+        -0.002017725259065628,
+        0.005826531909406185,
+        -0.21043916675262153
+      ],
+      "scale": [
+        0.2867371290922165,
+        0.2867371290922165,
+        0.2867371290922165
+      ],
+      "mesh": 0
+    },
+    {
+      "name": "classic_laptop",
+      "translation": [
+        0.00014224648475646973,
+        0.04985566239338368,
+        0.0010926872491836548
+      ],
+      "scale": [
+        0.32596731185913086,
+        0.32596731185913086,
+        0.32596731185913086
+      ],
+      "mesh": 1
+    },
+    {
+      "name": "classic_laptop_screen",
+      "translation": [
+        0.001646917313337326,
+        0.3089989647269249,
+        -0.2026060912758112
+      ],
+      "scale": [
+        0.32438960671424866,
+        0.32438960671424866,
+        0.32438960671424866
+      ],
+      "mesh": 2
+    }
+  ],
+  "scenes": [
+    {
+      "name": "Scene",
+      "nodes": [
+        0,
+        1,
+        2
+      ]
+    }
+  ],
+  "scene": 0,
+  "extensionsUsed": [
+    "KHR_mesh_quantization"
+  ],
+  "extensionsRequired": [
+    "KHR_mesh_quantization"
+  ]
+}

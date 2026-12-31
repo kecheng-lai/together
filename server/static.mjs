@@ -16,6 +16,7 @@ export const STATIC_MIME_TYPES = Object.freeze({
   '.svg': 'image/svg+xml; charset=utf-8',
   '.ico': 'image/x-icon',
   '.avif': 'image/avif',
+  '.gltf': 'model/gltf+json',
   '.bin': 'application/octet-stream',
   '.woff': 'font/woff',
   '.woff2': 'font/woff2',

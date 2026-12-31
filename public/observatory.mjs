@@ -1,3 +1,4 @@
+import {instants, fourth} from './museum/events.mjs'
 import {english,tr} from './language.mjs?v=camp1'
 import {localTime} from './moments.mjs?v=camp1'
 import {cities} from './cities.mjs?v=camp1'
@@ -25,6 +26,7 @@ export function observatory(lens,line,tour,toast,stopDrag){
   }catch{}
   let depart,arriving=false,skipped=false,dialogOpen=false,returning,writing=false,idle=0,invited=false,previous,firstMove
   let lamp,waiting,personal=false,savedWish=false,proposed,seenNotice=false
+  let lastPage=''
   let lastClosed='',nearby,launch=false
   const speak=(key,done,manual=false)=>radio.say(key,lines[key],done,manual)
   const choose=(key,options,done)=>radio.choose(key,options,done)
@@ -94,15 +96,50 @@ export function observatory(lens,line,tour,toast,stopDrag){
       back()
     },true)
   }
-  function history(){
-    sheet(tr('共同编年史','A shared timeline'),tr('年份为索引。灰色的日子已经去过了。','Years are bookmarks. Dim days are closed.'),'',tr('回到观测台','Back'),null,menu)
+  function history(back=menu){
+    sheet(tr('共同编年史','A shared timeline'),tr('选一个年代，点蓝标走进现场。星星标记你参与过的瞬间。','Choose a date, then tap its blue beacon. Stars mark moments you took part in.'),'',tr('返回','Back'),null,back)
     records.forEach(([d,zh,en],i)=>{
       const b=element('button',tr(zh,en))
+      if(d==='2021-12-25')b.textContent=tr('2022 · 韦布主镜展开','2022 · Webb unfolds')
+      if(d==='1990-04-24')b.textContent=tr('1990 · 释放哈勃','1990 · Hubble deployment')
       b.className='entryTick'
-      b.disabled=closed.has(d)||stamp(d)>lens.now
-      b.onclick=()=>{paper.close();document.body.style.touchAction='none';record(i)}
+      if(lens.archive?.seen.has(d))b.prepend('✧　')
+      b.disabled=locked(i)||instants[i]>lens.now
+      b.onclick=()=>{paper.close();document.body.style.touchAction='none';visit(i)}
       body.append(b)
     })
+    const next=element('button',tr('2027 · 留给你的一页','2027 · Your page'))
+    next.className='entryTick'
+    next.disabled=lens.now<lens.target
+    next.onclick=()=>{
+      paper.close()
+      sheet('2027.01.01',tr('月球观测站　·　写下你想记住的事。文字仅在本页保留，刷新即消失。','Lunar station · What will you remember? This note disappears on reload.'),tr('合上编年史','Close the book'),tr('返回','Back'),()=>{
+        lastPage=pad.value
+        pad.value=''
+        line.home()
+      },()=>history(back))
+      const pad=element('textarea')
+      pad.maxLength=2000
+      pad.autocomplete='off'
+      pad.value=lastPage
+      pad.placeholder=tr('这一刻，我……','In this moment, I…')
+      pad.setAttribute('aria-label',pad.placeholder)
+      body.append(pad)
+      pad.focus()
+    }
+    body.append(next)
+  }
+  function locked(i){
+    return closed.has(records[i][0])||closed.has(date(instants[i]))||
+      (records[i][0]==='2016-03-15'&&closed.has(date(fourth)))
+  }
+  function visit(i){
+    if(returning||instants[i]>lens.now)return
+    if(locked(i))return toast(tr('那一天已经合上了。','That day is closed.'))
+    tour?.exit()
+    radio.close()
+    jump(instants[i])
+    lens.archive.visit(i)
   }
   function menu(){
     choose('station',[
@@ -269,7 +306,7 @@ export function observatory(lens,line,tour,toast,stopDrag){
     }else lastClosed=''
     if(!idle||moving||Math.abs(t-previous)>1500)idle=ms
     previous=line.read(n)
-    if(paper.open||radio.active||lens.touring||document.querySelector('dialog[open]')){idle=ms;return}
+    if(lens.archive?.active||paper.open||radio.active||lens.touring||document.querySelector('dialog[open]')){idle=ms;return}
     if(!invited&&!radio.muted&&firstMove&&ms-idle>850&&n-t>60000){
       invited=true
       radio.say('again',[...(n-t>90*day?lines.fast:[]),...lines.again],skip=>{if(!skip)remember()})
@@ -408,7 +445,7 @@ export function observatory(lens,line,tour,toast,stopDrag){
   }
   return {menu,lit,tick,timeTick,closed,
     get busy(){return dialogOpen},
-    readTick(i){if(!radio.muted&&!returning)record(i,radio.close)},
+    readTick:visit,archive:()=>history(()=>{}),
     connect(done){
       arriving=true
       depart=()=>{done()}
@@ -422,7 +459,7 @@ export function observatory(lens,line,tour,toast,stopDrag){
     },
     get personal(){return personal},
     get returning(){return !!returning},
-    get hold(){return !!(personal||returning||paper.open||radio.active&&radio.cue!=='air'||waiting&&!lens.touring)},
-    get modal(){return paper.open}
+    get hold(){return !!(lens.archive?.active||personal||returning||paper.open||radio.active&&radio.cue!=='air'||waiting&&!lens.touring)},
+    get modal(){return paper.open||!!lens.archive?.open}
   }
 }

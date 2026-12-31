@@ -137,6 +137,7 @@ export function lunarScene(canvas,readout,lens){
     dy*=1-near*(1-fit)
     const disc={x:px+dx,y:py+dy,size,front,view:view.inertial}
     const close=lens.scope.locate(moon,original,disc,w,h,t,ms)
+    if(close&&lens.archive?.active)lens.archive.moon(moon.body,close)
     if(!changed)return close
     if(close&&!loading&&rock.getContext('webgl2',{alpha:true,antialias:false})){
       loading=import('./lunar-gl.mjs?v=camp1').then(m=>m.lunarRenderer(rock,refresh))

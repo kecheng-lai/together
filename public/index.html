@@ -7,7 +7,8 @@
 <link rel="stylesheet" href="style.css?v=camp1"><link rel="stylesheet" href="arrival.css?v=camp1"><link rel="stylesheet" href="guides.css?v=duet1"><link rel="icon" href="data:,">
 <link rel="stylesheet" href="location.css?v=here1">
 <link rel="stylesheet" href="mail.css?v=post1">
-<script type="module" src="main.mjs?v=window1"></script>
+<link rel="stylesheet" href="museum/gallery.css?v=1">
+<script type="module" src="main.mjs?v=museum1"></script>
 </head>
 <body data-mode="node">
 <button id="language" type="button">EN</button>
@@ -58,6 +59,7 @@
   <button id="locate" hidden>前往成都</button>
   <button id="pin" hidden aria-label="成都"><span>成都</span></button>
 </div>
+<button id="landmark" hidden><i></i><span></span></button>
 <div id="city" hidden>成都<small>30.67° N　104.06° E</small></div>
 <button id="back" hidden aria-label="返回上一级视角"><svg viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button>
 <section id="moonNav">
@@ -101,6 +103,8 @@
 <div id="alert" role="status"></div>
 
 <footer>
+  <button id="allDates" hidden aria-label="编年史">☷</button>
+  <button id="chronicle" aria-haspopup="dialog">编年史</button>
   <div id="ahead"></div>
   <div class="bar">
     <span id="elapsed"></span>
@@ -179,4 +183,5 @@
   </form>
   <small id="mailFoot"></small>
 </dialog>
+<dialog id="museum" aria-labelledby="exhibitTitle"></dialog>
 </body></html>

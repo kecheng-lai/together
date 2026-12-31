@@ -1,5 +1,5 @@
 // Read-only production checks. Never print mailbox data, cookies or API bodies.
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { setTimeout as pause } from 'node:timers/promises';
 
@@ -35,6 +35,17 @@ async function check() {
     const local = await readFile(new URL(path, root));
     const live = await (await get(path)).arrayBuffer();
     if (hash(local) !== hash(new Uint8Array(live))) throw Error('Asset mismatch ' + path);
+  }
+  // Include external glTF buffers and map fragments. Bound request concurrency.
+  const assets = ['credits.txt','moon.mjs',...(await readdir(new URL('museum/',root),{recursive:true}))
+    .filter(file=>/\.(bin|jpg|webp|mjs|css|gltf|txt)$/.test(file))
+    .map(file=>'museum/'+file.replaceAll('\\','/'))]
+  for (let i=0;i<assets.length;i+=4) {
+    await Promise.all(assets.slice(i,i+4).map(async path=>{
+      const local=await readFile(new URL(path,root))
+      const live=await (await get(path)).arrayBuffer()
+      if(hash(local)!==hash(new Uint8Array(live)))throw Error('Asset mismatch '+path)
+    }))
   }
   // Workers Static Assets canonicalises .html pages to the extensionless path.
   const demo = await (await get('motion-v4')).text();

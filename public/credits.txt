@@ -402,3 +402,35 @@ GeoNames geographical database, https://www.geonames.org/ (CN.zip and cities1500
 Licensed under CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
 Selected and reformatted by Together. Chinese village labels and regional names
 are search hints, not an authoritative record of boundaries or residence.
+
+共同编年史 / A shared timeline
+The exhibit scenes are artistic reconstructions, not historical footage.
+NASA 3D Resources. Source snapshot 11ebb4ee043715aefbba6aeec8a61746fad67fa7
+https://github.com/nasa/NASA-3D-Resources
+Apollo Lunar Module, Astronaut (posed for this scene), Voyager Probe B,
+Hubble Space Telescope A, International Space Station A, James Webb Space Telescope B.
+Apollo 11 Landing Site relief, 30 km x 30 km, derived from NASA's exaggerated print mesh.
+https://science.nasa.gov/3d-resources/apollo-11-landing-site/
+https://www.nasa.gov/nasa-brand-center/images-and-media/
+NASA images, identified by catalogue number. No endorsement implied.
+AS08-14-2383, AS11-40-5927, AS11-40-5903, AS11-40-5878, AS17-148-22727,
+PIA17464, PIA00452 (NASA/JPL), S31-10-023, STS088-341-015, NHQ202112250015 (NASA/Bill Ingalls).
+https://images.nasa.gov/
+Vostok 1 vehicle and launch pad by James Brink, space-race, MIT.
+https://github.com/jamesbrink/space-race/tree/55a83475a1a9f537ef906767e185cae1a9cad6ef
+See museum/space-race-license.txt. Repacked glTF, selected pad components shown.
+Poly Haven models, CC0, https://polyhaven.com/license
+https://polyhaven.com/a/chess_set (Riley Queen)
+https://polyhaven.com/a/standing_chalkboard_01 (ParzivalCG)
+https://polyhaven.com/a/desk_lamp_arm_01 (Yann Kervran and Kuutti Siitonen)
+https://polyhaven.com/a/metal_office_desk (Ulan Cabanilla)
+https://polyhaven.com/a/binder_notebook (DaDrood)
+https://polyhaven.com/a/circuit_board (Benny Weimer)
+https://polyhaven.com/a/classic_laptop (Arrangemonk)
+Three.js r180 GLTFLoader, OrbitControls, RoomEnvironment. See museum/three-license.txt.
+Board positions transcribed from game 2 and 4 at https://www.alphago-games.com/#leesedol.
+Modern locator maps only, not historical street plans. © OpenStreetMap contributors.
+https://www.openstreetmap.org/copyright
+OpenFreeMap / OpenMapTiles, https://openfreemap.org/ and https://openmaptiles.org/
+Derived map data in museum/sites/ (except tranquility.bin) available under ODbL 1.0.
+https://opendatacommons.org/licenses/odbl/1-0/

@@ -1,16 +1,18 @@
-import {observatory} from './observatory.mjs?v=radio27b'
-import {records,firstDay,date,stamp,day} from './logbook.mjs?v=radio27'
+import {chronicle} from './museum/route.mjs?v=1'
+import {observatory} from './observatory.mjs?v=museum1'
+import {ticks} from './museum/events.mjs'
+import {firstDay,date,stamp,day} from './logbook.mjs?v=radio27'
 import {mailbox} from './mailbox.mjs'
 import {locationLights} from './location.mjs?v=radio27'
-import {guides} from './guides.mjs?v=duet1'
+import {guides} from './guides.mjs?v=museum1'
 import {language,tr,english} from './language.mjs?v=camp1'
 import {tour} from './tour.mjs?v=radio27'
 import {lanterns} from './lanterns.mjs?v=radio27'
 import {arrival} from './arrival.mjs?v=camp1'
 import {Orbit} from './orbit.mjs'
 import {Timeline,zoomSpan} from './time.mjs'
-import {dial} from './dial.mjs?v=radio27'
-import {scene} from './scene.mjs?v=duet1'
+import {dial} from './dial.mjs?v=museum1'
+import {scene} from './scene.mjs?v=museum1'
 import {cameraControls} from './camera.mjs?v=camp1'
 
 const $=id=>document.getElementById(id)
@@ -60,6 +62,7 @@ let voyage
 try{voyage=tour(lens,()=>{endDrag();line.home();tracked=false})}
 catch{console.warn('Time zone data unavailable')}
 lens.story=observatory(lens,line,voyage,toast,()=>endDrag())
+lens.archive=chronicle(lens,line,()=>span)
 if(!letters){
   document.querySelector('.entry').hidden=true
   $('who').querySelector('h2').textContent='一起去看看地球吧。'
@@ -281,7 +284,7 @@ addEventListener('wheel',e=>{
   if(px)seek(line.read(now())+Math.sign(px)*Math.min(60,Math.abs(px)*.38)*resolution())
 },{passive:false})
 addEventListener('pointerdown',e=>{
-  if(!entered||blocked()||e.button!==0||offset===undefined||e.target.closest("#returnLight,#openMail,#floatingPosts,#update,#language,#follow,#radio,#call,#story,#labels,#silence,#land,#restore"))return
+  if(!entered||blocked()||e.button!==0||offset===undefined||e.target.closest("#allDates,#chronicle,#landmark,#returnLight,#openMail,#floatingPosts,#update,#language,#follow,#radio,#call,#story,#labels,#silence,#land,#restore"))return
   if(e.target.closest('#ruler')||fingers.size){
     if(fingers.size>=2)return
     $('ruler').setPointerCapture?.(e.pointerId)
@@ -325,7 +328,7 @@ function endDrag(e){
   if(drag?.scale&&e?.type==='pointerup'&&Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)<5&&!blocked()){
     const rect=$('scale').getBoundingClientRect()
     const near=line.read(now())+(e.clientX-rect.left-rect.width/2)*resolution()
-    const match=ticks.findIndex(({t})=>t<=now()&&Math.abs(t-near)<resolution()*7)
+    const match=lens.archive.nearest(near,resolution()*12)
     if(match>=0){
       drag=null
       lens.story.readTick(match)
@@ -339,7 +342,7 @@ for(const key of ['pointerup','pointercancel','blur'])addEventListener(key,endDr
 document.addEventListener('visibilitychange',()=>{if(document.hidden)endDrag()})
 
 const ruler=dial($('scale'))
-const ticks=records.map(([d])=>({t:stamp(d),d}))
+
 let lastFrame=-100, lastDate=''
 function frame(mono){
   requestAnimationFrame(frame)
@@ -352,7 +355,7 @@ function frame(mono){
   lens.story.tick(n,mono)
   voyage?.tick(n,mono)
   localLights.tick()
-  if(!lens.story.modal&&(!drag||line.overshoot))line.tick(n,mono,!drag&&!fingers.size)
+  if(!lens.story.modal&&(!drag||line.overshoot))line.tick(n,mono,!drag&&!fingers.size&&!lens.archive.active)
   lens.story.timeTick(n,mono,!!drag||fingers.size)
   if(line.overshoot>.01){
     if(mono>toastUntil-1250)toast(tr('未来尚未发生','The future is still ahead'))
@@ -373,7 +376,8 @@ function frame(mono){
     $('count').hidden=document.querySelector('.units').hidden=false
     $('heading').textContent=tr('距离 2027 年还有','Until 2027')
   }
-  if(draw){
+  lens.archive.tick(t)
+  if(draw&&!lens.archive.open){
     // The archive predates the DE440s table. Repeat the orbital phase only
     // for the illustration. Mileage and the server clock stay on real dates.
     const year=365.25636*day
@@ -383,7 +387,7 @@ function frame(mono){
   if(lens.touring)return
   const moving=Math.abs(t-lastT)>200
   if(moving||line.overshoot||mono-lastFrame>240){
-    ruler(t,n,line.overshoot,span,ticks,lens.story.closed)
+    ruler(t,n,line.overshoot,span,ticks,lens.story.closed,lens.archive.seen)
     lastFrame=mono
   }
   if(mono-lastUi<100&&!moving)return

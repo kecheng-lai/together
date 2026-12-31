@@ -1,0 +1,230 @@
+{
+  "asset": {
+    "generator": "glTF-Transform v4.5.1",
+    "version": "2.0"
+  },
+  "accessors": [
+    {
+      "type": "SCALAR",
+      "componentType": 5123,
+      "count": 27063,
+      "bufferView": 0,
+      "byteOffset": 0
+    },
+    {
+      "type": "SCALAR",
+      "componentType": 5123,
+      "count": 27168,
+      "bufferView": 0,
+      "byteOffset": 54128
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5122,
+      "count": 6581,
+      "max": [
+        32767,
+        1602,
+        17939
+      ],
+      "min": [
+        -32767,
+        -1602,
+        -17939
+      ],
+      "normalized": true,
+      "bufferView": 1,
+      "byteOffset": 0
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5122,
+      "count": 6581,
+      "normalized": true,
+      "bufferView": 1,
+      "byteOffset": 8
+    },
+    {
+      "type": "VEC2",
+      "componentType": 5123,
+      "count": 6581,
+      "normalized": true,
+      "bufferView": 1,
+      "byteOffset": 16
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5122,
+      "count": 6451,
+      "max": [
+        27964,
+        4144,
+        32767
+      ],
+      "min": [
+        -27964,
+        -4144,
+        -32767
+      ],
+      "normalized": true,
+      "bufferView": 2,
+      "byteOffset": 0
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5122,
+      "count": 6451,
+      "normalized": true,
+      "bufferView": 2,
+      "byteOffset": 8
+    },
+    {
+      "type": "VEC2",
+      "componentType": 5123,
+      "count": 6451,
+      "normalized": true,
+      "bufferView": 2,
+      "byteOffset": 16
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteOffset": 0,
+      "byteLength": 108464,
+      "target": 34963
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 108464,
+      "byteLength": 131620,
+      "byteStride": 20,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 240084,
+      "byteLength": 129020,
+      "byteStride": 20,
+      "target": 34962
+    }
+  ],
+  "samplers": [
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 10497,
+      "wrapT": 10497
+    }
+  ],
+  "textures": [
+    {
+      "source": 0,
+      "sampler": 0
+    }
+  ],
+  "images": [
+    {
+      "name": "binder_notebook_diff",
+      "mimeType": "image/jpeg",
+      "uri": "notebook-0.jpg"
+    }
+  ],
+  "buffers": [
+    {
+      "uri": "binder_notebook.bin",
+      "byteLength": 369104
+    }
+  ],
+  "materials": [
+    {
+      "name": "binder_notebook",
+      "doubleSided": true,
+      "pbrMetallicRoughness": {
+        "roughnessFactor": 0.6,
+        "metallicFactor": 0.14,
+        "baseColorTexture": {
+          "index": 0
+        }
+      }
+    }
+  ],
+  "meshes": [
+    {
+      "name": "Cube.003",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 2,
+            "NORMAL": 3,
+            "TEXCOORD_0": 4
+          },
+          "mode": 4,
+          "material": 0,
+          "indices": 0
+        }
+      ]
+    },
+    {
+      "name": "Cube.005",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 5,
+            "NORMAL": 6,
+            "TEXCOORD_0": 7
+          },
+          "mode": 4,
+          "material": 0,
+          "indices": 1
+        }
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "name": "binder_notebook",
+      "translation": [
+        0.025807619094848633,
+        0.006832826416939497,
+        0.0003651231527328491
+      ],
+      "scale": [
+        0.18261933326721191,
+        0.18261933326721191,
+        0.18261933326721191
+      ],
+      "mesh": 0
+    },
+    {
+      "name": "binder_notebook_closed",
+      "translation": [
+        0.3418943379074335,
+        0.01055006729438901,
+        0.00036513060331344604
+      ],
+      "scale": [
+        0.09997916221618652,
+        0.09997916221618652,
+        0.09997916221618652
+      ],
+      "mesh": 1
+    }
+  ],
+  "scenes": [
+    {
+      "name": "Scene",
+      "nodes": [
+        0,
+        1
+      ]
+    }
+  ],
+  "scene": 0,
+  "extensionsUsed": [
+    "KHR_mesh_quantization"
+  ],
+  "extensionsRequired": [
+    "KHR_mesh_quantization"
+  ]
+}

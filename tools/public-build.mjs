@@ -17,7 +17,7 @@ await rm(output,{recursive:true,force:true})
 await cp(root,output,{recursive:true,filter:async file=>{
   const stat=await lstat(file)
   if(videos.has(file)||heads.has(file))return stat.isFile()
-  return stat.isDirectory()||stat.isFile()&&/\.(mjs|js|css|woff2|bin|jpg|webp|txt|html)$/.test(file)
+  return stat.isDirectory()||stat.isFile()&&/\.(mjs|js|css|woff2|gltf|bin|jpg|webp|txt|html)$/.test(file)
 }})
 await writeFile(new URL('index.html',output),html.replace('data-mode="node"','data-mode="'+mode+'"')
   .replace('<div class="entry">','<div class="entry" hidden>'))
