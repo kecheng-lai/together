@@ -1,5 +1,5 @@
 import {soundtrack} from './sound.mjs?v=contact3'
-import {chronicle} from './museum/route.mjs?v=story5'
+import {chronicle} from './museum/route.mjs?v=light1'
 import {observatory} from './observatory.mjs?v=story5'
 import {ticks} from './museum/events.mjs'
 import {firstDay,date,stamp,day} from './logbook.mjs?v=radio27'
@@ -15,7 +15,7 @@ import {Timeline} from './time.mjs?v=aim1'
 import {timelineInput} from './timeline-input.mjs?v=story5'
 import {dial} from './dial.mjs?v=tide1'
 import {position} from './passage.mjs?v=aim1'
-import {scene} from './scene.mjs?v=aim1'
+import {scene} from './scene.mjs?v=light1'
 import {cameraControls} from './camera.mjs?v=aim1'
 
 const $=id=>document.getElementById(id)

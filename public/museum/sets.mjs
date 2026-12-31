@@ -1,64 +1,30 @@
 import * as T from '../three.module.min.js'
 import {tr} from '../language.mjs?v=camp1'
 import {ease} from '../camera.mjs'
-import {gate} from './actions.mjs'
+import {gate} from './actions.mjs?v=light1'
 import {move,scores,position} from './scores.mjs'
 
-const v=(...args)=>new T.Vector3(...args)
-const pi=Math.PI
-const metal=(color,m=.25,r=.54)=>new T.MeshStandardMaterial({color,metalness:m,roughness:r})
-function add(parent,obj,x=0,y=0,z=0){
- parent.add(obj)
- obj.position.set(x,y,z)
- return obj
-}
-function mesh(parent,shape,material,...xyz){
- const obj=new T.Mesh(shape,material)
- obj.castShadow=obj.receiveShadow=true
- return add(parent,obj,...xyz)
-}
-function ball(parent,r,mat,...xyz){return mesh(parent,new T.SphereGeometry(r,40,28),mat,...xyz)}
-function block(parent,s,mat,...xyz){return mesh(parent,new T.BoxGeometry(...s),mat,...xyz)}
-function disc(parent,r,h,mat,...xyz){return mesh(parent,new T.CylinderGeometry(r,r,h,96),mat,...xyz)}
-function mount(scene,root,length,x=0,y=0,z=0){
- const bounds=new T.Box3().setFromObject(root,true)
- const size=bounds.getSize(v()),center=bounds.getCenter(v())
- const stand=add(scene,new T.Group(),x,y,z)
- stand.add(root)
- root.position.sub(v(center.x,bounds.min.y,center.z))
- stand.scale.setScalar(length/Math.max(size.x,size.y,size.z))
- const base=add(scene,new T.Group(),x,y,z)
- base.add(stand);stand.position.set(0,0,0)
- return base
-}
+import {pi,metal,add,mesh,ball,block,disc,mount} from './props.mjs'
+import {softSpot} from './light.mjs'
+import {office,room,walnut} from './study.mjs'
+import {articulate} from './webb.mjs'
+
 // Idle views are at the event site. No floating base or detachable display plinth.
 function setting(scene,id){
  const isBoard=['go','chess'].includes(id)
  if(isBoard||['summer','attention','chat','eliza','alex'].includes(id)){
-   const oak=metal(id==='go'?0x503128:0x473a36,.03,.84)
-   const trim=metal(0x261f20,.06,.6)
-   const wall=metal(id==='go'?0x65513d:0x494747,.08,.86)
-   const panels=new T.MeshStandardMaterial({color:0xffdfaa,emissive:0xe6ab64,emissiveIntensity:.31})
-   const y=isBoard?-1.68:0
-   block(scene,[26,.14,24],oak,0,y-.085,0)
-   for(const x of [-6,6])block(scene,[.12,9,18],wall,x,y+4,0)
-   for(const z of [-5]){
-     block(scene,[14,9,.12],wall,0,y+4,z)
-     for(let x=-5;x<=5;x+=2){
-       block(scene,[1.86,3.55,.1],panels,x,y+2.8,z*.97)
-       for(let i=0;i<6;i++)block(scene,[.026,3.6,.11],trim,x-.8+i*.32,y+2.8,z*.95)
-       for(let i=0;i<5;i++)block(scene,[1.92,.028,.11],trim,x,y+1.32+i*.73,z*.95)
-     }
-   }
+   room(scene,id,isBoard)
    if(isBoard){
-     const surface=metal(id==='go'?0x643c26:0x15443c,.03,.52)
+     const surface=id==='go'?walnut():metal(0x17473e,.03,.52)
      block(scene,[8,.26,5.6],surface,0,-.39,0)
+     softSpot(scene,0,-.252,0,6.1)
+     add(scene,new T.PointLight(0xffdda9,3.5,5.5),-1.7,2.8,.6)
      for(const x of [-2.79,2.79]){
-       const bowl=metal(0x361906,.16,.48)
-       const shell=ball(scene,.45,bowl,x,.01,x*.48)
-       shell.scale.y=.68
-       disc(scene,.37,.072,bowl,x,.25,x*.48)
        if(id==='go'){
+         const bowl=metal(0x361906,.16,.48)
+         const shell=ball(scene,.45,bowl,x,.01,x*.48)
+         shell.scale.y=.68
+         disc(scene,.37,.072,bowl,x,.25,x*.48)
          const stones=metal(x>0?0x151619:0xf5f2e5)
          for(let i=0;i<12;i++){
            const a=i*2.4,r=Math.sqrt(i)*.088
@@ -70,26 +36,37 @@ function setting(scene,id){
        block(scene,[1.7,2.03,.18],seat,0,.01,Math.sign(x)*4.08)
      }
    }
-   scene.fog=new T.FogExp2(0x101725,.045)
- }else if(id==='vostok'||id==='voyager'||id==='sputnik'){
-   const ground=metal(id==='voyager'?0x686346:0x807359,0,.97)
+   scene.fog=new T.FogExp2(0x091323,.026)
+ }else if(id==='vostok'){
+   const ground=metal(0x554d44,0,.97)
    block(scene,[90,.3,90],ground,0,-.17,0)
    block(scene,[4,.04,5],metal(0x57585c),0,-.01,0)
    const rail=metal(0x534a43)
    for(const x of [-1.5,1.5]){
      for(const delta of [-.07,.07])block(scene,[.028,.025,35],rail,x+delta,.03,0)
    }
-   scene.fog=new T.FogExp2(0xa6b0b5,.047)
- }else if(id==='apollo'||id==='rise'){
-   const ground=metal(0x474443,0,.98)
-   block(scene,[86,.4,86],ground,0,-.88,0)
-   const rock=new T.IcosahedronGeometry(1,0)
-   for(let i=0;i<124;i++){
-     const a=i*2.39996,r=3.05+(i*7.111%20)
-     const mound=mesh(scene,rock,ground,Math.cos(a)*r,-.075,Math.sin(a)*r)
-     mound.scale.set(r*.19,r*.042*(1+.74*Math.cos(i*7)),r*.14)
-     mound.rotation.y=a
+   scene.fog=new T.FogExp2(0x9b8780,.036)
+   for(let i=0;i<46;i++){
+     const t=2*pi*i/46
+     const hill=mesh(scene,new T.IcosahedronGeometry(1,1),ground,18*Math.cos(t),-.28,18*Math.sin(t))
+     hill.scale.set(5,.94+.96*Math.sin(t*9)**2,4)
    }
+   softSpot(scene,0,.024,0,5)
+ }else if(id==='apollo'||id==='rise'){
+   const ground=metal(0x494847,0,.98)
+   block(scene,[86,.4,86],ground,0,-.88,0)
+   const ridges=new T.InstancedMesh(new T.IcosahedronGeometry(1,2),ground,124)
+   const hill=new T.Object3D()
+   for(let i=0;i<ridges.count;i++){
+     const a=i*2.39996,r=5.05+(i*7.111%20)
+     hill.position.set(Math.cos(a)*r,-.075,Math.sin(a)*r)
+     hill.scale.set(r*.19,r*.019*(1+.74*Math.cos(i*7)),r*.14)
+     hill.rotation.y=a
+     hill.updateMatrix()
+     ridges.setMatrixAt(i,hill.matrix)
+   }
+   ridges.castShadow=ridges.receiveShadow=true
+   scene.add(ridges)
  }
 }
 function ground(scene){
@@ -97,7 +74,7 @@ function ground(scene){
  const random=()=>((seed=seed*16807%2147483647)/2147483647)
  // A continuous top skin over a rough basalt edge, with shallow impact bowls.
  const skin=new T.BufferGeometry()
- const points=[0,.014,0],faces=[],colors=[.44,.43,.41]
+ const points=[0,.014,0],faces=[],colors=[.09,.085,.083]
  for(let i=1;i<=94;i++)for(let j=0;j<120;j++){
    const angle=j/120*pi*2,r=i<=64?2.6*i/64:2.6*1.085**(i-64),x=r*Math.cos(angle),z=r*Math.sin(angle)
    const f=1+.006*Math.cos(x*7+z*4)+.008*Math.sin(z*5-x*3)
@@ -119,7 +96,7 @@ function ground(scene){
  skin.deleteAttribute('uv')
  skin.deleteAttribute('normal')
  skin.computeVertexNormals()
- mesh(scene,skin,new T.MeshStandardMaterial({vertexColors:true,roughness:.97,flatShading:true}))
+ mesh(scene,skin,new T.MeshStandardMaterial({vertexColors:true,roughness:.97,flatShading:false}))
  const pebble=new T.IcosahedronGeometry(1,0),rock=metal(0x716e67)
  const field=new T.InstancedMesh(pebble,rock,320),dummy=new T.Object3D()
  for(let i=0;i<320;i++){
@@ -131,15 +108,6 @@ function ground(scene){
    dummy.updateMatrix();field.setMatrixAt(i,dummy.matrix)
  }
  field.castShadow=field.receiveShadow=true;scene.add(field)
-}
-async function planet(scene,r,x,y,z){
- const loader=new T.TextureLoader()
- const [tex,clouds]=await Promise.all(['day.webp','clouds.webp'].map(path=>loader.loadAsync(path)))
- tex.colorSpace=T.SRGBColorSpace
- const earth=ball(scene,r,new T.MeshStandardMaterial({map:tex,roughness:.73}),x,y,z)
-
- ball(earth,r*1.012,new T.MeshStandardMaterial({color:0xffffff,alphaMap:clouds,transparent:true,opacity:.82}))
- return earth
 }
 // Lower the NASA spacesuit's outstretched arms about the shoulders.
 function poseSuit(suit){
@@ -174,11 +142,16 @@ async function landing({load,scene,spot}){
  scene.add(crew)
  crew.position.set(.19,.05,1.11)
  crew.rotation.y=-.32
- const earth=await planet(scene,.27,1.91,2.72,-2.75)
- earth.rotation.y=-1.2
+ const shade=softSpot(scene,-.47,.037,-.36,2.55)
+ const contact=softSpot(scene,0,.039,0,.39)
  const print=add(scene,new T.Group(),.53,.042,1.23)
- const tread=metal(0x453f39)
- for(let i=0;i<8;i++)block(print,[.016,.008,.09],tread,i*.021,0,0)
+ const tread=metal(0x201e1c,0,.94)
+ const sole=softSpot(print,.083,.001,0,.29)
+ sole.scale.y=.154
+ for(let i=0;i<9;i++){
+   const width=i===0||i===8?.069:i===3?.076:.096
+   block(print,[.012,.005,width],tread,i*.021,.002,0)
+ }
  spot(eagle,[0,1.73,.5],tr('鹰号登月舱','Eagle'),0)
  spot(walker,[0,.69,0],tr('宇航员','Astronaut'),1)
  spot(print,[.07,.06,0],tr('月面靴印','Bootprint'),2)
@@ -193,13 +166,16 @@ async function landing({load,scene,spot}){
    crew.visible=p>.84
    crew.position.y=.046+.27*(1-ease((p-.84)/.12))
    print.visible=step>.87
-   earth.rotation.y=-1.2+.16*p
+   shade.material.opacity=.65*approach
+   contact.position.set(walker.position.x,.039,walker.position.z)
+   contact.material.opacity=.78*step
  }
  render.change=n=>slide=n
  return render
 }
 function goScene({scene,caption}){
- const wood=metal(0xbc864b,.05,.68),ink=metal(0x30251b)
+ const wood=walnut(),ink=metal(0x21190f)
+ wood.color.setRGB(5.4,4.65,3.22)
  block(scene,[3.99,.24,3.99],wood,0,-.12,0)
  block(scene,[3.99,.02,3.99],wood,0,.002,0)
  for(let i=-9;i<=9;i++){
@@ -224,6 +200,8 @@ function goScene({scene,caption}){
      if(!value)return
      if(!stones.has(k)){
        const stone=mesh(scene,shape,black,(k%19-9)/5,.064,(Math.floor(k/19)-9)/5)
+       const shadow=softSpot(stone,.012,-.07,.006,.26)
+       shadow.material.opacity=.61
        stone.scale.y=.56;stones.set(k,stone)
      }
      const o=stones.get(k)
@@ -243,7 +221,7 @@ function goScene({scene,caption}){
  return render
 }
 
-async function launch({load,scene,caption}){
+async function launch({load,scene,caption,tier}){
  const [rocket,pad]=await Promise.all([load('rocket'),load('pad')])
  // Crop the sprawling steppe and road meshes to the central service equipment.
  pad.traverse(o=>{
@@ -257,23 +235,58 @@ async function launch({load,scene,caption}){
  gantry.add(pad)
  gantry.scale.setScalar(.072)
  const vehicle=mount(scene,rocket,2.78,0,.15,0)
- const flame=mesh(scene,new T.ConeGeometry(.28,1.1,32),new T.MeshBasicMaterial({color:0xffb543}))
- flame.rotation.z=pi
+ // A white hot core and a turbulent, widening exhaust trail.
+ const plume=document.createElement('canvas')
+ plume.width=128;plume.height=256
+ const ctx=plume.getContext('2d')
+ for(let y=0;y<256;y++){
+   const t=y/255,x=64+t*3*Math.sin(y*.32)
+   const r=35+14*t+Math.sin(y*.13)*3
+   const g=ctx.createLinearGradient(x-r,0,x+r,0)
+   const strength=(1-t)**1.28
+   g.addColorStop(0,'#fd611500')
+   g.addColorStop(.26,'#ffad36b0')
+   g.addColorStop(.50,t<.5?'#ffffec':'#ffcf76')
+   g.addColorStop(.74,'#ffad36b0')
+   g.addColorStop(1,'#fd611500')
+   ctx.globalAlpha=strength;ctx.fillStyle=g;ctx.fillRect(0,y,128,1)
+ }
+ const flame=add(scene,new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(plume),
+   depthWrite:false,blending:T.AdditiveBlending,toneMapped:false})))
+ flame.center.set(.5,1)
+ flame.scale.x=.89
+ const halo=tier.glow?softSpot(scene,0,0,0,2.3,0xff8224,true):null
+ const exhaust=[]
+ for(let i=0;i<16;i++){
+   const puff=softSpot(scene,0,0,0,1,0xffdfca,true)
+   puff.material.blending=T.NormalBlending
+   exhaust.push(puff)
+ }
  const glow=add(scene,new T.PointLight(0xff8331,0,4),0,.3,0)
  return p=>{
    const burn=ease((p-gate)/.09),height=ease((p-gate)/.68)*6
    vehicle.position.y=.15+height
-   glow.intensity=burn*6*(1-ease(height/4))
+   glow.intensity=burn*9*(1-ease(height/4))
+   if(halo){
+     halo.position.y=vehicle.position.y-.38
+     halo.material.opacity=burn*.78
+   }
+   exhaust.forEach((puff,i)=>{
+     const t=ease((p-gate-i*.012)/.37)
+     const a=i*2.4
+     puff.position.set(Math.cos(a)*t*3.5,.18+t*t*.85,Math.sin(a)*t*2.1)
+     puff.scale.setScalar(.24+3*t)
+     puff.material.opacity=burn*(1-t)*.48
+   })
    flame.visible=burn>0
-   flame.scale.y=burn*(1+.06*Math.sin(p*240))
-   flame.position.y=vehicle.position.y-.51*flame.scale.y
+   flame.scale.y=burn*(1.45+.08*Math.sin(p*240))
+   flame.position.y=vehicle.position.y+.06
    caption.textContent=p<gate?String(Math.ceil(3*(1-p/gate))):''
  }
 }
 async function orbit({scene,load,item:{id},caption}){
- const earth=await planet(scene,id==='dot'?.026:id==='webb'?.37:3.98,-1.24,id==='dot'||id==='webb'?1.1:-3.36,-2.2)
- earth.visible=id!=='voyager'&&id!=='sputnik'
- let object,discGold,pin
+
+ let object,discGold,pin,wings,arm,bolt
  if(id==='sputnik'){
    object=add(scene,new T.Group())
    ball(object,.46,metal(0xa3acbb,.93,.23))
@@ -287,15 +300,36 @@ async function orbit({scene,load,item:{id},caption}){
  }else{
    const root=await load(id==='dot'?'voyager':id)
    if(id==='iss')root.rotation.y=.65
-   if(id==='webb')root.rotation.y=.22
+   if(id==='webb')wings=articulate(root)
    if(id==='voyager'||id==='dot')root.rotation.y=.95
    object=mount(scene,root,id==='hubble'?2.44:3.78)
    if(id==='voyager'){
-     discGold=disc(scene,.49,.038,metal(0xffbb45,.9,.25),1.55,1.2,1.06)
+     const table=metal(0x23313c,.45)
+     block(scene,[8,.2,5],table,0,-.15,0)
+     block(scene,[2.4,.07,1.3],metal(0x526372,.54),.17,0,.1)
+     const housing=metal(0x8b939f,.51)
+     block(scene,[.94,.95,.1],housing,.08,.78,.55)
+     for(const side of [-1,1]){
+       block(scene,[.055,1.1,.15],housing,.08+side*.42,.58,.42)
+       for(const h of [.37,1.19])ball(scene,.027,table,.08+side*.41,h,.61)
+     }
+     disc(scene,.388,.04,table,.08,.78,.603).rotation.x=pi/2
+     add(scene,new T.PointLight(0xffe1b0,8,5),1.1,2.04,2.3)
+     bolt=disc(scene,.055,.035,metal(0xe7d7a4,.72))
+     block(bolt,[.081,.004,.012],table,0,.019,0)
+     bolt.rotation.x=pi/2
+     discGold=disc(scene,.41,.038,metal(0xffba39,.55,.36),1.55,1.2,1.06)
      discGold.rotation.x=pi/2
-     const groove=metal(0xb3782d,.8)
+     const groove=metal(0x996834,.74)
      for(let i=1;i<12;i++)
        mesh(discGold,new T.TorusGeometry(.09+i*.032,.003,6,64),groove,0,.022,0).rotation.x=pi/2
+   }
+   if(id==='hubble'){
+     arm=add(scene,new T.Group())
+     const alloy=metal(0xbcbab0,.48)
+     block(arm,[2.4,.15,.16],alloy,-1.27,0,0)
+     for(const dx of [-1.86,-.18])ball(arm,.15,metal(0x304054),dx,0,0)
+     for(const sign of [-1,1])block(arm,[.47,.054,.16],alloy,0,sign*.12,0)
    }
    if(id==='iss'){
      pin=add(scene,new T.Group())
@@ -305,6 +339,14 @@ async function orbit({scene,load,item:{id},caption}){
        const shell=disc(part,.35,length,metal(0xd0d4db,.62))
        shell.rotation.z=pi/2
        for(const i of [-1,1])disc(part,.37,.08,metal(0x494851),i*length*.43,0,0).rotation.z=pi/2
+       for(const end of [-1,1]){
+         disc(part,.247,.066,metal(0x5d636a,.69),end*length*.5,0,0).rotation.z=pi/2
+         disc(part,.173,.067,metal(0x152331,.52),end*length*.5,0,0).rotation.z=pi/2
+       }
+       for(let j=0;j<8;j++){
+         const theta=j*pi/4
+         block(part,[length*.71,.018,.028],metal(0x8792a8,.57),0,.35*Math.cos(theta),.35*Math.sin(theta)).rotation.x=theta
+       }
        if(sign<0)for(const i of [-1,1]){
          block(part,[.55,.04,1.45],metal(0x343473),0,0,i*1.09)
          for(let j=0;j<6;j++)block(part,[.56,.045,.01],metal(0x818084),0,0,i*(.4+j*.264))
@@ -313,78 +355,52 @@ async function orbit({scene,load,item:{id},caption}){
    }
  }
  let amount=0
- const pulse=mesh(scene,new T.TorusGeometry(.55,.009,6,64),new T.MeshBasicMaterial({color:0x96d6ff,transparent:true}))
+ const pulse=id==='sputnik'&&mesh(scene,new T.TorusGeometry(.55,.009,6,64),new T.MeshBasicMaterial({color:0x96d6ff,transparent:true}))
 
  function render(p){
    const k=ease((p-gate)/.61)
-   earth.rotation.y=p*1.4
-   object.position.set(.26+.78*k,id==='sputnik'?1.7+.94*k:id==='iss'?.04:.3+.22*k,.14-.3*k)
-   object.rotation.y=id==='webb'?-.6+p*.74:-.7+p*1.8
-   if(id==='webb')object.rotation.y+=amount*.4*(1-k)
+   object.rotation.y=-.7+p*1.8
+   if(id==='iss')object.rotation.y=-.68+.4*k
+   if(id==='hubble')object.rotation.y=-.29+.43*k
+   if(arm){
+     const release=ease(k*3)
+     arm.position.set(.1-1.75*k,1.08-.51*k,.12)
+     arm.children[3].position.y=-.12-.14*release
+     arm.children[4].position.y=.12+.14*release
+     object.position.set(.27+.25*k,.32+.34*k,.14)
+     object.rotation.z=-.28-.21*k
+   }
+   if(wings){
+     object.rotation.y=-.08+.23*k
+     object.position.set(0,.02,0)
+     wings(Math.max(amount,ease(k*5)),ease(k*1.62))
+   }
+   if(id==='sputnik')object.position.set(-.54+.26*k,1.63+.54*k,0)
+   if(id==='dot')object.position.set(-.73-4*k,.16-.55*k,0)
+   if(id==='iss')object.position.set(0,.1,0)
    if(discGold){
-     discGold.position.lerpVectors(v(1.46,1.22,1.5),v(.3+.78*k,.97,.39),amount?.7+.3*k:k)
-     discGold.scale.setScalar(1-.78*k)
-     discGold.rotation.y=k*3.7
+     object.position.set(-.63,.14,-.4)
+     object.rotation.y=-.21
+     const t=Math.max(amount,ease(k*5))
+     discGold.position.set(.87-.79*t,.91-.12*t,.96-.32*t)
+     bolt.position.copy(discGold.position);bolt.position.z+=.14-.097*k
+     bolt.rotation.y=k*pi*3
    }
    if(pin){
      pin.position.y=1
      pin.children[0].position.x=-.64
-     pin.children[1].position.set(1.53-1.11*ease(k*1.68),amount||k?0:-.56,0)
+     pin.children[1].position.set(1.45-.965*ease(k*1.68),-.56*(1-Math.max(amount,ease(k*5))),0)
      pin.visible=p<.86
      object.visible=!pin.visible
      caption.textContent=pin.visible?'':tr('后续组装示意','Later assembly')
    }
-   pulse.visible=id==='sputnik'&&p>gate
+   if(!pulse)return
+   pulse.visible=p>gate
    pulse.position.copy(object.position)
    pulse.scale.setScalar(1+(k*4%1)*3)
-   pulse.material.opacity=1-k*4%1
+   pulse.material.opacity=k>=1?0:1-k*4%1
  }
  render.change=x=>amount=x
- return render
-}
-async function office({scene,load,item:{id},caption}){
- const study=id==='summer'||id==='eliza'
- const [desk,lamp,model]=await Promise.all([load('desk'),load('lamp'),load(study?'notebook':id==='alex'?'chip':'laptop')])
- mount(scene,desk,3.54,0,0,.16)
- const light=mount(scene,lamp,1.31,-1.19,1.39,.07)
- light.rotation.y=.6
- mount(scene,model,study?1.45:1.35,.27,1.4,.13)
- if(id==='summer')mount(scene,await load('chalk'),2.62,.54,.04,-1.18)
- const lampGlow=add(scene,new T.PointLight(0xffc775,2,3),-.65,2.2,.57)
- const paper=document.createElement('canvas')
- paper.width=768;paper.height=400
- const ctx=paper.getContext('2d'),texture=new T.CanvasTexture(paper)
- texture.colorSpace=T.SRGBColorSpace
- const panel=mesh(scene,new T.PlaneGeometry(1.72,.9),new T.MeshBasicMaterial({map:texture,side:T.DoubleSide}),.48,2.13,0)
- if(id==='summer'){panel.scale.setScalar(.77);panel.position.set(.54,2.01,-.81)}
- else if(!study&&id!=='alex'){panel.scale.setScalar(.47);panel.rotation.x=-.12;panel.position.set(.27,2.11,-.1)}
- panel.castShadow=false
- let change=0,old=''
- function render(p){
-   const k=ease((p-gate)/.58)
-   const lines={
-     summer:['DARTMOUTH    /    1956','ARTIFICIAL','INTELLIGENCE'],
-     eliza:['ELIZA    /    1966','I feel '+(change?'happy':'lonely')+'.','Why do you feel '+(change?'happy':'lonely')+'?'],
-     alex:['IMAGE NET    /    2012',change?'GPU 01   +   GPU 02':'GPU 01   /   GPU 02','TRAINING '+Math.floor(k*100)+'%'],
-     attention:['ATTENTION    /    2017','MOON      ROSE      IT',''],
-     chat:['CHAT    /    2022','> '+(change||'…'),tr('你好。','Hello.')]
-   }[id]
-   lampGlow.intensity=1+k*3
-   const key=String(change)+':'+Math.floor(k*50)
-   if(old===key)return
-   old=key
-   ctx.fillStyle=id==='summer'?'#22322e':'#071722';ctx.fillRect(0,0,768,400)
-   ctx.textAlign='center'
-   ctx.fillStyle='#9fc6cb';ctx.font='30px monospace';ctx.fillText(lines[0],384,78)
-   ctx.fillStyle='#ffe8bc';ctx.font='52px monospace'
-   if(id!=='summer'||k>0)ctx.fillText(lines[1].slice(0,id==='summer'?Math.floor(k*26):52),384,191,700)
-   if(id==='attention'){
-     ctx.strokeStyle='#83ceff';ctx.lineWidth=7
-     ctx.beginPath();ctx.moveTo(625,225);ctx.quadraticCurveTo(380,230+190*k,145,225);if(change||k)ctx.stroke()
-   }else ctx.fillText(lines[2].slice(0,Math.floor((id==='summer'?Math.max(0,k-.4)*2:k)*32)),384,297,705)
-   texture.needsUpdate=true
- }
- render.change=x=>change=x
  return render
 }
 export async function install(ctx){
@@ -405,17 +421,8 @@ export async function install(ctx){
    }
  }
  if(id==='marble'||id==='rise'){
-   const earth=await planet(scene,id==='rise'?.73:1.75,0,.85,0)
    if(id==='rise')ground(scene)
-   let frame=0
-   function render(p){
-     const k=ease(p/gate)
-     earth.position.y=id==='rise'?.1+k*1.22:.85
-     earth.rotation.y=-1.71+(id==='rise'?.12*p:.77*(1-k)-.13*frame)
-     earth.rotation.x=id==='marble'?-.36:0
-   }
-   render.change=x=>frame=x
-   return render
+   return ()=>{}
  }
  if(['summer','eliza','attention','alex','chat'].includes(id))return office(ctx)
  return orbit(ctx)

@@ -1,6 +1,6 @@
 import {approach} from './approach.mjs'
 import {atSite} from './events.mjs'
-import {gate,intervention} from './actions.mjs'
+import {gate,intervention} from './actions.mjs?v=light1'
 import {tr,english} from '../language.mjs?v=camp1'
 import {duet,phrasing} from '../duet.mjs?v=station2'
 
@@ -114,7 +114,7 @@ export function gallery(box,item,leave,complete,anchor,setDay){
   bar.value=progress*1000
   run(playing)
   play.onclick=()=>{
-    if(progress>=1){progress=0;step=0;model?.change(0);talk(0)}
+    if(progress>=1){progress=0;step=0;model?.change(0);model?.reset();talk(0)}
     run(!playing)
   }
   box.showModal()
@@ -144,7 +144,7 @@ export function gallery(box,item,leave,complete,anchor,setDay){
     frame=requestAnimationFrame(loop)
   }
   frame=requestAnimationFrame(loop)
-  import('./stage.mjs').then(m=>m.stage(canvas,item,el('.targets'),read,el('.cue'),reduced))
+  import('./stage.mjs?v=light1').then(m=>m.stage(canvas,item,el('.targets'),read,el('.cue'),reduced))
     .then(async stage=>{
       await flight.ready
       if(stopped){stage.dispose();return}

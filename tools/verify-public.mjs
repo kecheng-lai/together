@@ -24,7 +24,7 @@ async function check() {
   if (page !== html) throw Error('Cloudflare HTML differs from the public build');
   const files = [entry,'guides.css','voices.webp','duet.mjs','guides.mjs','dialogue.mjs','observatory.mjs',
       'station-lines.mjs','logbook.mjs','sonnet.mjs','airtime.mjs','night-shift.mjs','tour.mjs',
-      'dial.mjs','time.mjs','timeline-input.mjs','camera.mjs','lunar-camera.mjs','window/station.js','lanterns.mjs','city-labels.mjs','scene.mjs','passage.mjs','globe.mjs','canvas-earth.mjs','clouds.webp','surface.mjs','mailbox.mjs','sky-posts.mjs','location.mjs','mail.css','places/0.bin',
+      'dial.mjs','time.mjs','timeline-input.mjs','camera.mjs','lunar-camera.mjs','window/station.js','lanterns.mjs','city-labels.mjs','scene.mjs','passage.mjs','globe.mjs','rendering/earth.mjs','canvas-earth.mjs','clouds.webp','surface.mjs','mailbox.mjs','sky-posts.mjs','location.mjs','mail.css','places/0.bin',
       'motion-v4/controls.js','motion-v4/show.js','motion-v4/arms.js','motion-v4/cast.js',
       ...['badge','uniform','chat-back','chat-face','chat-glasses','chat-hair','chat-star','work-back','work-face','work-hair'].map(key=>'motion-v4/'+key+'.webp'),
       'motion-v4/demo.mp4','window/opening.mjs','window/start.jpg','window/opening.mp4','sound.mjs','window/contact.mp3','window/contact.mjs','window/pair.webp','window/inspect.webp',

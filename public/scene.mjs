@@ -104,7 +104,7 @@ export function scene(orbit,met,lens){
     import('./star.mjs').then(m=>m.star(starCanvas,staticSun)).then(fn=>{drawStar=fn}).catch(staticSun)
   else staticSun()
   const renderer=earth.getContext('webgl2',{alpha:true,antialias:false})
-    ?import('./globe.mjs?v=aim1').then(m=>m.globe(earth,staticEarth))
+    ?import('./globe.mjs?v=light1').then(m=>m.globe(earth,staticEarth))
     :import('./canvas-earth.mjs?v=aim1').then(m=>m.canvasEarth(earth))
   renderer.then(fn=>{drawGlobe=fn;lens.revision++}).catch(staticEarth)
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches

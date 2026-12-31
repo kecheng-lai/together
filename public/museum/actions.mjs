@@ -76,8 +76,12 @@ export function intervention(box,item,stage,round,done){
    const finder=document.createElement('div')
    finder.className='finder'
    finder.innerHTML='<i></i><b></b>'
+   finder.setAttribute('aria-label',tr('放大取景示意','Magnified view'))
+   const note=document.createElement('span')
+   note.textContent=tr('放大示意','Magnified view')
+   finder.append(note)
    box.prepend(finder)
-   const reticle=finder.lastElementChild
+   const reticle=finder.querySelector('b')
    b.disabled=true
    function focus(x,y){
      reticle.style.left=x*100+'%'

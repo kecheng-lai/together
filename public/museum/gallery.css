@@ -181,3 +181,15 @@ body:has(#museum[open]) #space :is(button,#labels,#moonPad){visibility:hidden}
 #ruler:before{left:6px;transform:translateY(-50%) rotate(-135deg)}
 #ruler:after{right:6px;transform:translateY(-50%) rotate(45deg)}
 #ruler.earlier:before,#ruler.later:after{opacity:1;border-color:#ffe2b0;filter:drop-shadow(0 0 4px #ffcf81)}
+
+#museum .finder span{position:absolute;left:8px;top:6px;font:11px Inter,var(--serif);color:#b6cee3}
+#museum[data-site=voyager]{background:linear-gradient(#030912,#102135 70%,#09121a)}
+#museum[data-site=voyager]:before,#museum[data-site=summer]:before,#museum[data-site=eliza]:before,
+#museum[data-site=alex]:before,#museum[data-site=chat]:before,#museum[data-site=attention]:before{display:none}
+#museum[data-site=vostok]{background:linear-gradient(#1c3555,#86a2b6 33%,#dfb996 58%,#9d8a77)}
+#museum[data-site=dot] .studio{background:linear-gradient(68deg,transparent 52%,#93573826 66%,transparent 72%)}
+@media(max-height:560px){
+ #museum .finder{height:21vh}
+ #museum .action{bottom:12%;padding:2px 8px}
+ #museum .action button{min-height:36px}
+}
