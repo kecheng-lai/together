@@ -1,10 +1,11 @@
-import {instants, fourth} from './museum/events.mjs'
+import {finale} from './museum/finale.mjs?v=relay11'
+import {instants} from './museum/events.mjs'
 import {english,tr} from './language.mjs?v=camp1'
 import {localTime} from './moments.mjs?v=camp1'
 import {cities} from './cities.mjs?v=camp1'
 import {newYear,START} from './voyage.mjs?v=camp1'
 import {C,W,together,stationLines as lines} from './station-lines.mjs?v=station2'
-import {questions,unlocked,records,memories,day,date,stamp,nextOpen,lampPhase,lastMidnight} from './logbook.mjs?v=station2'
+import {questions,unlocked,records,stamp,lampPhase,lastMidnight} from './logbook.mjs?v=station2'
 import {sonnet} from './sonnet.mjs?v=radio27'
 
 const $=id=>document.getElementById(id)
@@ -15,21 +16,15 @@ function element(tag,copy){
 }
 const atCity=(city,n)=>localTime(city,n)
 const name=p=>english?p.en:p.city
-const actionDays=instants.map(t=>date(t))
-const fourthDay=date(fourth)
-const sessionKey='together.story.days.1'
 export function observatory(lens,line,tour,toast,stopDrag){
   const radio=lens.guides,paper=$('paper'),body=$('paperBody'),notice=$('returnLight')
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
   const asked=new Set(),closed=new Set()
-  try{
-    for(const d of JSON.parse(sessionStorage.getItem(sessionKey)||'[]'))
-      if(typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d))closed.add(d)
-  }catch{}
-  let depart,arriving=false,dialogOpen=false,returning,writing=false,idle=0,invited=false,previous,firstMove
-  let lamp,waiting,personal=false,savedWish=false,proposed,seenNotice=false
-  let lastPage=''
-  let lastClosed='',nearby,launch=false
+  let depart,arriving=false,dialogOpen=false,returning,idle=0,previous
+  let lamp,waiting,personal=false,proposed,seenNotice=false
+  let nearby,launch=false,introducing=false,stable
+  const story=finale({lens,line,element,sheet,focus,stopDrag,rewind,lamp:()=>lamp,selectCity,
+    free(){tour?.exit();personal=false;notice.hidden=true}})
   const speak=(key,done,manual=false)=>radio.say(key,lines[key],done,manual)
   const choose=(key,options,done)=>radio.choose(key,options,done)
   function quit(){
@@ -93,7 +88,6 @@ export function observatory(lens,line,tour,toast,stopDrag){
   }
   function record(i,back=history){
     const [d,zh,en,c,ce,w,we]=records[i]
-    if(closed.has(d)){toast(tr('那一天呀……我们已经去过了。','We’ve already been to that day.'));return back()}
     if(!arriving&&!lens.inStation&&stamp(d)<=lens.now)jump(stamp(d))
     const head=tr(zh,en)
     const list=[C(head+'　·　'+c,head+' · '+ce),W(w,we)]
@@ -104,7 +98,9 @@ export function observatory(lens,line,tour,toast,stopDrag){
     },true)
   }
   function history(back=menu){
-    sheet(tr('共同编年史','A shared timeline'),tr('按年代依次点开现场。已看过的可以回看，完成动作会点亮星星。','Open each scene in order. Revisit earlier scenes and earn stars by completing their actions.'),'',tr('返回','Back'),null,back)
+    const count=lens.archive.seen.size+' / '+records.length
+    sheet(tr('共同编年史','A shared timeline'),count+'　·　'+tr('完成操作，听到最后一句，下一站就会亮起。','Finish the action and listen to the last line to unlock the next stop.'),'',tr('返回','Back'),null,back)
+    if(story.remaining<2)$('paperClock').textContent=tr('观测站手记　／　回溯余次　','Station log　/　Rewinds left　')+story.remaining
     records.forEach(([d,zh,en],i)=>{
       if(!lens.archive.allows(i))return
       const b=element('button',tr(zh,en))
@@ -116,44 +112,27 @@ export function observatory(lens,line,tour,toast,stopDrag){
       b.onclick=()=>{paper.close();document.body.style.touchAction='none';openTick(i)}
       body.append(b)
     })
-    if(lens.now<lens.target&&lens.archive.next>=0)return
-    const next=element('button',tr('2027 · 留给你的一页','2027 · Your page'))
-    next.className='entryTick'
-    next.disabled=lens.now<lens.target
-    next.onclick=()=>{
-      paper.close()
-      sheet('2027.01.01',tr('月球观测站　·　写下你想记住的事。文字仅在本页保留，刷新即消失。','Lunar station · What will you remember? This note disappears on reload.'),tr('合上编年史','Close the book'),tr('返回','Back'),()=>{
-        lastPage=pad.value
-        pad.value=''
-        line.home()
-      },()=>history(back))
-      const pad=element('textarea')
-      pad.maxLength=2000
-      pad.autocomplete='off'
-      pad.value=lastPage
-      pad.placeholder=tr('这一刻，我……','In this moment, I…')
-      pad.setAttribute('aria-label',pad.placeholder)
-      body.append(pad)
-      pad.focus()
+    if(story.available()){
+      const b=element('button',tr('回到那一天','Go back in time'))
+      b.className='entryTick'
+      b.onclick=()=>{paper.close();document.body.style.touchAction='none';story.remember()}
+      body.append(b)
     }
-    body.append(next)
   }
-  function locked(i){
-    return closed.has(records[i][0])||closed.has(actionDays[i])||
-      (records[i][0]==='2016-03-15'&&closed.has(fourthDay))
-  }
+  function locked(){return false}
   function openTick(i,anchor){
     visit(i,false,true,anchor)
   }
   function visit(i,browse=false,direct=false,anchor){
-    if(returning||instants[i]>lens.now)return
-    if(locked(i))return toast(tr('那一天已经合上了。','That day is closed.'))
+    if(returning||story.active||lens.archive.pending||instants[i]>lens.now)return
+    introducing=false
     if(!lens.archive.allows(i))return
     tour?.exit()
     radio.close()
     stopDrag()
     idle=performance.now()
-    if(direct)lens.archive.enter(i,anchor)
+    if(direct&&i===0&&!lens.archive.seen.size)story.firstTrip(()=>lens.archive.enter(i,anchor))
+    else if(direct)lens.archive.enter(i,anchor)
     else lens.archive.visit(i,browse)
   }
   function replay(){
@@ -171,7 +150,7 @@ export function observatory(lens,line,tour,toast,stopDrag){
         C('这张拍糊了。你怎么还留着呀？','This one’s blurry. Why did you keep it?'),
         W('因为这张，你笑得最好看。','Because it’s the one with your best smile.')
       ],menu)],
-      ['memory','回到那一天','Go back in time',remember],
+      ...(story.available()?[['memory','回到那一天','Go back in time',story.remember]]:[]),
       ['earth','我想看看地球','Let’s see Earth',earth],
       ['plan','随新年航行','Follow New Year',plan],
       ...(lamp?[['myLight','回到我的灯','My light',()=>focus(lamp)]]:[])
@@ -190,13 +169,16 @@ export function observatory(lens,line,tour,toast,stopDrag){
       ['secret','暂时保密','Keep it a secret',()=>speak('secret',offer)]
     ]))
   }
-  function selectCity(){
-    sheet(tr('你在哪座城市？','Which city?'),tr('只移动镜头，不会公开点灯。','Moves the camera only. Nothing is posted.'),tr('出发','Go'),tr('暂时保密','Keep it a secret'),()=>{
+  function selectCity(done){
+    const note=done?tr('按所选城市的当地时间跨年，不会公开点灯。','Wait for local midnight in this city. Nothing will be posted.'):
+      tr('只移动镜头，不会公开点灯。','Moves the camera only. Nothing is posted.')
+    sheet(tr('你在哪座城市？','Which city?'),note,tr('出发','Go'),tr('暂时保密','Keep it a secret'),()=>{
       const p=atCity(select.value,lens.now)
       nearby=p
       focus(p)
+      if(done)return done(p)
       radio.say('search',[W('姐，你手指挡住了。','Sis, your finger is in the way.'),W('找到了，'+p.city+'。','There. '+p.en+'.'),...lines.search],offer)
-    },()=>speak('secret',offer))
+    },done||(()=>speak('secret',offer)))
     const select=element('select')
     select.setAttribute('aria-label',$('paperTitle').textContent)
     for(const p of cities)select.add(new Option(name(p),p.city))
@@ -227,114 +209,36 @@ export function observatory(lens,line,tour,toast,stopDrag){
       })]
     ]))
   }
-  function remember(){
-    choose('memory',[...memories.map(([zh,en],i)=>['page'+i,zh,en,()=>pickDay(i)]),
-      ['future','没有啦，我想看看未来','I’m ready to move on',()=>{line.home();afterPage()}]],afterPage)
-  }
-  function pickDay(i){
-    const row=memories[i]
-    sheet(tr(row[2],row[3]),'',tr('回到那一天','Take me there'),tr('收起','Close'),()=>{
-      const t=stamp(input.value)
-      jump(t)
-      compose(row,t,who.value)
-    },afterPage)
-    const who=element('input'),input=element('input')
-    who.placeholder=tr('写给谁？（可留空）','To (optional)')
-    who.maxLength=40
-    who.autocomplete='off'
-    who.setAttribute('aria-label',who.placeholder)
-    input.type='date'
-    input.setAttribute('aria-label',tr('选择过去的日期','Choose a day'))
-    input.min=date(line.min)
-    input.max=date(stamp(date(lens.now))-day)
-    input.value=line.live?input.max:date(Math.min(stamp(input.max),line.read(lens.now)))
-    if(i===1||i===2)body.append(who)
-    body.append(input)
-    input.oninput=()=>{
-      const locked=closed.has(input.value)
-      $('paperDone').disabled=locked||!input.value||!input.validity.valid
-      $('paperNote').textContent=locked?tr('那一天呀……我们已经去过了。','We’ve already been to that day.'):
-        tr('按北京时间选择昨天或更早。收起不会改变那一天。','Pick a past day in Beijing time. Closing changes nothing.')
-    }
-    input.oninput()
-  }
-  function compose(row,t,who){
-    writing=true
-    const d=date(t)
-    sheet(who.trim()||d,tr('只在故事里发生，文字不发送、不保存。确认后立即回到现在，本标签页内不能再停在这一天。','Story only. Nothing is sent or saved. Confirm to return now and close this date for this tab.'),tr(row[8],row[9]),tr('收起','Put away'),()=>{
-      writing=false
-      pad.value=''
-      closed.add(d)
-      try{sessionStorage.setItem(sessionKey,JSON.stringify([...closed]))}catch{}
-      rewind(t,true)
-    },()=>{
-      writing=false
-      pad.value=''
-      if(personal||savedWish)line.home()
-      idle=performance.now()
-      afterPage()
-    })
-    const pad=element('textarea')
-    pad.placeholder=tr(row[6],row[7])
-    pad.setAttribute('aria-label',pad.placeholder)
-    pad.autocomplete='off'
-    pad.maxLength=3000
-    pad.spellcheck=false
-    pad.oninput=()=>$('paperDone').disabled=!pad.value.trim()
-    pad.oninput()
-    body.append(element('p',tr(row[4],row[5])),pad)
-    $('paperClock').textContent=d+'　/　'+tr('小Chat','XiaoChat')
-  }
-  function rewind(t,changed){
+  function rewind(t,done){
     stopDrag()
-    returning={t,start:performance.now(),changed,phase:0}
+    returning={t,start:performance.now(),done}
     $('flight').classList.add('rewinding')
-    if(changed)radio.say('changed',[C('啊……世界线改变了。','Oh… something has changed.')],undefined,true)
-  }
-  function afterPage(){
-    if(savedWish){savedWish=false;personal=false;lens.storyBeam=null;radio.say('saved',lines.saved);return}
-    if(personal){focus(lamp);return}
-    if(returning)return
-    if(line.live&&!radio.muted)radio.say('back',[C('回来啦？','Welcome back.'),...(lens.now<lens.target?[W('距离新年还有一段时间。','There’s still time before midnight.')]:[]),C('接下来，想去哪里？','Where to next?')])
   }
   function timeTick(n,ms,moving){
     if(returning){
-      const u=Math.min(1,(ms-returning.start)/(returning.changed?3400:1400))
+      const u=Math.max(0,Math.min(1,(ms-returning.start)/(returning.done?3400:1400)))
       if(u>=1){
-        const changed=returning.changed
+        const {done}=returning
         returning=null
         $('flight').classList.remove('rewinding')
         line.home()
-        if(changed)afterPage()
+        done?.()
       }else{
-        if(returning.changed&&u>.49&&!returning.phase){
-          returning.phase=1
-          radio.say('changed',[W('我们得回去了。','Time to head back.')],undefined,true)
-        }
         returning.u=u
         const k=u*u*(3-2*u)
         line.seek(reduced?n:returning.t+(n-returning.t)*k,n)
       }
       return
     }
-    if(line.gliding){idle=ms;previous=line.read(n);return}
-    const t=line.read(n),d=date(t)
-    if(line.live){idle=0;firstMove=null;previous=t;lastClosed='';return}
-    if(closed.has(d)){
-      const dest=nextOpen(t,t<(previous??n)?-1:1,closed,line.min,n)
-      if(dest===n)line.home()
-      else line.seek(dest,n)
-      if(lastClosed!==d)toast(tr('那一天呀……我们已经去过了。','We’ve already been to that day.'))
-      lastClosed=d
-    }else lastClosed=''
+    const t=line.read(n)
+    if(line.live){idle=0;previous=t;return}
     if(!idle||moving||Math.abs(t-previous)>1500)idle=ms
-    previous=line.read(n)
-    if(lens.archive?.active||paper.open||radio.active||lens.touring||document.querySelector('dialog[open]')){idle=ms;return}
-    if(!invited&&!radio.muted&&firstMove&&ms-idle>850&&n-t>60000){
-      invited=true
-      radio.say('again',[...(n-t>90*day?lines.fast:[]),...lines.again],remember)
+    previous=t
+    if(line.gliding||lens.archive?.active||lens.archive?.open||lens.archive?.holding||story.active||paper.open||radio.active||lens.touring||document.querySelector('dialog[open]')){
+      idle=ms
+      return
     }
-    if(ms-idle>45000)rewind(t,false)
+    if(ms-idle>45000)rewind(t)
   }
   function lit(point){
     if(!point)return
@@ -397,10 +301,14 @@ export function observatory(lens,line,tour,toast,stopDrag){
     const left=lamp.at-lens.now
     const intro=left>240000?[W('距离这里进入新年，还有五分钟。','Five minutes to go here.'),C('啊……这么快啊。','Oh… already?')]:
       [W('就是这一盏。我们回来啦。','That’s the one. We’re back.')]
+    if(!story.available()){
+      radio.say('ready',intro)
+      return
+    }
     radio.say('ready',[...intro,...(left>35000?lines.ready:[])],()=>{
       if(lamp.at-lens.now>10000)choose('answer',[
         ['done','嗯，已经没有遗憾了','I’m ready',()=>speak('done')],
-        ['again','还有一件事','One more thing',()=>radio.say('more',[W('还有时间。','There’s still time.'),C('去吧。我们在这里等你。','Go on. We’ll wait here.')],remember)],
+        ...(story.available()?[['again','还有一件事','One more thing',story.remember]]:[]),
         ['carry','我想带着它们一起走','I’ll take them with me',()=>speak('carry')]
       ])
     })
@@ -410,8 +318,27 @@ export function observatory(lens,line,tour,toast,stopDrag){
     dialogOpen=!!document.querySelector('dialog[open]')
     if(!launch){
       launch=true
-      if(arriving&&!radio.muted&&!lens.localLight&&!$('lightHere').checked)earth()
+      if(arriving){
+        tour?.exit()
+        focus()
+        introducing=lens.archive?.next===0
+      }
       arriving=false
+    }
+    if(introducing){
+      if(lens.archive.active||lens.archive.open||lens.touring||lens.archive.next!==0)introducing=false
+      else if((lens.limit!==0&&Math.abs(lens.z-1)>.01)||lens.interacting||radio.cue||dialogOpen||line.gliding||waiting)stable=undefined
+      else if(ms-(stable??=ms)>=2000){
+        introducing=false
+        story.invite(asked.has('origin'))
+      }
+    }
+    story.tick(n)
+    if(story.active||story.waiting||returning||lens.archive?.open||lens.archive?.pending){
+      notice.hidden=true
+      if(!story.waiting)$('chime').hidden=true
+      if(waiting&&story.waiting&&!story.active){const p=waiting;waiting=null;confirmLamp(p)}
+      return
     }
     if(lens.storyBeam&&ms-lens.storyBeam.start>9000&&!personal)lens.storyBeam=null
     const busy=dialogOpen
@@ -437,12 +364,6 @@ export function observatory(lens,line,tour,toast,stopDrag){
     }else notice.hidden=true
     if((phase==='greet'||phase==='past')&&!lamp.finished){
       lamp.finished=seenNotice=true
-      if(writing||returning||paper.open&&$('paperBody').querySelector('input[type=date]')){
-        savedWish=true
-        paper.classList.add('midnight')
-        $('paperClock').textContent='00:00　·　'+tr('新年快乐','Happy New Year')
-        return
-      }
       if(personal||phase==='greet'){
         radio.say('greeting',[together,C('新年快乐呀。','Happy New Year, you.')])
         if(lens.storyBeam)lens.storyBeam.start=ms-1300
@@ -468,7 +389,12 @@ export function observatory(lens,line,tour,toast,stopDrag){
   }
   return {menu,replay,lit,tick,timeTick,closed,
     get busy(){return dialogOpen},
-    locked,canVisit:i=>lens.archive.allows(i),readTick:visit,openTick,archive:()=>history(()=>{}),
+    get inStory(){return story.active},
+    get introducing(){return introducing},
+    get picking(){return story.picking},
+    get rippling(){return story.rippling},
+    finishHistory:story.finishHistory,chatWrote:story.chatWrote,ripple:story.ripple,endRipple:story.endRipple,takeGreeting:story.takeGreeting,
+    locked,canVisit:i=>!story.active&&lens.archive.allows(i),readTick:visit,openTick,archive:()=>history(()=>{}),
     windowQuestions(done){
       arriving=true
       depart=()=>{arriving=false;done()}
@@ -480,7 +406,7 @@ export function observatory(lens,line,tour,toast,stopDrag){
       depart=()=>{if(windowShot)arriving=false;done()}
       speak('opening',ask)
     },
-    moved(){firstMove=true},
+    moved(){idle=performance.now()},
     clearLocal(){
       if(waiting?.local)waiting=null
       if(proposed?.local){radio.close();proposed=null}
@@ -488,10 +414,11 @@ export function observatory(lens,line,tour,toast,stopDrag){
     },
     get personal(){return personal},
     get passage(){
+      if(story.passage)return story.passage
       return returning&&!reduced?{key:returning,from:returning.t,to:lens.now,u:returning.u??0}:null
     },
     get returning(){return !!returning},
-    get hold(){return !!(lens.archive?.active||personal||returning||paper.open||radio.active&&radio.cue!=='air'||waiting&&!lens.touring)},
+    get hold(){return !!(introducing||story.active||story.waiting||lens.archive?.active||lens.archive?.open||lens.archive?.holding||personal||returning||paper.open||radio.active&&radio.cue!=='air'||waiting&&!lens.touring)},
     get modal(){return paper.open||!!lens.archive?.open}
   }
 }

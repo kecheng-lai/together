@@ -1,4 +1,4 @@
-import {cityLabels} from './city-labels.mjs?v=order1'
+import {cityLabels} from './city-labels.mjs?v=relay11'
 import {lunarControls} from './lunar-camera.mjs?v=story5'
 import {life} from './life.mjs?v=post1'
 import {districtFrame} from './district.mjs'

@@ -193,3 +193,33 @@ body:has(#museum[open]) #space :is(button,#labels,#moonPad){visibility:hidden}
  #museum .action{bottom:12%;padding:2px 8px}
  #museum .action button{min-height:36px}
 }
+
+#museum .still,#museum .stationShot{position:absolute;inset:0;margin:auto;height:100%;max-width:100%;object-fit:contain;pointer-events:none;background:#030914}
+#museum .still{width:100%;padding:8vh 0 16vh}
+#museum.twoshot .studio,#museum.twoshot .resetView,#museum.twoshot .narrator canvas,#museum.twoshot header :is(h2,p,small),#museum:has(.still:not([hidden])) .studio{visibility:hidden}
+#museum.twoshot .narrator canvas{display:none}
+#museum.twoshot .narrator{left:50%;width:min(90%,500px);transform:translateX(-50%);justify-content:center;text-align:center}
+#museum .journal{position:absolute;white-space:pre-line;top:28%;left:50%;transform:translateX(-50%);padding:12px;background:#04101fd6;color:#e4f1fd;width:max-content;max-width:95%;font:clamp(13px,2vw,19px)/1.8 var(--serif);text-align:center}
+#museum .narrator span{padding:6px 9px;background:linear-gradient(90deg,transparent,#040f20ab 15% 85%,transparent)}
+#museum .narrator b:empty+em:empty{display:none}
+#museum .onward{white-space:nowrap;color:#bef0ff}
+#museum:has(.onward:not([hidden])) progress{margin-right:0}
+#museum.greeting .narrator{display:flex;bottom:39%;left:5%;width:90%}
+#museum.greeting .action{pointer-events:none}
+#museum.ripple{background:none;pointer-events:none}
+#museum.ripple>* ,#museum.ripple:before{visibility:hidden}
+#museum.ripple::backdrop{background:transparent}
+#museum .transport{gap:9px}
+@media(max-width:520px){
+ #museum .transport progress{margin:0}
+ #museum .narrator{bottom:12%;width:90%}
+}
+#pickPast{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);z-index:5;white-space:nowrap;background:#061324dc;border-radius:25px}
+#pickPast button{min-height:42px;padding:0 16px;color:#c3e7ff}
+#flight:has(#pickPast:not([hidden])) :is(#historyNav,#allDates,.historyDot,#landmark){display:none}
+#flight.lastPage :is(#historyNav,#allDates,.historyDot,#landmark,#call,#light,#silence){display:none}
+#flight[data-cue=relayAnswer] #respond{color:#ffddac;padding:12px}
+body:has(#museum.ripple) #flight footer{visibility:visible}
+#museum.ripple header .exit{visibility:hidden}
+#museum .stationShot{background:#040b18 center/contain no-repeat url(../window/pair.webp)}
+#museum .stationShot.live{background:#040b18}

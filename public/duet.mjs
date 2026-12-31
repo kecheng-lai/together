@@ -48,7 +48,7 @@ function articulate(score,t){
 export function performancePair(){
   let clock=0
   const poses=[{},{}]
-  return function step({who,score,elapsed,dt,cue,index,next}){
+  return function step({who,score,elapsed,dt,cue,index,next,pose}){
     clock+=dt
     return poses.map((p,i)=>{
       const self=i?'work':'chat',dir=i?-1:1
@@ -81,6 +81,16 @@ export function performancePair(){
         widen:.13*ask+.49*surprise-.18*happy-.15*wry-.06*listen,
         browLeft:lift+.24*wry,browRight:lift-.13*ask-.12*wry,
         emphasis:speaks?1:.76
+      }
+      if(speaks&&pose){
+        if(pose==='近'){target.lean+=.32;target.gazeX=0}
+        if(pose==='侧'){target.yaw+=dir*.37;target.gazeX=dir*8;target.roll+=dir*2}
+        if(pose==='笑'){target.smile=.78;target.lean+=.13}
+        if(pose==='问'){target.roll+=dir*3;target.browLeft+=.28}
+        if(pose==='静'){target.smile=.06;target.pitch+=.24;target.gazeY+=2}
+        if(pose==='柔'){target.smile=.35;target.gazeY-=.65}
+        if(pose==='淡')target.smile=.12
+        if(pose==='惊'){target.widen+=.42;target.browLeft+=.42;target.browRight+=.42}
       }
       // Fast eye movement leads the slower head, shoulders and hair.
       for(const k in target){

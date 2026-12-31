@@ -1,8 +1,10 @@
 import {approach} from './approach.mjs?v=order1'
 import {atSite} from './events.mjs'
-import {gate,intervention} from './actions.mjs?v=light1'
+import {gate,intervention} from './actions.mjs?v=relay11'
 import {tr,english} from '../language.mjs?v=camp1'
-import {duet,phrasing} from '../duet.mjs?v=contact3'
+import {duet,phrasing,stationDuet} from '../duet.mjs?v=relay11'
+
+import {sceneScore,scoreFor,playLength} from './score.mjs?v=relay11'
 
 const stageModule=()=>import('./stage.mjs?v=order1')
 export function warm(id){
@@ -10,21 +12,23 @@ export function warm(id){
   stageModule().then(m=>m.prefetch(id)).catch(()=>{})
 }
 
-export function gallery(box,item,leave,complete,anchor,setDay){
+export function gallery(box,item,leave,complete,anchor,setDay,lens){
   box.classList.add('approaching')
   box.dataset.site=item.id
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
-  const {photos,lines}=item
+  const {photos,id}=item
   box.innerHTML=`
     <div class="studio"><canvas class="display" tabindex="0"></canvas>
       <div class="targets"></div><div role="status" class="status"></div></div>
+    <img class="still" hidden alt=""><canvas hidden class="stationShot" width="720" height="1280"></canvas>
+    <div class="journal" hidden></div>
     <header><button class="exit">←　${tr('返回航行视图','Back to view')}</button>
       <h2 id="exhibitTitle"></h2><p></p><small></small></header>
     <button class="resetView">⟳　${tr('复位','Reset view')}</button>
     <div class="narrator"><canvas width="478" height="338"></canvas><span><b></b><em></em></span></div>
     <section class="transport">
       <button class="play"></button><progress max="1000" value="0"></progress>
-      <button class="browse">${tr('查看档案','Archive')}　↗</button>
+      <button class="onward" hidden></button><button class="browse">${tr('查看档案','Archive')}　↗</button>
     </section>
     <div class="cue"></div><div class="action" hidden role="group"></div>
     <aside hidden><button class="fold">${tr('合上档案','Close archive')}　×</button><h3></h3>
@@ -39,53 +43,117 @@ export function gallery(box,item,leave,complete,anchor,setDay){
   canvas.setAttribute('aria-label',tr('现场，方向键旋转，加减键缩放','3D scene. Arrow keys rotate, plus and minus zoom.'))
   bar.setAttribute('aria-label',tr('历史重现进度','Reenactment progress'))
   let page=0,frame,model,stopped=false,progress=0,playing=true,last=0
-  const action=el('.action'),gates=item.id==='go'?[gate,.78]:[gate]
-  let step=0,second,waiting=false,auto=false
+  const action=el('.action'),next=el('.onward'),still=el('.still'),journal=el('.journal')
+  const station=el('.stationShot'),portrait=stationDuet(station,reduced)
+  const paint=duet(el('.narrator canvas'),reduced)
+  const split=id==='alex'||id==='voyager'
+  const limits=id==='go'?[gate,.78]:split?[gate,gate]:[gate]
+  const caption=el('.narrator em')
+  let step=0,second,waiting=false,resume=false,onward=false,finished=false
+  let cues=sceneScore(id),cursor=0,elapsed=0,score,copy='',beat,delay=0
+  let greeting,detour=false
   function wait(){
     waiting=true
     run(false)
     play.disabled=true
-    intervention(action,item,model,step,()=>{
+    intervention(action,item,model,step,answer=>{
+      if(id==='eliza')cues=sceneScore(id,answer)
       step++
+      cursor++
       waiting=false
       play.disabled=false
-      if(step===gates.length){complete();talk(1);auto=true}
+      delay=reduced?0:split&&step===1?550:id==='go'&&step===1?650:1100
       run(true)
-    })
+    },split)
   }
-  const paint=duet(el('.narrator canvas'),reduced)
-  let speaker=0,elapsed=0,score
-  function talk(i){
-    speaker=i;elapsed=0
-    const msg=tr(lines[i*2],lines[i*2+1])
-    text('.narrator b',i?'小Work':'小Chat')
-    text('.narrator em',msg)
-    score=phrasing(msg,english)
+  function start(line){
+    beat=line
+    elapsed=0
+    if(line.rest)return
+    const {index,who}=line
+    if(!detour){
+      station.hidden=!(id==='summer'&&index>=38&&index<=53||id==='attention'&&index>=25&&index<54)
+      box.classList.toggle('twoshot',!station.hidden)
+      if((id==='attention'&&(index===25||index===41))||(id==='dot'&&index===24))journal.hidden=true
+      if(id==='summer'&&index===38)lens.story.chatWrote()
+    }
+    copy=tr(...line.text)
+    if(who==='screen'){
+      if(id==='attention'&&(index===38||index===39))journal.textContent+='\n'+copy
+      else journal.textContent=copy
+      journal.hidden=false
+      copy=''
+    }else if(id==='summer')journal.hidden=true
+    text('.narrator b',copy?(who==='work'?'小Work':who==='chat'?'小Chat':'小Chat · 小Work'):'')
+    caption.textContent=''
+    score=phrasing(copy,english)
   }
-  talk(0)
+  function speak(dt){
+    elapsed+=dt
+    if(beat.rest){
+      if(id==='attention'&&beat.index===40)journal.textContent=journal.textContent.split('\n').at(-1)
+    }else{
+      const part=reduced?copy:copy.slice(0,Math.ceil(elapsed/(english?28:62)))
+      if(caption.textContent!==part){
+        caption.textContent=part
+        if(!reduced&&part.trimEnd()===part)lens.sound?.key()
+      }
+    }
+    if(elapsed>=playLength(beat,english)){
+      beat=null
+      if(detour){
+        greeting.shift()
+        detour=greeting.length>0
+      }else cursor++
+    }
+  }
+  function advance(dt){
+    if(beat){speak(dt);return}
+    if(!detour&&lens.story.takeGreeting()){
+      greeting=scoreFor('home',24,26)
+      detour=true
+    }
+    if(detour){start(greeting[0]);return}
+    if(id==='summer'&&cues[cursor]?.index===38&&lens.story.ripple(box,dt))return
+    if(delay>0){delay-=dt;return}
+    // Do not talk over a half-written blackboard or an unfinished orbit.
+    if(step===limits.length&&['summer','alex','chess','vostok','marble','rise','dot','apollo','webb','chat','hubble','attention'].includes(id)&&progress<.97)return
+    const line=cues[cursor]
+    if(line?.action){if(progress===limits[step])wait();return}
+    if(line){start(line);return}
+    if(progress<1)return
+    finished=true
+    run(false)
+    bar.value=1000
+    const end=complete()
+    if(end==='finale'){box.close();return}
+    next.hidden=false
+    next.textContent=end==='next'?tr('下一站　›','Next　›'):tr('返回地球','Return')
+    next.onclick=()=>{onward=end==='next';box.close()}
+  }
   function run(state){
     playing=state
-    play.textContent=playing?'Ⅱ':progress>=1?'↺':'▶'
+    play.textContent=playing?'Ⅱ':finished?'↺':'▶'
     play.setAttribute('aria-label',playing?tr('暂停','Pause'):tr('播放','Play'))
   }
   function photo(i){
     if(!photos.length)return
     page=(i+photos.length)%photos.length
     const [id,zh,en]=photos[page]
-    el('img').alt=tr(zh,en)
-    el('img').src='museum/photos/'+id+'.jpg'
+    el('figure img').alt=tr(zh,en)
+    el('figure img').src='museum/photos/'+id+'.jpg'
     text('figcaption',tr(zh,en)+'　·　NASA '+id.toUpperCase())
     text('figure small',(page+1)+' / '+photos.length)
   }
   function fold(){
     panel.hidden=true
     box.classList.remove('reading')
-    if(!waiting&&progress<1)run(true)
+    if(!waiting&&!finished&&resume)run(true)
     canvas.focus()
   }
   function read(i=0){
+    resume=playing
     run(false)
-    auto=false
     photo(i)
     panel.hidden=false
     box.classList.add('reading')
@@ -115,12 +183,23 @@ export function gallery(box,item,leave,complete,anchor,setDay){
     box.replaceChildren()
     box.classList.remove('reading','approaching')
     box.oncancel=box.onclose=null
-    leave()
+    lens.story.endRipple(box)
+    box.classList.remove('twoshot','greeting')
+    leave(onward)
   }
   bar.value=progress*1000
   run(playing)
   play.onclick=()=>{
-    if(progress>=1){progress=0;step=0;model?.change(0);model?.reset();talk(0)}
+    if(!panel.hidden)return
+    if(finished){
+      progress=step=cursor=delay=0
+      finished=false
+      cues=sceneScore(id)
+      station.hidden=still.hidden=journal.hidden=next.hidden=true
+      model.change(0)
+      model.reset()
+      lens.story.endRipple(box)
+    }
     run(!playing)
   }
   box.showModal()
@@ -129,18 +208,37 @@ export function gallery(box,item,leave,complete,anchor,setDay){
   function loop(ms){
     const dt=Math.min(600,ms-(last||ms))
     last=ms
-    if(playing&&model){
-      const limit=gates[step]??1
-      progress=Math.min(limit,reduced?limit:progress+dt/(item.id==='go'?12000:7200))
-      bar.value=Math.round(progress*1000)
-      if(progress>=1){
-        run(false)
-        if(auto){auto=false;setTimeout(()=>{if(!stopped&&progress===1&&panel.hidden)read()},reduced?1650:850)}
-      }else if(progress===limit)wait()
+    if(!box.open||stopped)return
+    if(playing&&model&&!document.hidden){
+      const limit=limits[step]??1
+      // The second Go match must start after the dialogue on Black 37.
+      const cap=(id==='go'&&step===1&&cues[cursor]?.index<7) ? .52 : limit
+      progress=Math.min(cap,reduced?cap:progress+dt/(id==='go'?12000:7200))
+      bar.value=Math.round(cursor/cues.length*1000)
+      if(step&&progress>=.97&&still.hidden&&photos.length&&['rise','marble','dot','apollo'].includes(id)){
+        const [photo,zh,en]=photos[0]
+        still.alt=tr(zh,en)
+        still.src='museum/photos/'+photo+'.jpg'
+        still.hidden=false
+      }
+      advance(dt)
     }
-    elapsed+=dt
-
-    paint(score,{who:speaker?'work':'chat',index:speaker,elapsed,cue:'record'},dt)
+    if(waiting&&panel.hidden&&!detour&&lens.story.takeGreeting()){
+      greeting=scoreFor('home',24,26)
+      detour=true
+      box.classList.add('greeting')
+      action.inert=true
+    }
+    if(waiting&&detour&&panel.hidden){
+      if(!beat)start(greeting[0])
+      speak(dt)
+      if(!detour){box.classList.remove('greeting');action.inert=false}
+    }
+    if(score&&panel.hidden&&(playing||waiting||finished)){
+      const line={who:beat?.who||'rest',index:beat?.index,pose:beat?.pose,elapsed,cue:id}
+      if(station.hidden)paint(score,line,dt)
+      else portrait(score,line,dt)
+    }
     if(item.id==='go'&&model&&second!==(progress>.53)){
       second=progress>.53
       setDay?.(second)
@@ -169,8 +267,8 @@ export function gallery(box,item,leave,complete,anchor,setDay){
       if(stopped)return
       flight.enter()
       console.warn('Museum exhibit',err)
-      text('.status',tr('现场暂不可用，仍可阅读档案。','3D unavailable. The archive is still open.'))
-      play.disabled=el('.resetView').disabled=true
-      read()
+      text('.status',tr('三维现场暂不可用，仍可参与对话与操作。','3D unavailable. Dialogue and controls are available.'))
+      model={reset(){},draw(){},change(){},guide(){},setAction(){},dispose(){}}
+      play.disabled=false
     })
 }

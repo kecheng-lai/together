@@ -1,8 +1,8 @@
 import {exhibits} from './collection.mjs'
 import {instants} from './events.mjs'
 
-const visitsKey='together.museum.visits.1'
-const openedKey='together.museum.opened.1'
+const visitsKey='together.museum.visits.relay11'
+const openedKey='together.museum.opened.relay11'
 const order=instants.map((_,i)=>i).sort((a,b)=>instants[a]-instants[b])
 const dates=new Set(exhibits.map(e=>e.date))
 
@@ -26,8 +26,8 @@ export function sequence(now,closed){
  const seen=new Set(read(visitsKey))
  const opened=new Set([...seen,...read(openedKey)])
  const eligible=i=>instants[i]<=now()&&!closed(i)
- const next=()=>order.find(i=>!opened.has(exhibits[i].date)&&eligible(i))??-1
- const allows=i=>eligible(i)&&(opened.has(exhibits[i].date)||i===next())
+ const next=()=>order.find(i=>!seen.has(exhibits[i].date)&&eligible(i))??-1
+ const allows=i=>eligible(i)&&(seen.has(exhibits[i].date)||i===next())
  function enter(i){
    if(!allows(i))return false
    record(opened,openedKey,exhibits[i].date)
@@ -35,7 +35,7 @@ export function sequence(now,closed){
  }
  function complete(i){
    const d=exhibits[i].date
-   if(opened.has(d))record(seen,visitsKey,d)
+   if(allows(i)&&opened.has(d))record(seen,visitsKey,d)
  }
  function merge(){
    for(const d of read(visitsKey)){seen.add(d);opened.add(d)}

@@ -60,8 +60,8 @@ function theatre(t){
     story:{locked:()=>false,canVisit:()=>true,moved(){},readTick:(i,browse)=>{input.endDrag();lens.archive.visit(i,browse)}}})
   const labels=cityLabels(lens)
   lens.archive=chronicle(lens,line,()=>input.span)
-  // Exercise free navigation through previously opened scenes.
-  for(const e of exhibits)lens.archive.opened.add(e.date)
+  // Exercise free navigation through previously completed scenes.
+  for(const e of exhibits){lens.archive.opened.add(e.date);lens.archive.seen.add(e.date)}
   const input=timelineInput({line,lens,now:()=>now,entered:()=>true,ready:()=>true,blocked:()=>false,clearToast(){}})
   let ms=1000
   t.mock.method(performance,'now',()=>ms)
@@ -281,7 +281,7 @@ test('scroll over the globe approaches the projected city nearest the screen cen
 
 test('blue beacon wheel uses the projected position nearest the screen centre, then freezes once per wheel burst',t=>{
   const {lens,step,labels,wheel}=theatre(t)
-  lens.archive.opened.delete(exhibits[go].date)
+  lens.archive.seen.delete(exhibits[go].date)
   const view={...exhibits[go],roll:0}
   labels.draw({changed:true,z:1,w:360,h:640,t:now,view,px:180,py:320,diameter:320})
   wheel('flight',20,600)
@@ -415,6 +415,7 @@ test('pinch-in over open ocean only magnifies the screen-centre spot instead of 
 test('fresh mid-distance history shows one first event and refuses later jumps',t=>{
   const {lens,step,$}=theatre(t)
   lens.archive.opened.clear()
+  lens.archive.seen.clear()
   step(1)
   assert.equal(lens.archive.next,0)
   assert.match($('chronicle').textContent,/1956/)
@@ -428,6 +429,9 @@ test('fresh mid-distance history shows one first event and refuses later jumps',
   assert.equal(lens.archive.opened.size,0)
   lens.archive.clear()
   lens.archive.opened.add(exhibits[0].date)
+  step(1)
+  assert.match($('chronicle').textContent,/1956/)
+  lens.archive.seen.add(exhibits[0].date)
   step(1)
   assert.match($('chronicle').textContent,/1957/)
   assert.equal(lens.archive.nearest(instants[0],1000),-1)

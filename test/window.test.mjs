@@ -88,7 +88,11 @@ test('a phone frame renders gold cities with selectable blue sites in the same p
     const blue=visible.filter(el=>el.className==='historyDot')
     assert.equal(blue.length,1)
     blue[0].onclick();assert.equal(picked,1)
-    labels.draw({...frame,t:instants[0]-1})
+    labels.draw({...frame,t:instants[0]})
+    assert.ok(dom.labels.children.some(el=>el.className==='historyDot'&&!el.hidden))
+    lens.now=instants[0]-1
+    labels.draw({...frame,t:lens.now})
+    lens.now=now
     assert.ok(!dom.labels.children.some(el=>el.className==='historyDot'&&!el.hidden))
   }
 })

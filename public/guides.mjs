@@ -1,5 +1,5 @@
 import {FirstContact} from './window/contact.mjs'
-import {duet,phrasing,stationDuet} from './duet.mjs?v=contact3'
+import {duet,phrasing,stationDuet} from './duet.mjs?v=relay11'
 import {cast,scripts,choices} from './dialogue.mjs?v=radio27'
 import {tr,english} from './language.mjs?v=camp1'
 
@@ -63,6 +63,8 @@ export function guides(lens){
     $('pauseLine').hidden=menu
     $('pauseLine').textContent=paused?tr('继续','Resume'):tr('暂停','Pause')
     leave.hidden=mute.hidden=!menu||!started
+    if(id.startsWith('relay'))mute.hidden=true
+    if(['relayDecision','relayMemory','relayTrip','relayWait'].includes(id))leave.hidden=true
     leave.textContent=tr('离开对话','Leave')
     next.textContent=tr('继续','Continue')
     next.hidden=respond.hidden=true
@@ -70,6 +72,12 @@ export function guides(lens){
     box.classList.toggle('menu',menu)
     view.classList.toggle('inspect',id==='opening'&&index===0&&!reduced)
     respond.textContent=tr('我看得到你','I can see you')
+    if(id==='relayAnswer'){
+      respond.hidden=false
+      answers.hidden=true
+      mute.hidden=true
+      return
+    }
     if(scene?.options){
       answers.replaceChildren()
       for(const [key,zh,en,action,dim] of scene.options){
@@ -106,7 +114,7 @@ export function guides(lens){
       const line=lines()[index],actor=cast[line.who]
       speech.dataset.actor=line.who
       speech.style.setProperty('--voice',actor.color)
-      speech.querySelector('small').textContent=tr(...actor.name)
+      speech.querySelector('small').textContent=line.silent?'':tr(...actor.name)
       lens.pose=surface&&id!=='sit'?line.who:''
       write()
     }
@@ -114,11 +122,11 @@ export function guides(lens){
   function duration(text){return reduced?0:text.length*(english?28:62)}
   function write(dt=0){
     const line=lines()[index],text=line.read?line.read(lens):tr(...line.text)
-    const len=duration(text)
+    const len=line.silent?0:duration(text)
     const first=id==='opening'&&index<2&&!reduced
     const age=elapsed-(first?(index===0?3350:1510):0)
     const copy=age>=len?text:text.slice(0,Math.ceil(text.length*Math.max(0,age)/len))
-    if(dt&&copy.length>(speech.lastElementChild.textContent||"").length&&!reduced&&copy.trimEnd().length===copy.length)lens.sound?.key()
+    if(dt&&!line.silent&&copy.length>(speech.lastElementChild.textContent||"").length&&!reduced&&copy.trimEnd().length===copy.length)lens.sound?.key()
     // Only release the user interaction after the inspect shot has played.
     respond.hidden=!waiting()||paused||copy!==text||(!reduced&&elapsed<FirstContact.cues[0].duration*1000)
     if(speech.lastElementChild.textContent!==copy||text!==previousText){
@@ -127,15 +135,15 @@ export function guides(lens){
     }
     if(text!==previousText){
       previousText=text
-      score=phrasing(text,english)
-      hold=first&&index===1?FirstContact.cues[2].duration*1000:Math.max(len+(english?2650:2200),reduced?0:score.tail+1250)
+      score=phrasing(line.silent?'':text,english)
+      hold=line.duration??(first&&index===1?FirstContact.cues[2].duration*1000:Math.max(len+(english?2650:2200),reduced?0:score.tail+1250))
     }
-    if(Number.isFinite(elapsed)&&!paused)(inStation?perform:paint)(score,{who:line.who,elapsed,cue:id,index,next:lines()[index+1]?.who},dt)
+    if(Number.isFinite(elapsed)&&!paused)(inStation?perform:paint)(score,{who:line.silent?'rest':line.who,pose:line.pose,elapsed,cue:id,index,next:lines()[index+1]?.who},dt)
     next.hidden=!manual()||waiting()||paused||elapsed<hold||copy!==text
   }
   function play(name,at=0,custom=null){
     // The opening is a story, independent of saved in-flight hints.
-    if(muted&&(started||(!inStation&&name!=='opening')))return
+    if(muted&&!name.startsWith('relay')&&(started||(!inStation&&name!=='opening')))return
     close()
     scene=custom
     id=name
@@ -179,6 +187,7 @@ export function guides(lens){
     else finish()
   }
   respond.onclick=()=>{
+    if(id==='relayAnswer'){const yes=scene.options[0][3];close();yes();return}
     if(!waiting()||respond.hidden||paused)return
     lens.sound?.start()
     advance()
@@ -187,9 +196,9 @@ export function guides(lens){
     if(id&&!next.hidden&&manual()&&!paused&&!menuOpen()&&elapsed>=hold)advance()
   }
   $('pauseLine').onclick=()=>{if(id&&!menuOpen()){paused=!paused;render()}}
-  leave.onclick=()=>{if(started&&menuOpen())finish()}
+  leave.onclick=()=>{if(started&&!leave.hidden&&menuOpen())finish()}
   mute.onclick=()=>{
-    if(!started||!menuOpen())return
+    if(!started||mute.hidden||!menuOpen())return
     station(false)
     muted=true
     close()
@@ -197,7 +206,7 @@ export function guides(lens){
     refresh()
   }
   $('call').onclick=()=>{
-    if(!started||id)return
+    if(!started||id||lens.story?.inStory||lens.archive?.pending)return
     lens.archive?.clear()
     muted=false
     save()
@@ -224,6 +233,7 @@ export function guides(lens){
   }
   function event(name,point){
     if(name==='lamp'&&lens.story){lens.story.lit(point);return}
+    if((lens.story?.introducing||lens.story?.inStory||lens.archive?.pending)&&!scene)return
     if(scene&&name!=='leave'&&name!=='landed')return
     if(name==='leave'){
       station(false)
@@ -268,7 +278,7 @@ export function guides(lens){
     if(document.hidden||quiet||lens.archive?.active)return
     if(started){
       const location=lens.touring?'tour':lens.lunar?'moon':lens.z>1.25?'city':lens.z>=.94?'earth':lens.z>.05?'approach':'orbit'
-      if(scene)prior=location
+      if(scene||lens.story?.introducing||lens.story?.inStory)prior=location
       if(location!==prior){
         const before=prior
         prior=location

@@ -23,7 +23,7 @@ export function beacons(root,lens){
     b.hidden=true
     if(lens.archive.active)return []
     const i=lens.archive.next
-    const g=beacon(view,x,y,d,Math.min(t,lens.now),i)
+    const g=beacon(view,x,y,d,lens.now,i)
     if(!g)return []
     // A short leader preserves the exact site when the city and event
     // would sit on top of one another, e.g. the match in Seoul.

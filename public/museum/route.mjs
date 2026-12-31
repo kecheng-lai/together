@@ -2,8 +2,8 @@ import {exhibits} from './collection.mjs'
 import {tr} from '../language.mjs?v=camp1'
 import {instants as dates,fourth,space,atSite} from './events.mjs'
 import {projectPoint,projectVector,sidereal,wrap} from '../camera.mjs'
-import {gallery,warm} from './gallery.mjs?v=order1'
-import {sequence} from './sequence.mjs'
+import {gallery,warm} from './gallery.mjs?v=relay11'
+import {sequence} from './sequence.mjs?v=relay11'
 
 
 const years=dates.map(t=>new Date(t+28800000).getUTCFullYear())
@@ -40,9 +40,11 @@ export function chronicle(lens,line,span){
  let warmed=-1
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
  let dismissed=-1,lastWheel=-Infinity,lastStep=-Infinity,direction=0,wheelSum=0,preview=false
+ let pending=null,held=null
  let current,near=-1,waiting=false,start=0,oldText='',at=0
  const name=x=>tr(...x.title)
  function clear(){
+   pending=held=null
    if(current)dismissed=exhibits.indexOf(current)
    else if(near>=0)dismissed=near
    near=-1
@@ -55,7 +57,7 @@ export function chronicle(lens,line,span){
    $('flight').classList.remove('visiting')
  }
  function visit(i,browse=false){
-   if(!allows(i)||modal.open)return
+   if(pending||!allows(i)||modal.open)return
    const fromSpan=line.displaySpan(span())
    clear()
    dismissed=-1
@@ -78,23 +80,37 @@ export function chronicle(lens,line,span){
    if(ground&&!preview)lens.focus={p:current,tracking:true,archive:true,browse,lon:lens.lon,lat:lens.lat,start,groundLon,clock:line.gliding?line:null}
    lens.revision++
  }
- // A deliberate click enters the scene immediately. A wheel/pinch, a
- // swipe or a ruler snap only aims the camera and does not unlock anything.
+ // One trip for the invitation, marker, title and archive. Never restore
+ // the departure date on exit. A preview alone does not count as a visit.
  function enter(i,anchor=button){
-   if(modal.open||!allows(i))return
+   if(pending||modal.open||!allows(i))return
    const rect=anchor.getBoundingClientRect()
-   const live=line.live,previous=line.read(lens.now)
+   visit(i)
+   pending={i,rect}
+   if(!line.gliding)arrive()
+ }
+ function arrive(){
+   const {i,rect}=pending
    clear()
-   line.seek(dates[i],lens.now)
-   gallery(modal,exhibits[i],()=>{
-     if(live)line.home()
-     else line.seek(previous,lens.now)
+   if(!path.enter(i))return
+   held=dates[i]
+   line.seek(held,lens.now)
+   let finale=false
+   gallery(modal,exhibits[i],onward=>{
      lens.revision++
      button.focus({preventScroll:true})
-   },()=>path.complete(i),rect,second=>{
-     line.seek(second?fourth:dates[i],lens.now)
-   })
-   path.enter(i)
+     if(finale)lens.story.finishHistory()
+     else if(onward&&path.next()>=0)lens.story.openTick(path.next(),button)
+     else if(space.has(exhibits[i].id))lens.go(1)
+   },()=>{
+     const before=seen.size
+     path.complete(i)
+     finale=before<exhibits.length&&seen.size===exhibits.length
+     return finale?'finale':path.next()>=0?'next':'end'
+   },rect,second=>{
+     held=second?fourth:dates[i]
+     line.seek(held,lens.now)
+   },lens)
    lens.revision++
  }
  function open(){
@@ -190,6 +206,14 @@ export function chronicle(lens,line,span){
    place(q,d.x,d.y,d.size)
  }
  function tick(t){
+   if(pending){
+     if(!line.gliding){
+       if(t===at)arrive()
+       else clear()
+     }
+     return
+   }
+   if(!modal.open&&held!==null&&(line.live||t!==held))held=null
    if(current&&!modal.open){
      const lostSurface=!preview&&!space.has(current.id)&&(current.lunar?!waiting&&!lens.lunar:!lens.focus?.archive&&lens.limit>0)
      if(line.live||(!line.gliding&&t!==at)||lens.touring||lens.guides.active||lostSurface)clear()
@@ -238,6 +262,9 @@ export function chronicle(lens,line,span){
    }
  }
  return {visit,enter,earth,moon,tick,seen,opened,allows,visible,approach,clear,scroll,
+   get finished(){return seen.size===exhibits.length},
+   get pending(){return !!pending},
+   get holding(){return held!==null},
    get next(){return path.next()},
    get index(){return current?exhibits.indexOf(current):near},
    get selected(){return !!current||near>=0},nearest:(t,r)=>nearestEvent(t,r,lens.now,visible),

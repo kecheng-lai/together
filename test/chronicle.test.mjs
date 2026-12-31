@@ -80,7 +80,7 @@ test('swipes traverse every event by historical time, skipping closed and future
   assert.equal(adjacentEvent(now,-1,now,i=>i!==order.at(-1)),order.at(-2))
 })
 
-test('only opening the next scene advances the sequence, independently of stars',t=>{
+test('only completing an entered scene advances the sequence, even across tabs',t=>{
   const data=new Map()
   globalThis.localStorage={getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)}
   t.after(()=>{delete globalThis.localStorage})
@@ -94,18 +94,21 @@ test('only opening the next scene advances the sequence, independently of stars'
       assert.equal(path.enter(j),false)
     }
     path.complete(i)
-    assert.equal(path.seen.size,0)
+    assert.equal(path.seen.size,n)
     assert.ok(path.enter(i))
     assert.ok(path.enter(0))
+    assert.equal(path.next(),i)
+    assert.equal(fresh().next(),i)
+    path.complete(i)
     otherTab.merge()
     for(const s of [path,otherTab,fresh()]){
       assert.equal(s.next(),order[n+1]??-1)
       assert.ok(s.allows(i))
-      assert.equal(s.seen.size,0)
+      assert.equal(s.seen.size,n+1)
     }
   }
   path.complete(0)
-  assert.deepEqual([...fresh().seen],[exhibits[0].date])
+  assert.deepEqual([...fresh().seen],order.map(i=>exhibits[i].date))
 })
 
 test('legacy stars, closed days and future dates do not block the earliest eligible scene',t=>{
@@ -114,14 +117,18 @@ test('legacy stars, closed days and future dates do not block the earliest eligi
   t.after(()=>{delete globalThis.localStorage})
   let now=instants[2]
   const path=sequence(()=>now,i=>i===1)
+  assert.equal(path.next(),0)
+  path.enter(0);path.complete(0)
   assert.equal(path.next(),2)
   assert.ok(path.allows(0))
   assert.ok(!path.allows(1)&&!path.allows(4))
-  path.enter(2)
+  path.enter(2);path.complete(2)
   assert.equal(path.next(),-1)
   now=Infinity
   assert.equal(path.next(),3)
-  assert.ok(path.allows(4))
-  path.enter(3)
+  assert.ok(!path.allows(4))
+  path.enter(3);path.complete(3)
+  assert.equal(path.next(),4)
+  path.enter(4);path.complete(4)
   assert.equal(path.next(),5)
 })

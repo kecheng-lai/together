@@ -136,55 +136,98 @@ test('menu shortcuts, mute and call never advance the opening',t=>{
   assert.equal(departures,1)
 })
 
-test('all five memory endings close only the chosen day and never store drafts or the addressee',t=>{
-  const {story,line,lens,choose,$,session,local}=theatre(t)
-  for(let i=0;i<memories.length;i++){
-    const d=date(lens.now-(i+1)*day)
-    for(const send of [false,true]){
-      story.menu();choose('memory');choose('page'+i)
-      const fields=$('paperBody').children
-      if(fields.length>1)fields[0].value='PRIVATE'
-      fields.at(-1).value=d
-      fields.at(-1).oninput()
-      assert.equal($('paperDone').disabled,false)
-      $('paperDone').onclick()
-      const pad=$('paperBody').children.at(-1)
-      assert.equal($('paperDone').disabled,true)
-      pad.value='PRIVATE';pad.oninput()
-      $(send?'paperDone':'paperCancel').onclick()
-      assert.equal(pad.value,'')
-      assert.equal(story.closed.has(d),send)
-      assert.equal(story.returning,send)
-      story.timeTick(lens.now,performance.now()+5000,false)
-      assert.equal(line.live,send)
-    }
-  }
-  assert.equal(story.closed.size,5)
-  assert.doesNotMatch(JSON.stringify([...session,...local]),/PRIVATE/)
-  const end=stamp(date(lens.now))
-  assert.equal(nextOpen(end-day,1,story.closed,line.min,lens.now),end)
-  assert.equal(nextOpen(end-day,-1,story.closed,line.min,lens.now),end-5*day-1)
-})
-test('local midnight never closes a draft or enters the tour, greeting waits for return',t=>{
-  const {radio,frame,story,line,choose,$,advance,lens}=theatre(t)
+function unlocked(t){
+  const app=theatre(t)
+  app.lens.archive={finished:true,clear(){},seen:new Set(records.map(r=>r[0]))}
+  app.story.chatWrote()
+  return app
+}
+function beginDraft(app,i){
+  const {story,choose,advance,$,frame,lens}=app
+  story.menu();choose('memory');advance()
+  $('confirmDay').onclick()
+  const input=$('paperBody').children.at(-1)
+  input.value='2007-07-07'
+  input.oninput()
+  assert.equal($('paperDone').disabled,false)
+  $('paperDone').onclick()
+  frame(lens.now)
+  advance()
+  choose('page'+i)
+  advance()
+  const fields=$('paperBody').children
+  if(i===1||i===2)fields[0].value='PRIVATE'
+  const pad=fields.at(-1)
+  assert.equal($('paperDone').disabled,true)
+  pad.value='PRIVATE';pad.oninput()
+  return pad
+}
+test('scrubbing and the lamp menu cannot unlock the last rewind',t=>{
+  const {story,line,lens,radio,frame,$,advance}=theatre(t)
+  story.menu()
+  assert.ok(!$('answers').children.some(b=>b.dataset.choice==='memory'))
+  radio.close()
+  story.moved()
+  line.seek(stamp('2007-07-07'),lens.now)
+  story.timeTick(lens.now,500,false)
+  story.timeTick(lens.now,4500,false)
+  assert.equal(radio.cue,'')
   radio.begin()
   story.lit({city:'成都'})
   frame(target-300000)
   assert.equal(radio.cue,'ready')
   advance()
-  choose('again');advance();choose('page2')
+  assert.ok(!$('answers').children.some(b=>b.dataset.choice==='again'))
+})
+test('all five drafts survive re-reading, discard spends nothing, confirmation is single-use',t=>{
+  const app=unlocked(t)
+  const {story,advance,$,session,local,lens,line}=app
+  for(let i=0;i<memories.length;i++){
+    const pad=beginDraft(app,i)
+    $('paperDone').onclick()
+    $('paperCancel').onclick()
+    assert.equal($('paperBody').children.at(-1).value,'PRIVATE')
+    $('paperCancel').onclick()
+    $('paperDone').onclick()
+    assert.equal(pad.value,'')
+    advance()
+    assert.ok(line.live)
+  }
+  const pad=beginDraft(app,2)
   $('paperDone').onclick()
-  const pad=$('paperBody').children.at(-1)
-  pad.value='unsent'
+  assert.equal(pad.value,'PRIVATE')
+  $('paperDone').onclick()
+  assert.equal(pad.value,'')
+  assert.equal(date(line.read(lens.now)),'2007-07-07')
+  advance()
+  assert.ok(story.returning)
+  story.timeTick(lens.now,performance.now()+5000,false)
+  assert.ok(line.live)
+  assert.doesNotMatch(JSON.stringify([...session,...local]),/PRIVATE|2007-07-07/)
+  assert.equal(local.get('together.museum.relay11.used'),'1')
+  story.menu()
+  assert.ok(!$('answers').children.some(b=>b.dataset.choice==='memory'))
+})
+test('midnight keeps the date, draft and focus until the visitor confirms',t=>{
+  const app=unlocked(t)
+  const {radio,frame,story,line,$,advance,lens}=app
+  const pad=beginDraft(app,1)
   frame(target+1)
   assert.ok($('paper').open)
-  assert.equal(pad.value,'unsent')
-  assert.equal(line.live,false)
+  assert.equal(pad.value,'PRIVATE')
+  assert.match($('paperClock').textContent,/新年快乐/)
+  assert.equal(date(line.read(lens.now)),'2007-07-07')
   assert.ok(!lens.touring)
-  $('paperCancel').onclick()
-  assert.equal(radio.cue,'saved')
-  assert.equal(story.closed.size,0)
-  assert.ok(line.live)
+  $('paperDone').onclick()
+  $('paperDone').onclick()
+  advance()
+  story.timeTick(lens.now,performance.now()+5000,false)
+  advance()
+  assert.equal(radio.cue,'relay-home-19')
+  advance();advance()
+  assert.equal(radio.cue,'relayAnswer')
+  $('respond').onclick();advance()
+  assert.equal(lens.inStation,false)
 })
 test('free mode only offers a return, personal countdown takes priority, then resumes free mode',t=>{
   const {frame,story,radio,voyage,$,lens}=theatre(t)
@@ -294,4 +337,70 @@ test('inspection runs to completion before a response and pause freezes dialogue
   assert.equal(pans,0)
   choose('earth')
   assert.equal(pans,1)
+})
+
+for(const choice of ['today','later']){
+  test('last chance remains in the station log after '+choice,t=>{
+    const app=unlocked(t)
+    const {advance,story,radio,choose,lens,local,line,$}=app
+    line.seek(stamp('2022-11-30'),lens.now)
+    story.finishHistory()
+    story.timeTick(lens.now,performance.now()+3600,false)
+    assert.equal(radio.cue,'relay-third-1')
+    assert.ok(line.live)
+    advance()
+    assert.ok(lens.inStation)
+    advance()
+    const options=$('answers').children.map(b=>b.dataset.choice)
+    assert.deepEqual(options,['past','today','later'])
+    choose(choice)
+    advance()
+    if(choice==='today'){
+      advance()
+      choose('here')
+      advance()
+    }
+    assert.ok(!lens.inStation&&!story.inStory)
+    assert.ok(!local.has('together.museum.relay11.used'))
+    story.menu()
+    choose('memory')
+    advance()
+    assert.ok(story.picking)
+    $('cancelDay').onclick()
+    advance()
+    assert.ok(line.live&&!story.inStory)
+  })
+}
+
+test('a midnight greeting in a historical scene is offered once, without moving its date',t=>{
+  const {lens,story,line,frame}=theatre(t)
+  lens.archive={open:true}
+  line.seek(stamp('1986-01-01'),lens.now)
+  frame(target-2000)
+  frame(target+1000)
+  assert.equal(story.takeGreeting(),true)
+  assert.equal(story.takeGreeting(),false)
+  assert.equal(date(line.read(lens.now)),'1986-01-01')
+})
+
+test('the invitation waits for a steady globe and declining it is final',t=>{
+  const {lens,frame,radio,advance,choose,$}=theatre(t)
+  lens.archive={next:0}
+  radio.connect(()=>radio.begin())
+  for(let ms=0;ms<15000;ms+=100)radio.tick(ms)
+  $('respond').onclick()
+  advance()
+  choose('earth')
+  lens.interacting=true
+  frame(target-500000,100)
+  lens.interacting=false
+  frame(target-490000,10100)
+  frame(target-488001,12099)
+  assert.equal(radio.cue,'')
+  frame(target-488000,12100)
+  assert.equal(radio.cue,'relayInvite')
+  advance()
+  choose('explore')
+  frame(target-400000,100100)
+  assert.equal(radio.cue,'')
 })

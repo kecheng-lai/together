@@ -20,7 +20,7 @@ export const beats={
  chat:[['写下你想说的第一句话。仅在这里显示。','Write your first message. Only visible here.'],['发送','Send']]
 }
 export const gate=.32
-export function intervention(box,item,stage,round,done){
+export function intervention(box,item,stage,round,done,split=false){
  const id=item.id
  const [title,...labels]=beats[id]
  const prompt=document.createElement('div'),row=document.createElement('div')
@@ -30,18 +30,18 @@ export function intervention(box,item,stage,round,done){
    row.append(b)
    return b
  })
- prompt.textContent=round?tr('第四局　·　轮到你执白，落下第 78 手','Game 4 · Find White 78'):tr(...title)
+ prompt.textContent=split?tr(...title):round?tr('第四局　·　轮到你执白，落下第 78 手','Game 4 · Find White 78'):tr(...title)
  box.replaceChildren(prompt,row)
  box.hidden=false
  const [a,b]=buttons
  let step=0,ended=false
- function finish(){
+ function finish(answer){
    if(ended)return
    ended=true
    box.hidden=true
    box.replaceChildren()
    stage.setAction(null)
-   done()
+   done(answer)
  }
  stage.setAction((ok)=>{
    if(ok)finish()
@@ -67,11 +67,11 @@ export function intervention(box,item,stage,round,done){
      stage.change(slide.valueAsNumber/100)
      if(slide.valueAsNumber>=98)finish()
    }
-   a.onclick=finish
+   a.onclick=()=>finish()
  }else if(id==='go'){
    b.hidden=true
    a.onclick=()=>{stage.guide();b.hidden=false}
-   b.onclick=finish
+   b.onclick=()=>finish()
  }else if(id==='dot'){
    const finder=document.createElement('div')
    finder.className='finder'
@@ -97,12 +97,17 @@ export function intervention(box,item,stage,round,done){
    finder.onpointerdown=e=>{finder.setPointerCapture(e.pointerId);drag(e)}
    finder.onpointermove=e=>{if(finder.hasPointerCapture(e.pointerId))drag(e)}
    a.onclick=()=>focus(.735,.31)
-   b.onclick=finish
+   b.onclick=()=>finish()
  }else if(id==='eliza'){
-   buttons.forEach((btn,i)=>btn.onclick=()=>{stage.change(i);finish()})
+   buttons.forEach((btn,i)=>btn.onclick=()=>{stage.change(i);finish(i)})
+ }else if(split){
+   // Voyager and AlexNet have dialogue between the two controls.
+   const target=round?b:a
+   row.replaceChildren(target)
+   target.onclick=()=>{if(!round)stage.change(1);finish()}
  }else if(b){
    b.disabled=true
    a.onclick=()=>{a.disabled=true;b.disabled=false;stage.change(++step);b.focus()}
-   b.onclick=finish
- }else a.onclick=finish
+   b.onclick=()=>finish()
+ }else a.onclick=()=>finish()
 }
