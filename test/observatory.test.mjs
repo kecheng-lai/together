@@ -12,8 +12,9 @@ import {stationLines} from '../public/station-lines.mjs'
 import {sonnet} from '../public/sonnet.mjs'
 
 const target=newYear('Asia/Shanghai')
-function theatre(t,reduced=true){
+function theatre(t,reduced=true,previousGuides){
   const els=new Map(),local=new Map(),session=new Map()
+  if(previousGuides)local.set('together.guides.1',JSON.stringify(previousGuides))
   function node(tag){
     return {tag,children:[],dataset:{},style:{setProperty(){}},classList:{add(){},remove(){},toggle(){}},
       setAttribute(){},removeAttribute(){},querySelector(s){return s==='input[type=date]'?this.children.find(e=>e.type==='date'):{}},
@@ -78,6 +79,45 @@ test('first connection waits, all six questions reveal a readable sonnet, then d
   choose('earth')
   assert.equal(count,1)
 })
+for(const windowShot of [false,true])for(const muted of [false,true]){
+  test(`returning visitor sees the full opening before departure (window=${windowShot}, muted=${muted})`,t=>{
+    const {radio,choose,advance,$,lens,local}=theatre(t,true,{muted,seen:['opening','contact27']})
+    let departures=0
+    radio.connect(()=>departures++,windowShot)
+    for(let ms=0;ms<15000;ms+=100)radio.tick(ms)
+    assert.equal(departures,0)
+    assert.equal(lens.inStation,true)
+    for(const [i,line] of stationLines.opening.entries()){
+      assert.equal(radio.cue,'opening')
+      assert.equal($('speech').lastElementChild.textContent,line.text[0])
+      if(i===0)$('respond').onclick()
+      else $('speech').onclick()
+    }
+    assert.equal(radio.cue,'ask')
+    choose('who')
+    advance()
+    assert.equal(departures,0)
+    choose('earth')
+    assert.equal(departures,1)
+    assert.equal(lens.inStation,false)
+    radio.begin()
+    assert.equal(radio.muted,muted)
+    assert.equal(JSON.parse(local.get('together.guides.1')).muted,muted)
+  })
+}
+
+test('skipping is explicit and only skips this opening',t=>{
+  const {radio,$,lens}=theatre(t)
+  let departures=0
+  radio.connect(()=>departures++)
+  $('skipLine').onclick()
+  assert.equal(departures,1)
+  assert.equal(lens.inStation,false)
+  radio.connect(()=>departures++)
+  assert.equal(radio.cue,'opening')
+  assert.equal(departures,1)
+})
+
 test('all five memory endings close only the chosen day and never store drafts or the addressee',t=>{
   const {story,line,lens,choose,$,session,local}=theatre(t)
   for(let i=0;i<memories.length;i++){
@@ -222,6 +262,12 @@ test('tap the image to finish one line, tap again to advance, no pause or extra 
   tap()
   assert.equal(text(),'太好了！')
   tap()
+  assert.equal(radio.cue,'opening')
+  for(const line of stationLines.opening.slice(2)){
+    tap()
+    assert.equal(text(),line.text[0])
+    tap()
+  }
   choose('who')
   const ms=performance.now()
   radio.tick(ms+90)

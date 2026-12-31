@@ -471,8 +471,7 @@ export function observatory(lens,line,tour,toast,stopDrag){
       radio.station(true)
       arriving=true
       depart=()=>{if(windowShot)arriving=false;done()}
-      radio.say('opening',windowShot?lines.opening.slice(0,2):lines.opening,
-        skip=>{skipped=skip;if(skip)depart();else ask()})
+      speak('opening',skip=>{skipped=skip;if(skip)depart();else ask()})
     },
     moved(){firstMove=true},
     clearLocal(){

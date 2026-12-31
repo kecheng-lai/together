@@ -127,7 +127,8 @@ export function guides(lens){
     return copy===text
   }
   function play(name,at=0,custom=null){
-    if(muted)return
+    // The opening is a story, independent of saved in-flight hints.
+    if(muted&&(started||!inStation))return
     close()
     scene=custom
     id=name
@@ -246,15 +247,13 @@ export function guides(lens){
   function depart(){
     close()
     station(false)
-    mark('opening')
-    mark('contact27')
     flight.append(box)
     ready()
   }
   function connect(done,windowShot=false){
     ready=done
     refresh()
-    if(muted||(!windowShot&&seen.has(lens.story?'contact27':'opening')))return ready()
+    if(!lens.story&&(muted||seen.has('opening')))return ready()
     $('arrival').append(box)
     if(lens.story)lens.story.connect(depart,windowShot)
     else play('opening')
