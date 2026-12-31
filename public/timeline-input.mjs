@@ -24,12 +24,12 @@ export function timelineInput({line,lens,now,blocked,information,entered,ready,e
   const $=id=>document.getElementById(id)
   const fingers=new Map()
   let span=spans.day,mode='day',drag=null,pinch
-  let pendingSnap=false,wheelUntil=0
+  let pendingSnap=false,wheelUntil=0,departed=-1
   function settle(){
     if(!pendingSnap||drag||fingers.size)return
     if(line.live||blocked()||lens.archive.active){pendingSnap=false;return}
     const match=lens.archive.nearest(line.read(now()),resolution()*14)
-    if(match>=0&&lens.story.canVisit(match)){
+    if(match>=0&&match!==departed&&lens.story.canVisit(match)){
       pendingSnap=false
       lens.story.readTick(match)
     }else if(!line.coasting)pendingSnap=false
@@ -37,6 +37,7 @@ export function timelineInput({line,lens,now,blocked,information,entered,ready,e
   function seek(t){
     pendingSnap=false
     if(!ready())return
+    if(lens.archive.active)lens.archive.clear()
     lens.story.moved()
     lens.guides.event('mastered')
     line.seek(t,now())
@@ -85,16 +86,21 @@ export function timelineInput({line,lens,now,blocked,information,entered,ready,e
     }
     if(!e.target.closest('footer'))return lens.wheel(e)
     const px=(e.deltaY||e.deltaX)*[1,16,480][e.deltaMode]
+    if(line.gliding)lens.archive.clear()
     if(e.ctrlKey||e.metaKey)return magnify(Math.exp(-.007*px))
     if(e.shiftKey)changeMode('year')
     if(px)wheelUntil=performance.now()+140
     if(px)seek(line.read(now())+Math.sign(px)*Math.min(60,Math.abs(px)*.38)*resolution())
   },{passive:false})
   addEventListener('pointerdown',e=>{
-    if(!entered()||blocked()||e.button!==0||!ready()||e.target.closest("#allDates,#historyNav,#returnLight,#openMail,#floatingPosts,#update,#sound,#language,#follow,#radio,#call,#story,#labels,#silence,#land,#restore"))return
+    if(!entered()||blocked()||e.button!==0||!ready()||e.target.closest("#allDates,#historyNav,#returnLight,#openMail,#floatingPosts,#update,#sound,#language,#follow,#radio,#call,#story,#silence,#land,#restore"))return
     pendingSnap=false
     if(e.target.closest('#ruler')||fingers.size){
       if(fingers.size>=2)return
+      if(!fingers.size){
+        departed=lens.archive.index
+        if(lens.archive.selected)lens.archive.clear()
+      }
       $('ruler').setPointerCapture?.(e.pointerId)
       fingers.set(e.pointerId,{x:e.clientX,y:e.clientY})
       if(fingers.size===2){

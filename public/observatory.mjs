@@ -145,7 +145,8 @@ export function observatory(lens,line,tour,toast,stopDrag){
     if(locked(i))return toast(tr('那一天已经合上了。','That day is closed.'))
     tour?.exit()
     radio.close()
-    jump(instants[i])
+    stopDrag()
+    idle=performance.now()
     lens.archive.visit(i)
   }
   function replay(){
@@ -308,6 +309,7 @@ export function observatory(lens,line,tour,toast,stopDrag){
       }
       return
     }
+    if(line.gliding){idle=ms;previous=line.read(n);return}
     const t=line.read(n),d=date(t)
     if(line.live){idle=0;firstMove=null;previous=t;lastClosed='';return}
     if(closed.has(d)){

@@ -109,6 +109,7 @@ export function cameraControls(active,cancelTimeline){
   }
   function zoom(delta){
     if(delta>0&&state.archive?.approach())return
+    if(delta<0&&state.archive?.selected)state.archive.clear()
     state.unfocus?.()
     if(flight)interrupt()
     let next=clamp(target+delta,0,state.limit)
@@ -124,24 +125,32 @@ export function cameraControls(active,cancelTimeline){
     const [a,b]=points.values()
     return Math.hypot(a.x-b.x,a.y-b.y)
   }
+  // Clickable labels are also part of the drag surface. Delay releasing
+  // the selected site until movement exceeds tap jitter.
+  let suppressClick=false
+  addEventListener('click',e=>{
+    if(suppressClick&&e.detail&&e.target.closest('#labels,#landmark,#pin,#approach')){
+      e.preventDefault()
+      e.stopImmediatePropagation()
+    }
+    suppressClick=false
+  },true)
   state.pointer=e=>{
     if(state.lunar&&!e.target.closest('#landmark'))return !e.target.closest('footer')
     if(!active()||e.button!==0||e.target.closest('#moonTarget,#phase,footer,dialog,#locate,#back,#about,#letter'))return false
     const orbit=state.z<.01&&!flight&&target===0
-    points.set(e.pointerId,{x:e.clientX,y:e.clientY,originX:e.clientX,originY:e.clientY})
-    if(points.size===1)dragged=false
-    if(state.archive?.selected){
-      if(points.size===2){cancelTimeline();prevDistance=distance();dragged=true}
-      return true
-    }
+    const pending=!!(state.archive?.selected||e.target.closest('#labels,#landmark'))
+    points.set(e.pointerId,{x:e.clientX,y:e.clientY,originX:e.clientX,originY:e.clientY,pending})
+    if(points.size===1)dragged=suppressClick=false
     if(points.size===2){
       cancelTimeline()
-      interrupt()
+      if(!state.archive?.selected)interrupt()
       dragged=true
       prevDistance=distance()
       return true
     }
-    if(orbit)return !!e.target.closest('#approach')
+    if(orbit)return !!e.target.closest('#approach,#landmark')
+    if(pending)return true
     if(e.pointerType==='touch'&&e.target.closest('#pin'))$('pin').classList.add('touch')
     interrupt()
     return true
@@ -149,6 +158,13 @@ export function cameraControls(active,cancelTimeline){
   addEventListener('pointermove',e=>{
     const pt=points.get(e.pointerId)
     if(!pt||!active())return
+    if(pt.pending&&points.size===1){
+      if(Math.hypot(e.clientX-pt.originX,e.clientY-pt.originY)<6)return
+      pt.pending=false
+      dragged=suppressClick=true
+      if(state.archive?.selected)state.archive.clear()
+      interrupt()
+    }
     const dx=e.clientX-pt.x,dy=e.clientY-pt.y
     pt.x=e.clientX;pt.y=e.clientY
     if(Math.abs(dx)+Math.abs(dy)>2)dragged=true
@@ -156,11 +172,6 @@ export function cameraControls(active,cancelTimeline){
       const d=distance()
       if(d>5&&prevDistance>5)zoom(Math.log(d/prevDistance)*.94)
       prevDistance=d
-    }else if(state.archive?.selected){
-      if(pt.y<pt.originY-32&&Math.abs(pt.x-pt.originX)<pt.originY-pt.y){
-        points.clear()
-        state.archive.approach()
-      }
     }else if(state.z>=.94&&state.z<1.32&&points.size===1){
       const k=145/Math.min(innerWidth,innerHeight)
       const r=(state.roll??0)*rad

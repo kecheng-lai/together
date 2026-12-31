@@ -218,3 +218,6 @@ body:not([data-mode=node]) #anonymous{font:22px var(--serif);letter-spacing:.2em
 @keyframes stationText{from{opacity:.22}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){#radio.station #speech,#radio.station #answers{animation:none}}
 body:has(#flight:not([inert]) #back:not([hidden])) #sound{top:max(56px,calc(env(safe-area-inset-top) + 50px))}
+@media(max-width:780px),(max-height:530px){
+  #flight:not(.touring):has(#back:not([hidden])) #phase{left:max(55px,calc(env(safe-area-inset-left) + 46px))}
+}

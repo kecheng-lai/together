@@ -17,6 +17,7 @@ export class Timeline {
       throw new TypeError('minMs must be a finite number');
     }
     this.min = minMs;
+    this._glide = null;
     this.live = true;
     this.overshoot = 0;
     this._time = minMs;
@@ -41,9 +42,37 @@ export class Timeline {
     return this._time;
   }
 
+  // One clock drives the calendar, orbit, lights and Moon. Retarget from
+  // the last displayed instant, never from the previous destination.
+  glideTo(ms, nowMs, monoMs, reduced = false, fromSpan = 0) {
+    const from = this.read(nowMs);
+    const to = clamp(ms, this.min, this._top(nowMs));
+    const distance = Math.abs(to - from);
+    if (reduced || distance < 1000) return this.seek(to, nowMs);
+    this.seek(from, nowMs);
+    const duration = clamp(420 + 190 * Math.log1p(distance / DAY_MS), 420, 2400);
+    this._glide = {from, to, duration, fromSpan, last: monoMs, elapsed: 0, progress: 0};
+    return this;
+  }
+
+  get gliding() { return !!this._glide; }
+  get progress() { return this._glide?.progress ?? 1; }
+  stopGlide() { this._glide = null; }
+
+  // Pull back to years during long journeys, then restore the user's scale.
+  displaySpan(span) {
+    const g = this._glide;
+    if (!g) return span;
+    const wide = Math.max(span, Math.abs(g.to - g.from) * .42);
+    const u = g.elapsed / g.duration;
+    const base = span + Math.max(0, g.fromSpan - span) * (1 - g.progress);
+    return base + (wide - base) * Math.sin(Math.PI * u) ** 2;
+  }
+
   seek(ms, nowMs) {
     const top = this._top(nowMs);
     if (Number.isNaN(ms)) ms = this.min;
+    this._glide = null;
     this.live = false;
     this._vel = 0;
     this._lastMono = null;
@@ -67,6 +96,7 @@ export class Timeline {
   get coasting() { return this._vel !== 0; }
 
   home() {
+    this._glide = null;
     this.live = true;
     this._vel = 0;
     this._lastMono = null;
@@ -85,6 +115,7 @@ export class Timeline {
 
     const top = this._top(nowMs);
     const base = this.live ? top : clamp(this._time, this.min, top);
+    this._glide = null;
     this.live = false;
 
     // 连续平滑的指针速度，用于松手惯性。
@@ -109,6 +140,17 @@ export class Timeline {
   }
 
   tick(nowMs, monoMs, play = false) {
+    if (this._glide) {
+      const g = this._glide;
+      g.elapsed += clamp(monoMs - g.last, 0, 100);
+      g.last = monoMs;
+      const u = Math.min(1, g.elapsed / g.duration);
+      // Quintic easing has zero speed and acceleration at both ends.
+      g.progress = u ** 3 * (10 + u * (6 * u - 15));
+      this._time = Math.round(g.from + (g.to - g.from) * g.progress);
+      if (u === 1) this.seek(g.to, nowMs);
+      return this;
+    }
     if (this.overshoot > 0) {
       if (this._overshootAt == null) this._overshootAt = monoMs;
       const k = clamp((monoMs - this._overshootAt) / OVERSHOOT_MS, 0, 1);

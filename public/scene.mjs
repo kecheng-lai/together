@@ -1,11 +1,11 @@
-import {cityLabels} from './city-labels.mjs?v=contact3'
+import {cityLabels} from './city-labels.mjs?v=glide4'
 import {lunarControls} from './lunar-camera.mjs?v=contact3'
 import {life} from './life.mjs?v=post1'
 import {districtFrame} from './district.mjs'
 import {worldAt} from './world.mjs'
 import {surface} from "./surface.mjs?v=radio27"
 import {sunlight,starBeams,solarWeather} from './sunlight.mjs'
-import {city,ease,framing,projectPoint,axes,systemCamera,projectVector,equatorial,observer,scrubCamera} from './camera.mjs?v=contact3'
+import {city,ease,framing,projectPoint,axes,systemCamera,projectVector,equatorial,observer,scrubCamera} from './camera.mjs?v=glide4'
 import {lunarScene} from './moon.mjs?v=museum1'
 const tau=2*Math.PI,au=149597870.7
 const $=id=>document.getElementById(id)

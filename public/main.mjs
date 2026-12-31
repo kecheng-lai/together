@@ -1,6 +1,6 @@
 import {soundtrack} from './sound.mjs?v=contact3'
-import {chronicle} from './museum/route.mjs?v=contact3'
-import {observatory} from './observatory.mjs?v=contact3'
+import {chronicle} from './museum/route.mjs?v=glide4'
+import {observatory} from './observatory.mjs?v=glide4'
 import {ticks} from './museum/events.mjs'
 import {firstDay,date,stamp,day} from './logbook.mjs?v=radio27'
 import {mailbox} from './mailbox.mjs'
@@ -11,11 +11,11 @@ import {tour} from './tour.mjs?v=radio27'
 import {lanterns} from './lanterns.mjs?v=radio27'
 import {arrival} from './arrival.mjs?v=camp1'
 import {Orbit} from './orbit.mjs'
-import {Timeline} from './time.mjs?v=contact3'
-import {timelineInput} from './timeline-input.mjs?v=contact3'
-import {dial} from './dial.mjs?v=contact3'
-import {scene} from './scene.mjs?v=contact3'
-import {cameraControls} from './camera.mjs?v=contact3'
+import {Timeline} from './time.mjs?v=glide4'
+import {timelineInput} from './timeline-input.mjs?v=glide4'
+import {dial} from './dial.mjs?v=glide4'
+import {scene} from './scene.mjs?v=glide4'
+import {cameraControls} from './camera.mjs?v=glide4'
 
 const $=id=>document.getElementById(id)
 const pad=n=>String(n).padStart(2,'0')
@@ -195,7 +195,7 @@ function information(){
     dialog.querySelector('article').append(link)
     return
   }
-  show(preview?'同行 · 预览':'同行',(preview?'本页使用设备时间，仅可在本机点灯，不提供私人信件。\n\n':'')+'我们已经很久没有见面了。\n不过，这一路我们倒是一公里也没少同行。\n\n向右拖动，回到过去。地球上的黄点标记城市，蓝点通向历史现场。左右滑动「编年史」选择历史事件，向上滑动或放大走进现场。双击刻度可切换日与年，点日期可精确定位。轻触月球或地心月相即可靠近，拖动环绕，选择「回望地球」观看地升。跨年倒计时按北京时间独立运行。\n\n地球位置和里程来自 NASA / JPL DE440s，以太阳为原点，沿地心轨迹积分。轨道经过投影，天体按画面需要放大。地球自转由浏览时间决定。月球轨道与自转采用近似历算，地月间距压缩显示，月面使用 NASA LROC 彩色地图与 LOLA 高程，云层与太阳活动为艺术模拟。太空视角下的月面亮暗随镜头变化，近景的地心月相显示从地球看到的受光比例。'+(met?'\n\n相识里程从相识日北京时间零点估算。':'')+'\n\n地表与夜灯来自 NASA Blue Marble、Black Marble，太阳纹理来自 NASA / SDO AIA 304 Å。云图来自 Solar System Scope，按 CC BY 4.0 缩放并转码。渲染基于 Three.js、Photosphere 与 glsl-studies。\n\n',!!met)
+  show(preview?'同行 · 预览':'同行',(preview?'本页使用设备时间，仅可在本机点灯，不提供私人信件。\n\n':'')+'我们已经很久没有见面了。\n不过，这一路我们倒是一公里也没少同行。\n\n向右拖动，回到过去。地球上的黄点标记城市，蓝点通向历史现场。左右滑动「编年史」选择历史事件，在标题上向上滑动或放大走进现场。双击刻度可切换日与年，点日期可精确定位。轻触月球或地心月相即可靠近，拖动环绕，选择「回望地球」观看地升。跨年倒计时按北京时间独立运行。\n\n地球位置和里程来自 NASA / JPL DE440s，以太阳为原点，沿地心轨迹积分。轨道经过投影，天体按画面需要放大。地球自转由浏览时间决定。月球轨道与自转采用近似历算，地月间距压缩显示，月面使用 NASA LROC 彩色地图与 LOLA 高程，云层与太阳活动为艺术模拟。太空视角下的月面亮暗随镜头变化，近景的地心月相显示从地球看到的受光比例。'+(met?'\n\n相识里程从相识日北京时间零点估算。':'')+'\n\n地表与夜灯来自 NASA Blue Marble、Black Marble，太阳纹理来自 NASA / SDO AIA 304 Å。云图来自 Solar System Scope，按 CC BY 4.0 缩放并转码。渲染基于 Three.js、Photosphere 与 glsl-studies。\n\n',!!met)
   const link=document.createElement('a')
   link.href='credits.txt';link.target='_blank';link.rel='noopener';link.textContent='素材来源与许可'
   dialog.querySelector('article').append(
@@ -247,6 +247,7 @@ function frame(mono){
   lens.story.tick(n,mono)
   voyage?.tick(n,mono)
   localLights.tick()
+  const gliding=line.gliding
   if(!lens.story.modal&&(!input.dragging||line.overshoot))line.tick(n,mono,!input.busy&&!lens.archive.active)
   input.settle()
   lens.story.timeTick(n,mono,input.busy)
@@ -256,7 +257,7 @@ function frame(mono){
   }else if(tracked){if(line.read(n)>=n-1500)line.home();tracked=false}
   const seconds=Math.max(0,Math.ceil((target-n)/1000))
   const t=line.read(n)
-  lens.scrubbing=input.scrubbing||line.coasting
+  lens.scrubbing=input.scrubbing||line.coasting||gliding||line.gliding
   lens.time=t
   lens.live=line.live
   lens.busy=!!(lens.speaking||lens.focus||lens.lunar||input.busy||blocked()||line.overshoot||mono<toastUntil)
@@ -280,11 +281,11 @@ function frame(mono){
   }
   if(lens.touring)return
   const moving=Math.abs(t-lastT)>200
-  if(moving||line.overshoot||mono-lastFrame>240){
-    ruler(t,n,line.overshoot,input.span,ticks,lens.story.closed,lens.archive.seen)
+  if(moving||gliding||line.overshoot||mono-lastFrame>240){
+    ruler(t,n,line.overshoot,line.displaySpan(input.span),ticks,lens.story.closed,lens.archive.seen)
     lastFrame=mono
   }
-  if(mono-lastUi<100&&!moving)return
+  if(mono-lastUi<100&&!moving&&!gliding)return
   lastUi=mono;lastT=t
   const values=[Math.floor(seconds/86400),Math.floor(seconds/3600)%24,Math.floor(seconds/60)%60,seconds%60]
   digits.forEach((b,i)=>{const v=pad(values[i]);if(b.textContent!==v)b.textContent=v})

@@ -22,7 +22,7 @@ export function cityLabels(lens){
     return {p,button}
   }).filter(Boolean)
   const history=beacons(root,lens)
-  let minute,zoom=0,lastTrack=0
+  let minute,zoom=0,lastTrack=0,lastFocus
   lens.unfocus=()=>{
     if(!lens.focus)return false
     lens.focus=null
@@ -37,13 +37,20 @@ export function cityLabels(lens){
     if(focus?.local&&!lens.story?.personal&&ms-focus.start>=9000){lens.unfocus();return}
     if(!focus&&!zoom)return
     if(focus){
-      if(zoom===1&&Math.abs(lastTrack-t)<1000)return
+      if(focus===lastFocus&&focus.settled&&Math.abs(lastTrack-t)<1000)return
+      if(focus!==lastFocus)focus.startZoom=zoom
+      lastFocus=focus
       lastTrack=t
       const {p,lon,lat,start}=focus
-      const k=reduced?1:ease((ms-start)/1620)
-      lens.lon=wrap(lon+wrap(p.lon+sidereal(t)-lon)*k)
+      const k=reduced?1:focus.clock?.progress??ease((ms-start)/1620)
+      // Interpolate in Earth coordinates. During a decades-long rewind the
+      // inertial longitude wraps thousands of times.
+      lens.lon=focus.archive
+        ?wrap(focus.groundLon+wrap(p.lon-focus.groundLon)*k+sidereal(t))
+        :wrap(lon+wrap(p.lon+sidereal(t)-lon)*k)
       lens.lat=lat+(p.lat-lat)*k
-      zoom=k
+      zoom=focus.startZoom+(1-focus.startZoom)*k
+      focus.settled=k===1
     }else zoom=reduced?0:Math.max(0,zoom-.05)
     lens.revision++
   }

@@ -137,13 +137,26 @@ body:has(#museum[open]) #space :is(button,#labels,#moonPad){visibility:hidden}
 #museum .flyover{z-index:4}
 #museum[data-site=vostok]::before{display:none}
 
-#historyNav{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);display:flex;align-items:center;touch-action:none;user-select:none;z-index:3;max-width:88vw}
+#historyNav{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);display:flex;align-items:center;touch-action:none;user-select:none;z-index:3;width:min(420px,calc(100% - 108px))}
+#historyNav button{touch-action:none}
+#historyNav button:disabled{pointer-events:none}
+#historyNav #chronicle{flex:1;display:block;padding:0 3px}
+#historyNav #chronicle:before{margin-right:6px}
+@media(max-width:540px){
+  #flight #allDates{left:0;width:40px}
+  #flight #historyNav{left:42px;right:46px;transform:none;width:auto}
+  #flight #historyNav :is(#earlier,#later){width:32px}
+  #flight #historyNav #chronicle{font-size:13px}
+  #flight:not(.touring) #openMail{right:1%;padding:0;width:42px}
+  #flight:not(.touring) #openMail span{display:none}
+}
+#labels button,#landmark{touch-action:none}
 #historyNav #chronicle{position:static;transform:none;min-width:0;text-overflow:ellipsis;overflow:hidden}
 #historyNav :is(#earlier,#later){font:22px/1 Georgia,serif;width:40px;height:40px;color:#9ad9ff;flex-shrink:0}
 #historyNav button:disabled{opacity:.25}
 .touring #historyNav{display:none}
 
-#labels button.historyDot{width:36px;height:36px;transform:translate(-50%,-50%);border-radius:50%;touch-action:manipulation}
+#labels button.historyDot{width:36px;height:36px;transform:translate(-50%,-50%);border-radius:50%;touch-action:none}
 #labels .historyDot:before,#labels .historyDot:after{content:"";position:absolute;border-radius:50%;pointer-events:none}
 #labels .historyDot:before{width:7px;height:7px;background:#d0f5ff;border:1px solid #60baff;box-shadow:0 0 3px #031b44,0 0 9px 3px #168dff}
 #labels .historyDot:after{width:16px;height:16px;border:1px solid #88d7ff;animation:beacon 3.2s ease-out infinite}

@@ -119,7 +119,12 @@ export function dial(canvas) {
         ctx.fillText(label,snapped(x),labelY)
       }
     }
-    if(span>105*DAY){
+    if(span>3*YEAR){
+      const step=[1,2,5,10,20,50].find(n=>n*YEAR*px>=65)||100
+      const first=new Date(tMs+TZ-span*.55).getUTCFullYear()
+      const last=new Date(tMs+TZ+span*.55).getUTCFullYear()
+      for(let y=first;y<=last;y++)tick(Date.UTC(y,0,1)-TZ,y%step===0,String(y))
+    }else if(span>105*DAY){
       const date=new Date(tMs+TZ-span*.6)
       const year=date.getUTCFullYear()
       const skip=[1,2,3,6,12].find(m=>m*28*DAY*px>=58)||12
